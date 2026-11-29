@@ -12,8 +12,11 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField] private Color m_darkAmbient = new Color(.065f, .075f, .09f);
         [SerializeField, Range(0f, .1f)] private float m_darkFog = .028f;
         [SerializeField] private Light m_nearFillLight;
+        [SerializeField] private Light m_stageDirectionalLight;
+        private bool m_restoreStageLight;
         private bool m_originalFillEnabled;
         private Color m_originalAmbient;
+        private Color m_originalFogColor;
         private float m_originalFog, m_elapsed;
         private bool m_originalFogEnabled, m_active;
 
@@ -25,15 +28,20 @@ namespace YasudaHaruto.RollerCoaster
         private void OnEnable()
         {
             m_originalAmbient = RenderSettings.ambientLight;
+            m_originalFogColor = RenderSettings.fogColor;
             m_originalFog = RenderSettings.fogDensity;
             m_originalFogEnabled = RenderSettings.fog;
             m_originalFillEnabled = m_nearFillLight != null && m_nearFillLight.enabled;
+            m_restoreStageLight = m_stageDirectionalLight != null && m_stageDirectionalLight.enabled;
         }
 
         public void RestartLighting()
         {
             m_elapsed = 0;
             m_active = true;
+            RenderSettings.fogColor = m_ride.RideCamera.backgroundColor;
+            if (m_stageDirectionalLight != null)
+                m_stageDirectionalLight.enabled = false;
             if (m_nearFillLight != null)
                 m_nearFillLight.enabled = true;
             Apply(0f);
@@ -62,8 +70,11 @@ namespace YasudaHaruto.RollerCoaster
                 return;
             m_active = false;
             RenderSettings.ambientLight = m_originalAmbient;
+            RenderSettings.fogColor = m_originalFogColor;
             RenderSettings.fogDensity = m_originalFog;
             RenderSettings.fog = m_originalFogEnabled;
+            if (m_restoreStageLight && m_stageDirectionalLight != null)
+                m_stageDirectionalLight.enabled = true;
             if (m_nearFillLight != null)
                 m_nearFillLight.enabled = m_originalFillEnabled;
         }
