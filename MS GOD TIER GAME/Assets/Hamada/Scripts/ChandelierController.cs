@@ -2,8 +2,10 @@
 using System.Collections;
 using UnityEngine;
 
-public class ChandelierController : TargetableObject
+public class ChandelierController : MonoBehaviour
 {
+    [SerializeField] MAGIC_TYPE m_effectiveMagicType;
+    [SerializeField] TargetableObject m_targetable;
     [SerializeField] ChandelierImpactEffect m_effect;
     [SerializeField] ChandelierBreakable m_chandelierBreakable;
     [SerializeField] ShakeObject m_shakeObject;
@@ -21,17 +23,17 @@ public class ChandelierController : TargetableObject
     {
         if (data.GetHitObject.CompareTag("MagicBullet")) 
         {
-            StartCoroutine(FallRoutine());
+            if (data.GetMagicData.MagicType == m_effectiveMagicType) 
+            {
+                StartCoroutine(FallRoutine());
+            }
         }
-
-        //if (data.GetHitObject.CompareTag("Floor")) 
-        //{
-        //    m_groupLeader.DeadAnimationAllOyoguSwarmGhosts();
-        //}
     }
 
     private IEnumerator FallRoutine() 
     {
+        m_targetable.SetTargetable(false);
+
         yield return m_shakeObject.ShakeCoroutine(m_shakeDuration, m_shakeIntensity);
 
         m_rigidbody.isKinematic = false;

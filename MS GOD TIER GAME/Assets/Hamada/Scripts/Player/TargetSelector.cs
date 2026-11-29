@@ -50,9 +50,12 @@ public class TargetSelector : MonoBehaviour
 
     TargetInfo[] m_targetArray = new TargetInfo[3];
 
+    float m_defaultTargetRange;
+
     private void Awake()
     {
         Instance = this;
+        m_defaultTargetRange = m_targetRange;
     }
 
     private void Update()
@@ -259,7 +262,7 @@ public class TargetSelector : MonoBehaviour
         return false;
     }
 
-    public GameObject GetSelectedTarget(MAGIC_CAST_DIRECTION index) 
+    public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index) 
     {
         int intIndex = (int)index;
 
@@ -275,14 +278,7 @@ public class TargetSelector : MonoBehaviour
             return null;
         }
 
-        GameObject target = targetable.gameObject;
-
-        if (target == null) 
-        {
-            return null;
-        }
-
-        return target;
+        return targetable;
     }
 
     private void OnGUI()
@@ -298,6 +294,16 @@ public class TargetSelector : MonoBehaviour
 
             DrawTargetRange(area.m_positionX, area.m_maxTargetDistance, area.m_areaColor, area.m_AreaName, area.m_labelHeight);
         }
+    }
+
+    public void SetTargetRange(float range) 
+    {
+        m_targetRange = range;
+    }
+
+    public void Resetrange() 
+    {
+        m_targetRange = m_defaultTargetRange;
     }
 
     private void DrawTargetRange(float centerViewportX, float range, Color color, string label, float labelHeight = 0)

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0348284d6c830c745b43a7bc4bbddec7, type: 3}
+  m_Name: PD_Obake_Ghost
+  m_EditorClassIdentifier: Assembly-CSharp::PageData
+  m_pageId: 20
+  m_insertType: 0
+  m_displayName: Obake
+  m_pageType: 1
+  m_interaction:
+    m_type: 0
+    m_runeData: {fileID: 0}
+    m_runeImageIndex: -1
+  m_action:
+    m_type: 0
+    m_magicData: {fileID: 0}
+  m_leftVisualData: {fileID: 11400000, guid: b14232ea932403543b99a0f41934bd75, type: 2}
+  m_rightVisualData: {fileID: 11400000, guid: 058ae813cad4da4479ac3e7354a6575f, type: 2}

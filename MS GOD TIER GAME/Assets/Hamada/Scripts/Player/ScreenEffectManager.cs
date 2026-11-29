@@ -1,4 +1,4 @@
-using Hatake.ScreenFx;
+﻿using Hatake.ScreenFx;
 using System.Collections;
 using UnityEngine;
 
@@ -6,21 +6,21 @@ public class ScreenEffectManager : MonoBehaviour
 {
     [SerializeField] ScreenEdgeFx m_edgeFx;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    Coroutine m_Coroutine;
 
-    // Update is called once per frame
-    void Update()
+    private void Awake() 
     {
-        
+        m_edgeFx.Grunge.weight = 0;
     }
 
     public void DoDamageScreen() 
     {
-        StartCoroutine(ScreenDamageRoutine());
+        if (m_Coroutine != null) 
+        {
+            StopCoroutine(m_Coroutine);
+        }
+
+        m_Coroutine = StartCoroutine(ScreenDamageRoutine());
     }
 
     IEnumerator ScreenDamageRoutine() 
