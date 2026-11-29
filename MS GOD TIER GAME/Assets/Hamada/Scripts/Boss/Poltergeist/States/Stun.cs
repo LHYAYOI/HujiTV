@@ -11,6 +11,7 @@ public class Stun : StateBase
     float m_timer;
 
     PoltergeistController m_controller;
+    Coroutine m_bringBackRoutine;
 
     public override void Awake()
     {
@@ -31,8 +32,14 @@ public class Stun : StateBase
         Debug.Log("スタン");
 
         m_controller.StunStateCollidersActivateFlag(true);
+        m_controller.StartPanting();
 
-        RoutineRunner.instance.RunRoutine(BringBackBodyPartsRoutine());
+        if (m_bringBackRoutine != null)
+        {
+            RoutineRunner.instance.StopRoutine(m_bringBackRoutine);
+        }
+
+        m_bringBackRoutine = RoutineRunner.instance.RunRoutine(BringBackBodyPartsRoutine());
     }
 
     public override void UpdateState()
@@ -52,13 +59,24 @@ public class Stun : StateBase
 
     public override void ExitState()
     {
+        if (m_bringBackRoutine != null && RoutineRunner.instance != null)
+        {
+            RoutineRunner.instance.StopRoutine(m_bringBackRoutine);
+            m_bringBackRoutine = null;
+        }
 
+        if (m_controller != null)
+        {
+            m_controller.StopPanting();
+            m_controller.StunStateCollidersActivateFlag(false);
+        }
     }
 
     IEnumerator BringBackBodyPartsRoutine()
     {
         yield return m_controller.ResetBodyPartsPosition(2);
 
+        m_bringBackRoutine = null;
         m_startTimerFlag = true;
     }
 }
