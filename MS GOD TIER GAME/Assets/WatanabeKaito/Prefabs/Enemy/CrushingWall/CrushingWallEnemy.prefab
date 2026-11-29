@@ -17,7 +17,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &5427415492694744559
 Transform:
   m_ObjectHideFlags: 0
@@ -421,22 +421,105 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   m_speedRampDuration: 5
-  m_restartSpeedRampDuration: 12
+  m_restartSpeedRampDuration: 9
   m_lastSpeedRampDuration: 1
   m_resumeSpeedRampDuration: 3
   m_damageSpeedRate: 0.9
   m_minSpeedRate: 0.5
   m_attackToPlayerMoveDelay: 5
   m_playerMoveToSelfMoveDelay: 2
-  m_playerMoveSpeed: 5
+  m_playerMoveSpeed: 6.5
   m_targetableObjects:
   - {fileID: 6711765752676356093}
   - {fileID: 8530441768203891257}
   - {fileID: 6154605033968703959}
   m_lookTarget: {fileID: 1758757105272801926}
-  m_firstStopPointT: 0.5
+  m_firstStopPointT: 0.53
   m_turnAnimationDelay: 5
-  m_secondStopPointT: 0.8
+  m_secondStopPointT: 0.9
+  m_approachMoveSpeed: 4.5
+  m_enableOffscreenCatchUpFlag: 1
+  m_maxApproachDistance: 12
+  m_stepMoveDuration: 0.45
+  m_stepStopDuration: 0.35
+  m_stepSpeedMultiplier: 2.1
+  m_stepMoveEaseCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.3
+      value: 1.25
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.85
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0.1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  m_useStepMoveOnLastChargeFlag: 0
+  m_stepStopShakeDuration: 0.25
+  m_stepStopShakeIntensity: 0.8
+  m_useDistanceScaledShakeFlag: 1
+  m_shakeNearDistance: 8
+  m_shakeFarDistance: 45
+  m_minDistanceShakeRate: 0.25
+  m_crashShakeDuration: 1.2
+  m_crashShakeIntensity: 4.5
+  m_crashFovPulseDuration: 0.65
+  m_crashFovPulseMax: 74
+  m_crashKickAngle: {x: -3.5, y: 0, z: 1.5}
+  m_crashKickDuration: 0.4
+  m_firstAttackImpactDelay: 2.5
+  m_firstAttackShakeDuration: 0.35
+  m_firstAttackShakeHorizontal: 1.2
+  m_firstAttackShakeVertical: 3.5
+  m_firstAttackShakeForward: 1
+  m_firstAttackKickAngle: {x: 5, y: -2.5, z: -3}
+  m_firstAttackKickDuration: 0.3
+  m_firstAttackParticleOffset: {x: 0.4, y: 0.5, z: 2.6}
+  m_secondAttackImpactDelay: 3.05
+  m_secondAttackShakeDuration: 0.45
+  m_secondAttackShakeHorizontal: 1.6
+  m_secondAttackShakeVertical: 4.8
+  m_secondAttackShakeForward: 1.5
+  m_secondAttackKickAngle: {x: 6.5, y: 2.5, z: 3.5}
+  m_secondAttackKickDuration: 0.35
+  m_secondAttackParticleOffset: {x: -1.4, y: 0.5, z: 2.6}
+  m_attackImpactParticlePrefab: {fileID: 2872204913873868155, guid: 69fa3f31f2488cb468f25065f18499a5, type: 3}
+  m_stepDustParticlePrefab: {fileID: 2872204913873868155, guid: 69fa3f31f2488cb468f25065f18499a5, type: 3}
+  m_stepDustSpawnOffset: {x: -0.25, y: -0.31, z: 0}
+  m_crashDustParticlePrefab: {fileID: 1339595351419733339, guid: f0c647292a674ec4bb7f016601bf8540, type: 3}
+  m_crashDustSpawnOffset: {x: -0.25, y: -0.31, z: 2.2}
+  m_particleDestroyDelay: 4
 --- !u!65 &1607695853377078697
 BoxCollider:
   m_ObjectHideFlags: 0

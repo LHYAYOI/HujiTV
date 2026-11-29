@@ -3,15 +3,15 @@ using UnityEngine;
 
 public class ActiveEnemyManager : MonoBehaviour
 {
-    private List<EnemyBase> m_activeEnemies = new List<EnemyBase>(); // Œ»İƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[‚ÌƒŠƒXƒg
+    private List<EnemyBase> m_activeEnemies = new List<EnemyBase>(); // ç¾åœ¨ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ã®ãƒªã‚¹ãƒˆ
 
-    // Œ»İƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[ƒŠƒXƒg‚ğæ“¾
+    // ç¾åœ¨ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ãƒªã‚¹ãƒˆã‚’å–å¾—
     public List<EnemyBase> GetActiveEnemies()
     {
         return m_activeEnemies;
     }
 
-    // ƒGƒlƒ~[‚ğƒAƒNƒeƒBƒuƒŠƒXƒg‚É’Ç‰Á
+    // ã‚¨ãƒãƒŸãƒ¼ã‚’ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãƒªã‚¹ãƒˆã«è¿½åŠ 
     public void AddActiveEnemy(EnemyBase enemy)
     {
         if (!m_activeEnemies.Contains(enemy))
@@ -20,7 +20,7 @@ public class ActiveEnemyManager : MonoBehaviour
         }
     }
 
-    // ƒGƒlƒ~[‚ğƒAƒNƒeƒBƒuƒŠƒXƒg‚©‚çíœ
+    // ã‚¨ãƒãƒŸãƒ¼ã‚’ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãƒªã‚¹ãƒˆã‹ã‚‰å‰Šé™¤
     public void RemoveActiveEnemy(EnemyBase enemy)
     {
         if (m_activeEnemies.Contains(enemy))
@@ -29,7 +29,7 @@ public class ActiveEnemyManager : MonoBehaviour
         }
     }
 
-    // ƒGƒlƒ~[‚ğ‚·‚×‚Äíœ
+    // ã‚¨ãƒãƒŸãƒ¼ã‚’ã™ã¹ã¦å‰Šé™¤
     public void RemoveAllActiveEnemies()
     {
         foreach (var enemy in m_activeEnemies)
@@ -43,7 +43,7 @@ public class ActiveEnemyManager : MonoBehaviour
     }
 
 
-    // ƒAƒNƒeƒBƒu‚È‘S‚Ä‚ÌƒGƒlƒ~[‚ğƒoƒgƒ‹ŠJnó‘Ô‚É‚·‚é
+    // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªå…¨ã¦ã®ã‚¨ãƒãƒŸãƒ¼ã‚’ãƒãƒˆãƒ«é–‹å§‹çŠ¶æ…‹ã«ã™ã‚‹
     public void SetAllActiveEnemiesToBattleStart()
     {
         foreach (var enemy in m_activeEnemies)
@@ -55,7 +55,7 @@ public class ActiveEnemyManager : MonoBehaviour
         }
     }
 
-    // ƒAƒNƒeƒBƒu‚È‘S‚Ä‚ÌƒGƒlƒ~[‚ğƒoƒgƒ‹I—¹ó‘Ô‚É‚·‚é
+    // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªå…¨ã¦ã®ã‚¨ãƒãƒŸãƒ¼ã‚’ãƒãƒˆãƒ«çµ‚äº†çŠ¶æ…‹ã«ã™ã‚‹
     public void SetAllActiveEnemiesToBattleEnd()
     {
         foreach (var enemy in m_activeEnemies)
@@ -67,7 +67,7 @@ public class ActiveEnemyManager : MonoBehaviour
         }
     }
 
-    // ƒAƒNƒeƒBƒu‚ÈƒJƒMƒIƒoƒP‚ÌY²‚ğ”¼‰ñ“]‚³‚¹‚é
+    // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚«ã‚®ã‚ªãƒã‚±ã®Yè»¸ã‚’åŠå›è»¢ã•ã›ã‚‹
     public void RotateAllActiveKeyGhostsY()
     {
         foreach (var enemy in m_activeEnemies)
@@ -84,14 +84,14 @@ public class ActiveEnemyManager : MonoBehaviour
         }
     }
 
-    //ƒAƒNƒeƒBƒu‚È•ÇƒGƒlƒ~[‚ğˆê‰ñ–Ú‚Ì’â~ˆÊ’u‚ÉˆÚ“®‚³‚¹‚é
+    //ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªå£ã‚¨ãƒãƒŸãƒ¼ã‚’åœæ­¢ä½ç½®ã¸ã‚¹ãƒ†ãƒƒãƒ—æ¥è¿‘ã•ã›ã‚‹
     public void MoveAllActiveCrushingWallsToStopPosition(float ratio)
     {
         foreach (var enemy in m_activeEnemies)
         {
             if (enemy != null && enemy is CrushingWallEnemy crushingWall)
             {
-                crushingWall.SetSplinePosition(ratio);
+                crushingWall.ApproachToStopPosition(ratio);
             }
         }
     }
