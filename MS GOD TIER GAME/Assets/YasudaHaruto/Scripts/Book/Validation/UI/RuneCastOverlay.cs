@@ -329,7 +329,10 @@ namespace YasudaHaruto.BookValidation
             if (m_graphic.SelectedDirection < 0 &&
                 m_detector.TryPreviewDirection(m_start, pointer, out MAGIC_CAST_DIRECTION direction) &&
                 (m_controller.UsesThreeDirections || direction == MAGIC_CAST_DIRECTION.CENTER))
+            {
                 m_graphic.SelectedDirection = (int)direction;
+                BookHaptics.Play(BOOK_HAPTIC.DIRECTION);
+            }
             if (m_graphic.SelectedDirection < 0)
                 return Vector2.zero;
 

@@ -317,7 +317,8 @@ namespace YasudaHaruto.RollerCoaster
             {
                 // 自車との進行距離差から相手位置を決め、Pause/Restartで演出時刻がずれないようにする。
                 float delta = (progress - actor.Meeting) * m_length;
-                bool active = (actor.Kind == ACTOR_KIND.ONCOMING || delta > -actor.Span) && delta < actor.Span;
+                float approachSpan = actor.Kind == ACTOR_KIND.CROSSING ? actor.Span + 20f : actor.Span;
+                bool active = (actor.Kind == ACTOR_KIND.ONCOMING || delta > -approachSpan) && delta < actor.Span;
                 actor.Cart.gameObject.SetActive(active);
                 if (!active)
                 {
@@ -333,8 +334,13 @@ namespace YasudaHaruto.RollerCoaster
                 else if (actor.Kind == ACTOR_KIND.PARALLEL)
                     t = Mathf.InverseLerp(-actor.Span, actor.Span, delta + 7f);
                 else
-                    t = CrossingParameterAt(actor, delta);
-                actor.Route.Evaluate(0, t, out var p, out var tangent, out var up);
+                    t = CrossingTrajectoryParameter(actor, delta);
+                float railT = Mathf.Clamp01(t);
+                actor.Route.Evaluate(0, railT, out var p, out var tangent, out var up);
+                // Continue the approach behind the side tunnel before the first visible rail.
+                // The positions and timing on the authored crossing spline stay the same.
+                if (delta < 0f && t != railT)
+                    p += (Unity.Mathematics.float3)(((Vector3)tangent).normalized * ((t - railT) * actor.Route.CalculateLength()));
                 if (actor.Kind == ACTOR_KIND.CROSSING && actor.ReverseCrossing)
                     tangent = -tangent;
                 actor.Cart.SetPositionAndRotation(p, Quaternion.LookRotation(reverse ? -(Vector3)tangent : (Vector3)tangent, up));
@@ -372,7 +378,12 @@ namespace YasudaHaruto.RollerCoaster
 
         public float CrossingParameterAt(ACTOR actor, float distanceToMeeting)
         {
-            float t = Mathf.Clamp01(.5f + (distanceToMeeting + CrossingLeadFor(actor)) / 40f);
+            return Mathf.Clamp01(CrossingTrajectoryParameter(actor, distanceToMeeting));
+        }
+
+        private float CrossingTrajectoryParameter(ACTOR actor, float distanceToMeeting)
+        {
+            float t = .5f + (distanceToMeeting + CrossingLeadFor(actor)) / 40f;
             return actor.ReverseCrossing ? 1f - t : t;
         }
 

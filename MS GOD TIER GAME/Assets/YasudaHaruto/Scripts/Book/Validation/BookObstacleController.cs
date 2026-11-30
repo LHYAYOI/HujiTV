@@ -245,6 +245,7 @@ namespace YasudaHaruto.BookValidation
             if (page == null)
                 return;
             page.Obstacles.Apply(m_settings, slotCount);
+            BookHaptics.Play(BOOK_HAPTIC.STAIN);
             RefreshSurfaces();
             if (m_pressed != null && !ReferenceEquals(page.Obstacles[m_slot], m_pressed))
                 CancelPointer();

@@ -45,6 +45,9 @@ namespace YasudaHaruto.RollerCoaster
             }
 
             // 進入時のカメラと照明のまま、走行とコース上のギミックだけを開始する。
+            var passengers = Resources.Load<RollerCoasterPassengers>("CoasterPassengers");
+            if (passengers != null && m_ride.TryGetComponent<RollerCoasterStoryboard>(out var story))
+                passengers.Configure(story);
             m_ride.PrepareStageRide();
             m_ride.gameObject.SetActive(true);
             m_ride.StartRide();

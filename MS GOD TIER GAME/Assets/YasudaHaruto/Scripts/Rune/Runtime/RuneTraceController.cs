@@ -195,6 +195,7 @@ public class RuneTraceController
     {
         // ストロークをセッションに追加する
         m_session.AddStroke(m_currentStroke);
+        BookHaptics.Play(BOOK_HAPTIC.STROKE);
 
         // ビューにストローク完了を通知する
         m_view.EndStroke();
@@ -248,6 +249,7 @@ public class RuneTraceController
             presentation.LaunchCast(direction);
         m_castSelectionActive = false; // CAST_MAGIC closes the selection on the PC.
         ResetAttempt();
+        BookHaptics.Play(BOOK_HAPTIC.LAUNCH);
         CastConfirmed?.Invoke(UsesThreeDirections ? direction : MAGIC_CAST_DIRECTION.NONE);
     }
 
@@ -287,6 +289,7 @@ public class RuneTraceController
         if (m_failureNotified)
             return;
         m_failureNotified = true;
+        BookHaptics.Play(BOOK_HAPTIC.MISTAKE);
         var result = new RuneTraceResult(0f, 0f, m_session.StrokeCount, false);
         m_view.PlayFailure(result);
         TraceFailed?.Invoke(result);
