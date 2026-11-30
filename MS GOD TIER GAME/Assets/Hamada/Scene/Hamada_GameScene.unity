@@ -1091,6 +1091,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8363324472497017347, guid: fd1be8b25ab300c44a4dff87535198d3, type: 3}
   m_PrefabInstance: {fileID: 1844404599}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &157189871 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 928628389397576311, guid: 4487dfc90121ce04c8da989321422093, type: 3}
+  m_PrefabInstance: {fileID: 1135780681}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &157817664 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8157062258526748122, guid: 9c15c688c657ca049b780c15ab75a88e, type: 3}
@@ -8298,6 +8303,12 @@ MonoBehaviour:
   m_cameraArrivalDistance: 1.65
   m_faceCameraAfterOpening: 1
   m_waveHeight: 0.05
+  m_arrivalHoldDuration: 0
+  m_useHorizontalSuction: 0
+  m_pickupCamera: {fileID: 0}
+  m_suctionViewportHeight: 0.3
+  m_extraDropDistance: 0
+  m_minimumPaperViewportHeight: 0
 --- !u!1 &727763954 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6362957621724478253, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
@@ -14719,7 +14730,10 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 928628389397576311, guid: 4487dfc90121ce04c8da989321422093, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1237998775}
   m_SourcePrefab: {fileID: 100100000, guid: 4487dfc90121ce04c8da989321422093, type: 3}
 --- !u!4 &1135780682 stripped
 Transform:
@@ -17046,12 +17060,29 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8379390189115042997, guid: 4487dfc90121ce04c8da989321422093, type: 3}
   m_PrefabInstance: {fileID: 1135780681}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 157189871}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 72ece51f2901e7445ab60da3685d6b5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineBrain
+--- !u!114 &1237998775
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 157189871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 860e82cd7a6bb4a29a4b7add4ec78d10, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Kino.Motion
+  _shutterAngle: 231
+  _sampleCount: 8
+  _frameBlending: 1
+  _reconstructionShader: {fileID: 4800000, guid: 60701d53f4c638048b5e49c197d08b77, type: 3}
+  _frameBlendingShader: {fileID: 4800000, guid: 95caa7c3844725840aec8dad64ac258e, type: 3}
 --- !u!1 &1246478922
 GameObject:
   m_ObjectHideFlags: 0
