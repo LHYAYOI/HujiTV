@@ -54,7 +54,7 @@ MonoBehaviour:
   m_movingFlag: 1
   m_speed: 1
   m_switchSpeed: 1
-  m_rotationSpeed: 1
+  m_rotationSpeed: 3
   m_distance: 9.2
   m_spline: {fileID: 0}
 --- !u!114 &3914770714501455439
@@ -257,8 +257,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CameraShake
   m_multiChannelPerlin: {fileID: 3267534081715442908}
   m_cinemachineRotationExtension: {fileID: 5128119371735580312}
-  m_amplitudeGain: 0.1
-  m_frequencyGain: 0.2
+  m_amplitudeGain: 0
+  m_frequencyGain: 0
   m_kickCurve:
     serializedVersion: 2
     m_Curve:
@@ -398,11 +398,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2876499638195616828, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_amplitudeGain
-      value: 0.1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2876499638195616828, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_frequencyGain
-      value: 0.2
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4686803459807104785, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
+      propertyPath: Priority.m_Value
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6427638907401506824, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_resetLookPoint

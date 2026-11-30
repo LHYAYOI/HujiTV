@@ -75,9 +75,6 @@ public class CartController : MonoBehaviour
 
     private void Update()
     {
-
-        Debug.Log(m_speed);
-
         switch (m_state)
         {
             case CartState.Move:
@@ -226,6 +223,38 @@ public class CartController : MonoBehaviour
     public void ResetSpeed()
     {
         m_speed = m_baseSpeed;
+    }
+
+    public void AccelerateCart(float duration)
+    {
+        StartCoroutine(AccelerateRoutine(m_baseSpeed, duration));
+    }
+
+    private IEnumerator AccelerateRoutine(float targetSpeed, float duration)
+    {
+        float startSpeed = m_speed;
+        float elapsedTime = 0.0f;
+
+        // durationが0以下の場合は即座に速度を反映
+        if (duration <= 0.0f)
+        {
+            m_speed = targetSpeed;
+            yield break;
+        }
+
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsedTime / duration);
+
+            // 現在の速度から目標速度へ線形補間
+            m_speed = Mathf.Lerp(startSpeed, targetSpeed, t);
+
+            yield return null;
+        }
+
+        // 誤差を防ぐため最後に目標速度をきっちり代入
+        m_speed = targetSpeed;
     }
 
 }

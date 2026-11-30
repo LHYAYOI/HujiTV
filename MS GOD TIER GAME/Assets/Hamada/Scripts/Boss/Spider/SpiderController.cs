@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using UnityEngine.Events;
 using System.Collections.Generic;
 using System.Collections;
 
@@ -15,6 +16,10 @@ public class SpiderController : EnemyBase
     [SerializeField] PlayerController m_playerController;
 
     [SerializeField] List<SpiderHitColliderController> m_colliders;
+
+    [SerializeField] UnityEvent m_onDeadFinished;
+
+    private bool m_hasNotifiedDeadFinished;
 
     // スポナーからの呼び出し用初期化関数
     public override void Initialize() 
@@ -36,6 +41,8 @@ public class SpiderController : EnemyBase
 
     private void OnEnable()
     {
+        m_hasNotifiedDeadFinished = false;
+
         foreach (SpiderHitColliderController collider in m_colliders)
         {
             collider.SetSpiderController(this);
@@ -116,11 +123,25 @@ public class SpiderController : EnemyBase
         RadialBlurController.Instance.Play(1, .2f);
     }
 
+    public void NotifyDeadFinished()
+    {
+        if (m_hasNotifiedDeadFinished)
+        {
+            return;
+        }
+
+        m_hasNotifiedDeadFinished = true;
+        m_onDeadFinished?.Invoke();
+    }
+
     public void AttackPlayer() 
     {
         Instantiate(m_spiderWeb, m_webShootPoint.transform.position, m_webShootPoint.transform.rotation);
 
-        m_playerController.TakeDamage((byte)m_enemyData.m_attack);
+        if (m_playerController != null)
+        {
+            m_playerController.TakeDamage((byte)m_enemyData.m_attack);
+        }
     }
 
     public Animator GetAnimator() 

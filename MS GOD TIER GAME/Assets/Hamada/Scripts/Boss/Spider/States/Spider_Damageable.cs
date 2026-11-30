@@ -32,7 +32,7 @@ public class Spider_Damageable : StateBase
         {
             m_controller.SetCollidersTargetableFlag(false);
 
-            m_controller.ChangeState("Idle");
+            m_controller.ChangeState("Idle_State");
         }
     }
 

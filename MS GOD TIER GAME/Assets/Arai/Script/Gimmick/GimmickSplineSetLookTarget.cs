@@ -14,6 +14,8 @@ public class GimmickSplineSetLookTarget : GimmickSpline
     // ―――――――――――――――――――――――――――――――――――――  
     public void SetLookTarget()
     {
+        Debug.Log("上見るよー");
+
         CameraManager.Instance.RegisterLookTarget(m_target);
         CameraManager.Instance.SetLookTarget(m_duration);
     }
