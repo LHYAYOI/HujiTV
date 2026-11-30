@@ -6,19 +6,21 @@
 ---
 
 ## 現在の状態
-- **最終更新日時**: 2026-11-30 02:11 (JST)
+- **最終更新日時**: 2026-11-30 16:36 (JST)
 - **現在のブランチ**: `MS-135/Feature/CrushingWallEnemy`
 - **最新コミット**: `6fe5819 Merge branch 'Develop' into MS-135/Feature/CrushingWallEnemy`
-- **Unity 環境**: `6000.3.23f1` / 開いている Scene: `Assets/WatanabeKaito/Scenes/CrushingWallEnemyScene.unity`（`isDirty: true`・未自動保存、ユーザー確認後に手動保存予定）
+- **Unity 環境**: `6000.3.23f1` / 開いている Scene: `Assets/WatanabeKaito/Scenes/CrushingWallEnemyScene.unity`（`isDirty: false`）
 
 ---
 
 ## 最終作業・確認結果・未完了事項
 
 ### 最終作業
-- `Develop` マージ（`6fe5819`）後に `LookTarget (1)` / `LookTarget (2)` でカメラが回転しなくなった原因を調査し修正:
-  - 原因: `TrokkoController.prefab` に新しく `BattleCamera`（`Priority = 11`）が組み込まれた結果、`CrushingWallEnemyScene.unity` 内の `TrokkoController` 配下に `BattleCamera` が 2 つ重複し、`CameraManager` に未登録の正規 `BattleCamera`（`Priority = 11`）が `SetFPSCamera` 以降の全カメラ切替・回転を乗っ取っていた。
-  - 修正: `CrushingWallEnemyScene.unity` 上の `CameraManager` の `"BattleCamera"` 参照を `TrokkoController.prefab` 側の正規 `BattleCamera` へ付け替え、重複していた古いシーン追加オーバーライドの `BattleCamera` を削除（Scene は未自動保存、他メンバー Prefab 本体・スクリプト未変更）。
+- 壁オバケのステップ移動と距離連動カメラシェイクを調整:
+  - `Assets/WatanabeKaito/Scripts/Enemy/CrushingWall/CrushingWallEnemy.cs`: 距離減衰カーブ（`m_shakeDistanceFalloffCurve`）、距離連動のシェイク時間スケーリング、および `m_playerPosition` 未設定時の `Camera.main` フォールバックを追加。
+  - `Assets/WatanabeKaito/Prefabs/Enemy/CrushingWall/CrushingWallEnemy.prefab`:
+    - 1 歩の移動距離・停止時間を延長（`m_stepMoveDuration = 0.75`, `m_stepStopDuration = 0.65`, `m_stepSpeedMultiplier = 2.2`）。
+    - 近距離ほど強く・遠距離ほど弱くなるコントラストを強化（`m_stepStopShakeDuration = 0.35`, `m_stepStopShakeIntensity = 2.4`, `m_shakeNearDistance = 5`, `m_shakeFarDistance = 30`, `m_minDistanceShakeRate = 0.05` + 非線形減衰カーブ）。
 
 ### 確認済み事実
 - Unity コンパイル・Console 状態:
@@ -42,11 +44,10 @@
     - `Assets/WatanabeKaito/Prefabs/Effect/EFF_WallGhostCrashDust.prefab`（および `.meta`）
 
 ### ユーザーの動作確認報告
-- `Develop` から取り込んだ後、スプライン上の `LookTarget (1)` と `LookTarget (2)` でカメラが回転しなくなったとの報告あり。
+- 一度の移動距離をもう少し長めにし、停止時間も長めにする修正、および移動時のカメラシェイクをプレイヤーに近いほど強く・離れるほど弱くする修正を依頼。
 
 ### 未完了事項・未確認事項
-- 重複 `BattleCamera` 解消後の Play Mode での `LookTarget` / `LookTarget (1)` / `LookTarget (2)` 全箇所のカメラ回転確認。
-- ユーザーによる `CrushingWallEnemyScene.unity` の目視確認および手動保存（現在 `isDirty: true`）。
+- Play Mode での体感確認（1 歩の距離感・停止の間・近距離と遠距離のシェイク強弱コントラスト）。
 
 ---
 
@@ -60,6 +61,16 @@
 ---
 
 ## 作業履歴
+
+### 2026-11-30 16:36 (JST) — 壁オバケのステップ距離・停止時間延長および距離減衰カメラシェイク強化
+- **ブランチ**: `MS-135/Feature/CrushingWallEnemy`（`6fe5819`）
+- **実施内容**:
+  - `CrushingWallEnemy.cs` に距離減衰カーブ（`m_shakeDistanceFalloffCurve`）、距離連動のシェイク時間スケーリング、`Camera.main` フォールバックを追加。
+  - `CrushingWallEnemy.prefab` の `m_stepMoveDuration`（`0.75`）・`m_stepStopDuration`（`0.65`）・`m_stepSpeedMultiplier`（`2.2`）およびシェイク設定（`intensity = 2.4`, `duration = 0.35`, `near = 5`, `far = 30`, `minRate = 0.05`）を更新。
+- **検証結果**:
+  - 再コンパイル成功（`compilationFailed: false`, `consoleErrors: 0`）、`CrushingWallEnemyScene.unity` は `isDirty: false`。
+- **未確認事項**:
+  - Play Mode での移動距離・停止の間・近遠シェイク強弱差の体感確認。
 
 ### 2026-11-30 02:11 (JST) — Develop マージ後の BattleCamera 重複による LookTarget カメラ回転不具合修正
 - **ブランチ**: `MS-135/Feature/CrushingWallEnemy`（`6fe5819`）
