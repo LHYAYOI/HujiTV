@@ -6,10 +6,9 @@
 ---
 
 ## 現在の状態
-- **最終更新日時**: 2026-11-29 21:32 (JST)
+- **最終更新日時**: 2026-11-30 02:11 (JST)
 - **現在のブランチ**: `MS-135/Feature/CrushingWallEnemy`
-- **追跡先**: `origin/MS-135/Feature/CrushingWallEnemy`（`git fetch` 時点で差分 0 件）
-- **最新コミット**: `62ca07e 壁オバケのタイミングは調整完了`
+- **最新コミット**: `6fe5819 Merge branch 'Develop' into MS-135/Feature/CrushingWallEnemy`
 - **Unity 環境**: `6000.3.23f1` / 開いている Scene: `Assets/WatanabeKaito/Scenes/CrushingWallEnemyScene.unity`（`isDirty: true`・未自動保存、ユーザー確認後に手動保存予定）
 
 ---
@@ -17,13 +16,9 @@
 ## 最終作業・確認結果・未完了事項
 
 ### 最終作業
-- 曲がり角での瞬間ワープによる緊迫感低下を解消するため、以下を実装:
-  - `Assets/WatanabeKaito/Scripts/Enemy/CrushingWall/CrushingWallEnemy.cs`:
-    - `BattleEnd()`（`WallStop` / `WallStop (1)`）で即完全停止させず、次の曲がり角停止地点（`m_firstStopPointT = 0.53` / `m_secondStopPointT = 0.90`）に向けてステップ移動で接近し、到達時に待機停止する処理を追加（大きく離れている場合のみ画面外で `m_maxApproachDistance = 12m` 手前まで距離を詰めてから自力ステップ接近。`m_enableOffscreenCatchUpFlag` で切替可能）。
-    - 公開メソッド `ApproachToStopPosition(float targetRatio)` を追加し、`WallMoveToStop` による瞬間ワープを置き換え。
-    - ステップ停止時のカメラシェイクにプレイヤーとの距離に応じた減衰倍率（`m_useDistanceScaledShakeFlag` / `m_shakeNearDistance = 8m` / `m_shakeFarDistance = 45m` / `m_minDistanceShakeRate = 0.25`）を導入。
-  - `Assets/WatanabeKaito/Scripts/Enemy/ActiveEnemyManager.cs`: `MoveAllActiveCrushingWallsToStopPosition` の呼び出し先を `SetSplinePosition` から `ApproachToStopPosition` へ変更。
-  - `Assets/WatanabeKaito/Prefabs/Enemy/CrushingWall/CrushingWallEnemy.prefab`: `m_firstStopPointT = 0.53` / `m_secondStopPointT = 0.90` を設定。
+- `Develop` マージ（`6fe5819`）後に `LookTarget (1)` / `LookTarget (2)` でカメラが回転しなくなった原因を調査し修正:
+  - 原因: `TrokkoController.prefab` に新しく `BattleCamera`（`Priority = 11`）が組み込まれた結果、`CrushingWallEnemyScene.unity` 内の `TrokkoController` 配下に `BattleCamera` が 2 つ重複し、`CameraManager` に未登録の正規 `BattleCamera`（`Priority = 11`）が `SetFPSCamera` 以降の全カメラ切替・回転を乗っ取っていた。
+  - 修正: `CrushingWallEnemyScene.unity` 上の `CameraManager` の `"BattleCamera"` 参照を `TrokkoController.prefab` 側の正規 `BattleCamera` へ付け替え、重複していた古いシーン追加オーバーライドの `BattleCamera` を削除（Scene は未自動保存、他メンバー Prefab 本体・スクリプト未変更）。
 
 ### 確認済み事実
 - Unity コンパイル・Console 状態:
@@ -47,10 +42,10 @@
     - `Assets/WatanabeKaito/Prefabs/Effect/EFF_WallGhostCrashDust.prefab`（および `.meta`）
 
 ### ユーザーの動作確認報告
-- 曲がり角演出のための瞬間ワープにより移動時のカメラシェイクが消え、徐々に迫る緊迫感がなくなっている点の改善を依頼。
+- `Develop` から取り込んだ後、スプライン上の `LookTarget (1)` と `LookTarget (2)` でカメラが回転しなくなったとの報告あり。
 
 ### 未完了事項・未確認事項
-- Play Mode での体感確認（曲がり角接近時の背後からのシェイク演出・距離減衰の分かりやすさ、振り返り時の壁オバケ位置、および前回追加した攻撃 2 連撃演出の確認）。
+- 重複 `BattleCamera` 解消後の Play Mode での `LookTarget` / `LookTarget (1)` / `LookTarget (2)` 全箇所のカメラ回転確認。
 - ユーザーによる `CrushingWallEnemyScene.unity` の目視確認および手動保存（現在 `isDirty: true`）。
 
 ---
@@ -65,6 +60,16 @@
 ---
 
 ## 作業履歴
+
+### 2026-11-30 02:11 (JST) — Develop マージ後の BattleCamera 重複による LookTarget カメラ回転不具合修正
+- **ブランチ**: `MS-135/Feature/CrushingWallEnemy`（`6fe5819`）
+- **実施内容**:
+  - `CrushingWallEnemyScene.unity` の `CameraManager`（`"BattleCamera"`）参照を `TrokkoController.prefab` 側の正規 `BattleCamera` へ付け替え。
+  - `TrokkoController` 配下に重複していた古いシーン追加オーバーライドの `BattleCamera` を削除（Undo 対応、Scene 未自動保存）。
+- **検証結果**:
+  - `TrokkoController` 配下のカメラが `FPSCamera` / `BattleCamera` の各 1 台のみとなり、`CameraManager.m_cameraList` の参照 ID と完全一致することを確認。Console エラー 0 件。
+- **未確認事項**:
+  - Play Mode での `LookTarget (1)` / `LookTarget (2)` カメラ回転確認および Scene の手動保存。
 
 ### 2026-11-29 21:32 (JST) — 壁オバケ曲がり角ワープ廃止（ステップ接近移動化）および距離連動シェイク実装
 - **ブランチ**: `MS-135/Feature/CrushingWallEnemy`（`62ca07e`）

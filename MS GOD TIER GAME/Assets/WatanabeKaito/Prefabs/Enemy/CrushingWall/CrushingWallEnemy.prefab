@@ -396,6 +396,7 @@ MonoBehaviour:
   m_moveDirection: 1
   m_moveSpeed: 1
   m_animator: {fileID: 5934123004133324643}
+  m_animationSpeed: 1.5
   m_speedCurve:
     serializedVersion: 2
     m_Curve:
@@ -428,7 +429,7 @@ MonoBehaviour:
   m_minSpeedRate: 0.5
   m_attackToPlayerMoveDelay: 5
   m_playerMoveToSelfMoveDelay: 2
-  m_playerMoveSpeed: 6.5
+  m_playerMoveSpeed: 5.5
   m_targetableObjects:
   - {fileID: 6711765752676356093}
   - {fileID: 8530441768203891257}

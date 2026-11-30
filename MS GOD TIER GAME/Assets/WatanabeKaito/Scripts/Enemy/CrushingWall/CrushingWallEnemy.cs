@@ -7,6 +7,9 @@ public class CrushingWallEnemy : SplineMoveEnemy
     [Header("アニメーター")]
     [SerializeField] private Animator m_animator;
 
+    [Header("移動アニメーションの速度")]
+    [SerializeField] private float m_animationSpeed = 2.0f;
+
     [Header("移動速度グラフ")]
     [SerializeField]
     private AnimationCurve m_speedCurve =
@@ -55,7 +58,7 @@ public class CrushingWallEnemy : SplineMoveEnemy
     [Header("二回目の停止地点の割合")]
     [SerializeField] private float m_secondStopPointT = 0.9f;
 
-    [Header("曲がり角への接近移動設定（ワープ代替）")]
+    [Header("曲がり角への接近移動設定")]
     [SerializeField] private float m_approachMoveSpeed = 4.5f; // 停止地点へ迫るときの基準移動速度
     [SerializeField] private bool m_enableOffscreenCatchUpFlag = true; // 大きく離れている場合のみ画面外で距離を詰めるか
     [SerializeField] private float m_maxApproachDistance = 12f; // 画面外補正後に自力ステップ接近させる距離（m）
@@ -182,7 +185,7 @@ public class CrushingWallEnemy : SplineMoveEnemy
         m_approachingStopPointFlag = false;
         ResetStepMovement();
 
-        m_animator.SetFloat("fSpeed", 1.5f);
+        m_animator.SetFloat("fSpeed", m_animationSpeed);
         m_animator.SetBool("bMove", true);
 
         m_lookTarget.SetActive(true);
@@ -750,7 +753,7 @@ public class CrushingWallEnemy : SplineMoveEnemy
         // 攻撃アニメーション
         m_animator.SetTrigger("tAttack");
 
-        // 右手→左手の振り下ろしタイミングに合わせたカメラシェイク・キック・パーティクル演出を開始
+        // 右手→左手の振り下ろしタイミングに合わせたカメラシェイクを開始
         StopAttackImpactCoroutine();
         m_attackImpactCoroutine = StartCoroutine(AttackImpactEffectCoroutine());
 
@@ -854,6 +857,8 @@ public class CrushingWallEnemy : SplineMoveEnemy
         );
         TriggerCameraKick(m_firstAttackKickAngle, m_firstAttackKickDuration);
         //SpawnDustParticle(m_attackImpactParticlePrefab, m_firstAttackParticleOffset);
+
+        PlayerController.Instance.TakeDamage(1);
     }
 
     // 2撃目（左手振り下ろし）のインパクト演出
@@ -867,6 +872,8 @@ public class CrushingWallEnemy : SplineMoveEnemy
         );
         TriggerCameraKick(m_secondAttackKickAngle, m_secondAttackKickDuration);
         //SpawnDustParticle(m_attackImpactParticlePrefab, m_secondAttackParticleOffset);
+
+        PlayerController.Instance.TakeDamage(1);
     }
 
     // 実行中の攻撃インパクト演出コルーチンを停止
