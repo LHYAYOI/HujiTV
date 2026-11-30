@@ -58,6 +58,18 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField] private bool m_manageCameraActivation = true;
         [SerializeField] private bool m_manualBrainUpdate = true;
 
+        [Header("統合シーンの乗車視点")]
+        [SerializeField, Min(0f)] private float m_stageMotionStart = 3f;
+        [SerializeField, Min(0.1f)] private float m_stageMotionBlendLength = 9f;
+        [SerializeField, Min(0.1f)] private float m_stageExitBlendLength = 9f;
+        [SerializeField, Min(0f)] private float m_stageExitClearance = 1f;
+        private bool m_stageRide;
+        private RollerCoasterRideCameraExtension m_stageExtension;
+        private Transform m_stageSourceParent;
+        private CinemachineBrain m_stageBrain;
+        private CinemachineBrain.UpdateMethods m_stageBrainUpdateMethod;
+        private bool m_stageBrainManuallyUpdated;
+
         [Header("落下の浮遊感")]
         [SerializeField, Range(0f, .6f)] private float m_floatHeight = .32f;
         [SerializeField, Range(0f, 25f)] private float m_fallFovBoost = 16f;
@@ -104,11 +116,52 @@ namespace YasudaHaruto.RollerCoaster
 
         public CameraShake Shake => m_shake;
 
+        internal float StagePresentationWeight(float progress, float length)
+        {
+            float distance = progress * length;
+            float entry = Mathf.SmoothStep(0f, 1f, (distance - m_stageMotionStart) / Mathf.Max(.1f, m_stageMotionBlendLength));
+            float exit = Mathf.SmoothStep(0f, 1f, (length - distance - m_stageExitClearance) / Mathf.Max(.1f, m_stageExitBlendLength));
+            return entry * exit;
+        }
+
+        internal void BeginStageRide(float startProgress)
+        {
+            m_stageRide = true;
+            Camera output = Camera.main;
+            if (m_virtualCamera == null || m_shake == null || output == null || !output.TryGetComponent(out CinemachineBrain brain) ||
+                brain.ActiveVirtualCamera is not CinemachineCamera activeCamera)
+            {
+                Debug.LogWarning("コースターのカメラ演出に使うステージ視点が見つかりません。", this);
+                return;
+            }
+
+            m_stageBrain = brain;
+            m_stageBrainUpdateMethod = brain.UpdateMethod;
+            m_stageExtension = activeCamera.gameObject.AddComponent<RollerCoasterRideCameraExtension>();
+            // 元シーンと同じ車体基準のカメラ状態を計算し、ステージの仮想カメラへ渡す。
+            // 参照側の仮想カメラはBrainのカメラ選択には登録しない。
+            m_virtualCamera.enabled = false;
+            m_stageSourceParent = m_virtualCamera.transform.parent;
+            m_virtualCamera.transform.SetParent(m_cart.transform, false);
+            PrepareRideCamera(startProgress);
+        }
 
         public void BeginRide(float startProgress)
         {
             if (m_course == null || m_course.Spline == null || m_cart == null || m_shake == null || m_virtualCamera == null)
                 return;
+            m_stageRide = false;
+            PrepareRideCamera(startProgress);
+            if (m_manageCameraActivation)
+            {
+                m_virtualCamera.enabled = true;
+                if (m_brain != null)
+                    m_brain.enabled = true;
+            }
+        }
+
+        private void PrepareRideCamera(float startProgress)
+        {
             if (!m_cameraBaselineSaved)
             {
                 m_baseCameraPosition = m_virtualCamera.transform.localPosition;
@@ -118,15 +171,32 @@ namespace YasudaHaruto.RollerCoaster
             }
             m_virtualCamera.transform.localPosition = m_baseCameraPosition;
             m_virtualCamera.transform.localRotation = m_baseCameraRotation;
+            var resetLens = m_virtualCamera.Lens;
+            resetLens.FieldOfView = m_baseFov;
+            m_virtualCamera.Lens = resetLens;
+            InitializeMotion(startProgress);
+            m_verticalNoise = m_virtualCamera.GetComponent<RollerCoasterVerticalNoiseExtension>();
+            m_lookExtension = m_virtualCamera.GetComponent<CinemachineRotationExtension>();
+            m_shake.StopAllCoroutines();
+            if (m_verticalNoise != null)
+                m_verticalNoise.VerticalScale = 1f;
+            if (m_lookExtension != null)
+            {
+                m_lookExtension.SetShakeRotationOffset(Vector3.zero);
+                m_lookExtension.SetTiltRotationOffset(Vector3.zero);
+            }
+            m_shake.SetRateOnTrolleyShake(0f);
+            m_virtualCamera.PreviousStateIsValid = false;
+        }
+
+        private void InitializeMotion(float startProgress)
+        {
             var story = GetComponent<RollerCoasterStoryboard>();
             m_cameraBank = story != null ? story.RideBankDegreesAt(startProgress) : 0f;
             m_bankVelocity = 0f;
             CameraBankAngularSpeed = 0f;
-            var resetLens = m_virtualCamera.Lens;
-            resetLens.FieldOfView = m_baseFov;
-            m_virtualCamera.Lens = resetLens;
             m_landingElapsed = 10f;
-            m_fallShakeElapsed = 0;
+            m_fallShakeElapsed = 0f;
             FallShakeRotation = LandingShakeRotation = Vector3.zero;
             BrakeRattleRotation = Vector3.zero;
             BrakeLeanWeight = 0f;
@@ -138,30 +208,11 @@ namespace YasudaHaruto.RollerCoaster
             m_previousProgress = startProgress;
             m_previousSlope = SlopeAt(startProgress);
             m_currentRate = 0f;
+            m_encounters = story == null ? m_course.GetComponentsInChildren<RollerCoasterEncounter>(true) : null;
+            m_lookYaw = 0f;
             LandingImpactCount = 0;
             m_driving = true;
-            m_verticalNoise = m_virtualCamera.GetComponent<RollerCoasterVerticalNoiseExtension>();
-            m_encounters = GetComponent<RollerCoasterStoryboard>() != null ? new RollerCoasterEncounter[0] : m_course.GetComponentsInChildren<RollerCoasterEncounter>(true);
-            m_lookExtension = m_virtualCamera.GetComponent<CinemachineRotationExtension>();
-            m_lookYaw = 0f;
-            m_shake.StopAllCoroutines();
-            if (m_verticalNoise != null)
-                m_verticalNoise.VerticalScale = 1f;
-            if (m_lookExtension != null)
-            {
-                m_lookExtension.SetShakeRotationOffset(Vector3.zero);
-                m_lookExtension.SetTiltRotationOffset(Vector3.zero);
-            }
-            m_shake.SetRateOnTrolleyShake(0f);
-            m_virtualCamera.PreviousStateIsValid = false;
-            if (m_manageCameraActivation)
-            {
-                m_virtualCamera.enabled = true;
-                if (m_brain != null)
-                    m_brain.enabled = true;
-            }
         }
-
 
         public void EndRide()
         {
@@ -171,6 +222,26 @@ namespace YasudaHaruto.RollerCoaster
             m_currentRate = 0f;
             BrakeRattleRotation = Vector3.zero;
             BrakeLeanWeight = 0f;
+            if (m_stageRide)
+            {
+                if (m_stageExtension != null)
+                {
+                    m_stageExtension.enabled = false;
+                    Destroy(m_stageExtension);
+                    m_stageExtension = null;
+                }
+                RestoreStageBrain();
+                if (m_virtualCamera != null && m_stageSourceParent != null)
+                {
+                    m_virtualCamera.transform.SetParent(m_stageSourceParent, false);
+                    m_virtualCamera.transform.SetLocalPositionAndRotation(m_baseCameraPosition, m_baseCameraRotation);
+                    var lens = m_virtualCamera.Lens;
+                    lens.FieldOfView = m_baseFov;
+                    m_virtualCamera.Lens = lens;
+                    m_stageSourceParent = null;
+                }
+                return;
+            }
             if (m_cameraBaselineSaved && m_virtualCamera != null)
             {
                 m_virtualCamera.transform.localPosition = m_baseCameraPosition;
@@ -221,7 +292,13 @@ namespace YasudaHaruto.RollerCoaster
         {
             if (!m_driving || m_length <= 0f)
                 return;
-            float progress = Mathf.Clamp01(m_cart.SplineOffset / m_length);
+            var ride = GetComponent<RollerCoasterTrialRide>();
+            if (m_stageRide && ride.Finished)
+            {
+                EndRide();
+                return;
+            }
+            float progress = m_stageRide ? ride.Progress : Mathf.Clamp01(m_cart.SplineOffset / m_length);
             float slope = SlopeAt(progress);
             float slopeChange = Mathf.Abs(slope - m_previousSlope) / Mathf.Max(0.001f, Time.deltaTime);
             bool airborne = progress > m_gapStart && progress < m_gapEnd;
@@ -254,7 +331,6 @@ namespace YasudaHaruto.RollerCoaster
             m_lookYaw = Mathf.MoveTowards(m_lookYaw, look, Time.deltaTime * 70f);
             float air = airborne ? Mathf.InverseLerp(m_gapStart, m_gapEnd, progress) : 0f;
             float airWeight = airborne ? Mathf.Sin(Mathf.PI * air) : 0f;
-            var ride = GetComponent<RollerCoasterTrialRide>();
             if (ride == null || !ride.Paused)
                 m_landingElapsed += Time.deltaTime;
             float impact = Mathf.Clamp01(1f - m_landingElapsed / Mathf.Max(.1f, m_landingDuration));
@@ -291,8 +367,8 @@ namespace YasudaHaruto.RollerCoaster
                 Mathf.Sin(m_landingElapsed * 45f) * m_landingPitch,
                 Mathf.Sin(m_landingElapsed * 37f) * m_landingYaw,
                 Mathf.Sin(m_landingElapsed * 41f) * m_landingRoll) * impact * impact;
-            if (m_lookExtension != null)
-                m_lookExtension.SetShakeRotationOffset(LandingShakeRotation + FallShakeRotation + BrakeRattleRotation + bankJolt + (breakthrough != null ? breakthrough.ImpactRotation : Vector3.zero));
+            Vector3 shake = LandingShakeRotation + FallShakeRotation + BrakeRattleRotation + bankJolt +
+                (breakthrough != null ? breakthrough.ImpactRotation : Vector3.zero);
             float sink = m_landingElapsed < .8f ? -m_landingSinkMeters * Mathf.Sin(Mathf.PI * m_landingElapsed / .8f) : 0f;
             float brake = 0f;
             if (m_speedProfile != null && m_speedProfile.DropBrakeStarted)
@@ -302,18 +378,59 @@ namespace YasudaHaruto.RollerCoaster
                 brake = Mathf.SmoothStep(0f, 1f, elapsed / .14f) * (1f - recovery);
             }
             BrakeLeanWeight = brake;
-            m_virtualCamera.transform.localPosition = m_baseCameraPosition + new Vector3(0, m_floatHeight * airWeight + sink + bankDip - .06f * brake + .009f * rattle * Mathf.Sin(rattleTime * 2f * Mathf.PI * 27f), m_brakeForward * brake);
-            if (breakthrough != null) m_virtualCamera.transform.localPosition += breakthrough.ImpactPosition;
+            Vector3 position = new Vector3(0f, m_floatHeight * airWeight + sink + bankDip - .06f * brake +
+                .009f * rattle * Mathf.Sin(rattleTime * 2f * Mathf.PI * 27f), m_brakeForward * brake);
+            if (breakthrough != null)
+                position += breakthrough.ImpactPosition;
+            Vector3 tilt = new Vector3(m_brakePitch * brake, m_lookYaw, 3f * airWeight * Mathf.Sin(air * Mathf.PI * 2f));
+            m_virtualCamera.transform.localPosition = m_baseCameraPosition + position;
             var lens = m_virtualCamera.Lens;
             lens.FieldOfView = m_baseFov + Mathf.Clamp01(m_cart.Speed / 36f) * 5f + m_fallFovBoost * airWeight;
             m_virtualCamera.Lens = lens;
             if (m_lookExtension != null)
-                m_lookExtension.SetTiltRotationOffset(new Vector3(m_brakePitch * brake, m_lookYaw, 3f * airWeight * Mathf.Sin(air * Mathf.PI * 2f)));
+            {
+                m_lookExtension.SetShakeRotationOffset(shake);
+                m_lookExtension.SetTiltRotationOffset(tilt);
+            }
+            if (m_stageRide)
+            {
+                ApplyStageMotion(progress);
+                return;
+            }
             // 車体のLateUpdate後に更新し、前フレーム姿勢への追従遅れを作らない。
             if (m_manualBrainUpdate && m_brain != null && m_brain.enabled && m_brain.UpdateMethod == CinemachineBrain.UpdateMethods.ManualUpdate)
                 m_brain.ManualUpdate();
         }
 
+        private void ApplyStageMotion(float progress)
+        {
+            if (m_stageExtension == null || m_stageBrain == null)
+                return;
+
+            float weight = StagePresentationWeight(progress, m_length);
+            if (weight > 0f)
+            {
+                m_virtualCamera.InternalUpdateCameraState(m_stageBrain.DefaultWorldUp, Time.deltaTime);
+                m_stageExtension.SetMotion(m_virtualCamera.State, weight);
+                m_stageBrain.UpdateMethod = CinemachineBrain.UpdateMethods.ManualUpdate;
+                m_stageBrainManuallyUpdated = true;
+                // 車体とワゴンの更新後に、同じフレームの姿勢を描画する。
+                m_stageBrain.ManualUpdate();
+            }
+            else if (m_stageBrainManuallyUpdated)
+            {
+                m_stageExtension.SetMotion(default, 0f);
+                m_stageBrain.ManualUpdate();
+                RestoreStageBrain();
+            }
+        }
+
+        private void RestoreStageBrain()
+        {
+            if (m_stageBrainManuallyUpdated && m_stageBrain != null)
+                m_stageBrain.UpdateMethod = m_stageBrainUpdateMethod;
+            m_stageBrainManuallyUpdated = false;
+        }
 
         private void OnDisable()
         {
@@ -350,7 +467,8 @@ namespace YasudaHaruto.RollerCoaster
 
         private void OnGUI()
         {
-            if (!m_driving || GetComponent<RollerCoasterStoryboard>() == null)
+            if (!m_driving || GetComponent<RollerCoasterTrialRide>()?.ShowDebugControls != true ||
+                GetComponent<RollerCoasterStoryboard>() == null)
                 return;
             string label = m_curveCameraMode == CURVE_CAMERA_MODE.FIXED_ROLL ? "水平を保つ" : m_curveCameraMode == CURVE_CAMERA_MODE.DELAYED_ROLL ? "遅れて傾く" : "車体と同時";
             if (GUI.Button(new Rect(12, 130, 340, 28), "カーブ視点：" + label))

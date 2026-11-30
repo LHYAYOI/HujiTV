@@ -136,7 +136,7 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_landingReached = true;
                 m_landingElapsed = 0;
-                m_ride.Cart.SetSpline(m_ride.Course.Spline, m_fallEnd * Length, false, true);
+                m_ride.PlaceAtCourseProgress(m_fallEnd);
                 m_ride.Cart.SetSpeed(0);
                 return;
             }
@@ -356,7 +356,7 @@ namespace YasudaHaruto.RollerCoaster
 
         private void OnGUI()
         {
-            if (!Application.isPlaying || m_ride == null)
+            if (!Application.isPlaying || m_ride == null || !m_ride.ShowDebugControls)
                 return;
             GUI.Box(new Rect(12, 94, 340, 30), $"Course sequence {Section} / 11");
         }

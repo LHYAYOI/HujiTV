@@ -8,6 +8,7 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField] private Transform m_landingRoom;
         [SerializeField] private SplineController2 m_landingTrack;
         [SerializeField] private GameObject m_ridePresentation;
+        [SerializeField] private bool m_seamlessEntry;
 
         private void Awake()
         {
@@ -25,12 +26,28 @@ namespace YasudaHaruto.RollerCoaster
 
         public void Enter(HitData hit)
         {
-            var stageCart = hit.GetHitObjectComponent<CartController>();
-            if (stageCart == null || m_ride == null || stageCart != m_ride.Cart || m_ride.gameObject.activeSelf)
+            var cart = hit.GetHitObjectComponent<CartController>();
+            if (cart == null || m_ride == null || cart != m_ride.Cart || m_ride.gameObject.activeSelf)
                 return;
 
-            m_ridePresentation.SetActive(true);
+            if (!m_seamlessEntry)
+            {
+                m_ridePresentation.SetActive(true);
+                m_ride.gameObject.SetActive(true);
+                return;
+            }
+
+            var course = m_ride.Course;
+            if (course == null || course.Spline == null || course.Spline.Spline.Count < 2 || cart.Speed <= 0f)
+            {
+                Debug.LogError("コースター入口の走行方向と経路を確認してください。", this);
+                return;
+            }
+
+            // 進入時のカメラと照明のまま、走行とコース上のギミックだけを開始する。
+            m_ride.PrepareStageRide();
             m_ride.gameObject.SetActive(true);
+            m_ride.StartRide();
         }
     }
 }
