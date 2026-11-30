@@ -112,17 +112,18 @@ namespace YasudaHaruto.BookValidation
             m_bookController.GetCurrentRuneImage(m_currentPage.Data.Interaction.RuneImageIndex);
 
 
-        public bool Initialize(PageFactory pageFactory, Func<bool> canEdit = null)
+        public bool Initialize(PageFactory pageFactory, Func<bool> canEdit = null, PageData[] sessionPages = null)
         {
             if (m_initialized)
             {
                 return true;
             }
 
+            var initialPages = sessionPages ?? m_initialPages;
             m_maxPageCount = m_inventorySettings != null ? m_inventorySettings.MaxGamePageCount : 0;
 
-            if (m_bookController == null || pageFactory == null || m_initialPages == null ||
-                m_inventorySettings == null || m_initialPages.Length > MaxPageCount)
+            if (m_bookController == null || pageFactory == null || initialPages == null ||
+                m_inventorySettings == null || initialPages.Length > MaxPageCount)
             {
                 Debug.LogError("BookGameController : 初期化に必要な参照がありません", this);
                 return false;
@@ -130,7 +131,7 @@ namespace YasudaHaruto.BookValidation
 
             try
             {
-                m_inventory = new BookInventory(pageFactory, m_initialPages,
+                m_inventory = new BookInventory(pageFactory, initialPages,
                     m_firstFixedPage, m_lastFixedPage, MaxPageCount);
             }
             catch (ArgumentException exception)

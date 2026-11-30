@@ -246,6 +246,8 @@ namespace YasudaHaruto.BookValidation
                 Color tint = m_graphic.SelectedDirection == i
                     ? new Color(1f, 0.9f, 0.28f)
                     : new Color(1f, 1f, 1f, Mathf.Lerp(0.45f, 1f, m_settings.ArrowIdleAlpha));
+                if (Tutorial.RideLesson.IsCastStep((Tutorial.LESSON_STEP)(BookNetworkClient.Instance?.LessonStep ?? 0)))
+                    tint = centerArrow ? new Color(1f, .86f, .24f) : new Color(1f, 1f, 1f, .35f);
                 arrow.color = tint;
             }
         }

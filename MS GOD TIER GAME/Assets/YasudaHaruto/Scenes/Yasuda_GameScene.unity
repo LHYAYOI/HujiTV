@@ -15413,8 +15413,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 0
-  m_Color: {r: 0.44129786, g: 0, b: 1, a: 1}
-  m_Intensity: 1.7676243
+  m_Color: {r: 0.3, g: 0, b: 1, a: 1}
+  m_Intensity: 0.00001
   m_Range: 10
   m_SpotAngle: 63.89955
   m_InnerSpotAngle: 21.80208
@@ -23830,11 +23830,11 @@ PrefabInstance:
       propertyPath: Lens.NearClipPlane
       value: 0.1
       objectReference: {fileID: 0}
-    - target: {fileID: 7658105143754058105, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
+    - target: {fileID: 7372609775737308300, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 7372609775737308300, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
+    - target: {fileID: 7658105143754058105, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
@@ -36665,7 +36665,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6646241836523440905, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.0193595886
+      value: -0.019359589
       objectReference: {fileID: 0}
     - target: {fileID: 6646241836523440905, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_LocalPosition.y

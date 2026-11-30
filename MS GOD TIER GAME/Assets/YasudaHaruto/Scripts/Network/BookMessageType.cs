@@ -19,4 +19,6 @@ public enum BOOK_MESSAGE_TYPE : byte
     APPLY_DIRT = 10,
     CAST_SELECTION = 11,
     GAME_SESSION = 12,
+    LESSON_STATE = 13,
+    LESSON_ACTION = 14,
 }

@@ -65,19 +65,22 @@ namespace YasudaHaruto.BookValidation
             BookNetworkClient networkClient = BookNetworkClient.Instance;
             BookNetworkService networkService = networkClient != null ? new BookNetworkService(networkClient) : null;
 
+            bool training = networkClient != null && networkClient.LessonStep != 0;
+            var lesson = training ? Tutorial.RideLesson.Load() : null;
+            PageData[] practicePages = training ? new[] { lesson.Fire, lesson.Ball, lesson.Guide } : null;
             PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
-                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE)))
+                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), practicePages))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;
             }
 
             m_gameDragInput.Initialize(m_runeTraceController, inputController);
-            if (m_showPageTabs)
+            if (m_showPageTabs && !training)
                 gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput);
             m_pageRequests = new BookPageRequestQueue(m_pageDatabase, m_gameController);
             Debug.Log("BookGameBootstrap : 初期化完了");
@@ -86,6 +89,8 @@ namespace YasudaHaruto.BookValidation
             m_networkClient = networkClient;
             if (m_networkClient != null)
             {
+                gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
+                    m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
                 m_networkClient.AddPageReceived += m_pageRequests.Receive;
                 m_networkClient.AcquiredPageReceived += m_pageRequests.ReceiveAcquired;
                 foreach (byte pageId in m_networkClient.AcquiredPageIds)

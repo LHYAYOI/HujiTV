@@ -24,6 +24,36 @@ public class BookNetworkServer : MonoBehaviour
     private bool m_isRestartingGame;
     private ulong m_gameSessionId;
 
+    // Reliable snapshots are cached per connection, so a reconnected tablet gets
+    // its own completion flag even when the other player has already finished.
+    private readonly Dictionary<NetworkConnection, int> m_sentLesson = new();
+    private byte m_lessonStep;
+    private int m_lessonMask;
+    public event System.Action<PLAYER_SLOT, byte> LessonAction;
+
+    public void SetLessonState(byte step, int completedMask)
+    {
+        m_lessonStep = step;
+        m_lessonMask = completedMask;
+    }
+
+    private bool SyncLesson(NetworkConnection connection, PLAYER_SLOT slot)
+    {
+        int done = (m_lessonMask >> ((int)slot - 1)) & 1;
+        int state = (m_lessonStep << 1) | done;
+        if (m_sentLesson.TryGetValue(connection, out int previous) && previous == state)
+            return true;
+        if (m_driver.BeginSend(m_reliablePipeline, connection, out DataStreamWriter writer) != 0)
+            return false;
+        writer.WriteByte((byte)BOOK_MESSAGE_TYPE.LESSON_STATE);
+        writer.WriteByte(m_lessonStep);
+        writer.WriteByte((byte)done);
+        if (m_driver.EndSend(writer) < 0)
+            return false;
+        m_sentLesson[connection] = state;
+        return true;
+    }
+
     public bool IsListening => Owner.m_isListening;
 
     public bool IsGameStarted => Owner.m_isGameStarted;
@@ -316,6 +346,7 @@ public class BookNetworkServer : MonoBehaviour
                         }
 
                         m_registrationReplies.Remove(connection);
+                        m_sentLesson.Remove(connection);
                         m_startNotified.Remove(connection);
                         m_pageDelivery.Remove(connection);
                         m_connections[i] = default;
@@ -406,6 +437,11 @@ public class BookNetworkServer : MonoBehaviour
 
         switch (messageType)
         {
+            case BOOK_MESSAGE_TYPE.LESSON_ACTION:
+                if (reader.Length == 2 && m_isGameStarted && m_playerSlots.TryGetValue(connection, out var player))
+                    LessonAction?.Invoke(player, reader.ReadByte());
+                break;
+
             case BOOK_MESSAGE_TYPE.REGISTER_CONTROLLER:
                 ReceiveRegisterController(connection, reader);
                 break;
@@ -635,7 +671,7 @@ public class BookNetworkServer : MonoBehaviour
             return;
         foreach (var pair in m_playerSlots)
         {
-            if (m_registrationReplies.ContainsKey(pair.Key) || m_startNotified.Contains(pair.Key))
+            if (m_registrationReplies.ContainsKey(pair.Key) || !SyncLesson(pair.Key, pair.Value) || m_startNotified.Contains(pair.Key))
                 continue;
             if (SendSessionMessage(pair.Key, BOOK_MESSAGE_TYPE.GAME_SESSION) &&
                 SendSessionMessage(pair.Key, BOOK_MESSAGE_TYPE.GAME_STARTED))

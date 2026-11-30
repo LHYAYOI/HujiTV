@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51d75ad0365946d3bf894460e44a0002, type: 3}
+  m_Name: RideLesson
+  m_EditorClassIdentifier:
+  Ball: {fileID: 11400000, guid: bc1d710beea17de4b8f658d3e4d39fa1, type: 2}
+  Fire: {fileID: 11400000, guid: 6e5bef54a04283343acb5b42a7f83e76, type: 2}
+  Guide: {fileID: 11400000, guid: 2d8e5ed72153e764aa10394559ef62d3, type: 2}
+  GhostModel: {fileID: 919132149155446097, guid: 9bfe5776bf792b74f9c61d1dd00db3da, type: 3}
+  WagonModel: {fileID: 919132149155446097, guid: 5c819b16313b1e247b137bc134815198, type: 3}
+  Idle: {fileID: 9100000, guid: f7c33da99823b2a42ac94efdbbe85c15, type: 2}
+  m_cues:
+  - Step: 1
+    Caption: "トロッコに乗り込もう。"
+    Seconds: 3
+  - Step: 2
+    Caption: "出発！ ライトの先に……お化けだ！"
+    Seconds: 4
+  - Step: 3
+    Caption: "本の左端から右へスワイプして、前のページを開こう。"
+    Seconds: 0
+  - Step: 4
+    Caption: "今度は本の右端から左へスワイプして、次のページを開こう。"
+    Seconds: 0
+  - Step: 5
+    Caption: "前方にお化け！ ふたりの魔法の本を使おう。"
+    Seconds: 2
+  - Step: 6
+    Caption: "「ボールを投げる」のページを開こう。"
+    Seconds: 0
+  - Step: 7
+    Caption: "左はルーン、右は説明だよ。左のルーンをなぞろう。完成したら指を離して、真ん中へ発射！"
+    Seconds: 0
+  - Step: 8
+    Caption: "もう一体のお化けが現れた！"
+    Seconds: 3
+  - Step: 9
+    Caption: "同じように、真ん中へボールを撃ってみよう。"
+    Seconds: 0
+  - Step: 10
+    Caption: "ボールがすり抜けた！ ミニお化けの攻略ページで弱点を調べよう。"
+    Seconds: 2
+  - Step: 11
+    Caption: "弱点は火！ 「火をつける」のページを開こう。"
+    Seconds: 0
+  - Step: 12
+    Caption: "火のルーンをなぞって、真ん中へ撃とう！"
+    Seconds: 0
+  - Step: 13
+    Caption: "絵本が開いた！ トロッコで物語の中へ。"
+    Seconds: 4

@@ -313,6 +313,20 @@ public class BookNetworkClient : MonoBehaviour
 
 
     // CastSkillメッセージを送信する
+    public byte LessonStep { get; private set; }
+    public bool LessonActionDone { get; private set; }
+    public event Action LessonChanged;
+
+    public bool ReportLessonAction(byte step)
+    {
+        if (!CanSend() || step != LessonStep ||
+            m_driver.BeginSend(m_reliablePipeline, m_connection, out DataStreamWriter writer) != 0)
+            return false;
+        writer.WriteByte((byte)BOOK_MESSAGE_TYPE.LESSON_ACTION);
+        writer.WriteByte(step);
+        return m_driver.EndSend(writer) >= 0;
+    }
+
     public bool SendCastSelection(bool active)
     {
         if (!CanSend())
@@ -430,6 +444,14 @@ public class BookNetworkClient : MonoBehaviour
                     break;
                 LastConnectionError = "Player slot is already in use. Select another Player.";
                 Disconnect();
+                break;
+            case BOOK_MESSAGE_TYPE.LESSON_STATE:
+                if (reader.Length == 3)
+                {
+                    LessonStep = reader.ReadByte();
+                    LessonActionDone = reader.ReadByte() != 0;
+                    LessonChanged?.Invoke();
+                }
                 break;
             case BOOK_MESSAGE_TYPE.GAME_SESSION:
                 if (reader.Length == 1 + sizeof(ulong) && CanSend())
