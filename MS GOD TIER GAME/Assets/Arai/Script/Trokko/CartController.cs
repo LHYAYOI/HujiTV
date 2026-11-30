@@ -76,6 +76,7 @@ public class CartController : MonoBehaviour
     private void Update()
     {
 
+        Debug.Log(m_speed);
 
         switch (m_state)
         {
