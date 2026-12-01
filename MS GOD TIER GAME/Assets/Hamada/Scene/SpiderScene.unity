@@ -3057,6 +3057,38 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1119496381}
     m_Modifications:
+    - target: {fileID: 1246367683630608476, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2956597256573101094, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_normalSpeed
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_targetSpeed
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_gimmickPoint
+      value: 34
+      objectReference: {fileID: 0}
+    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
+      propertyPath: m_useBaseSpeed
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 119876639082535395, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_gimmickPoint
+      value: 40
+      objectReference: {fileID: 0}
     - target: {fileID: 1278611594508626380, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_targetSpeed
       value: 3
@@ -3064,6 +3096,18 @@ PrefabInstance:
     - target: {fileID: 1278611594508626380, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_gimmickPoint
       value: 40
+      objectReference: {fileID: 0}
+    - target: {fileID: 1367615745474746755, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_Name
+      value: EndSpeedPoint
+      objectReference: {fileID: 0}
+    - target: {fileID: 1367615745474746755, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1576010699448041991, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_Name
+      value: StartSpeedPoint
       objectReference: {fileID: 0}
     - target: {fileID: 3183376403523032974, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3076,26 +3120,6 @@ PrefabInstance:
     - target: {fileID: 3183376403523032974, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_LocalPosition.z
       value: 2.001503
-      objectReference: {fileID: 0}
-    - target: {fileID: 1246367683630608476, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2956597256573101094, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1576010699448041991, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
-      propertyPath: m_Name
-      value: StartSpeedPoint
-      objectReference: {fileID: 0}
-    - target: {fileID: 1367615745474746755, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
-      propertyPath: m_Name
-      value: EndSpeedPoint
-      objectReference: {fileID: 0}
-    - target: {fileID: 1367615745474746755, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
-      propertyPath: m_IsActive
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4491354263240112388, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3137,13 +3161,9 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 8580275953068873524, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
-      propertyPath: m_Name
-      value: SpeedChangeHamada (1)
-      objectReference: {fileID: 0}
-    - target: {fileID: 119876639082535395, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+    - target: {fileID: 4728314019476016637, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 40
+      value: 42
       objectReference: {fileID: 0}
     - target: {fileID: 7735060931682553793, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3157,29 +3177,9 @@ PrefabInstance:
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 4728314019476016637, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
-      propertyPath: m_gimmickPoint
-      value: 42
-      objectReference: {fileID: 0}
-    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_normalSpeed
-      value: 4
-      objectReference: {fileID: 0}
-    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_targetSpeed
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_gimmickPoint
-      value: 34
-      objectReference: {fileID: 0}
-    - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
-      propertyPath: m_useBaseSpeed
-      value: 1
+    - target: {fileID: 8580275953068873524, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_Name
+      value: SpeedChangeHamada (1)
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
@@ -15059,6 +15059,18 @@ PrefabInstance:
     - target: {fileID: 928628389397576311, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_Name
       value: Main Camera
+      objectReference: {fileID: 0}
+    - target: {fileID: 1362430705292945986, guid: 4487dfc90121ce04c8da989321422093, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1362430705292945986, guid: 4487dfc90121ce04c8da989321422093, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.047
+      objectReference: {fileID: 0}
+    - target: {fileID: 1362430705292945986, guid: 4487dfc90121ce04c8da989321422093, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0.112
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalPosition.x
@@ -30739,15 +30751,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -25.217585
+      value: -25.222322
       objectReference: {fileID: 0}
     - target: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -6.0210805
+      value: -6.020449
       objectReference: {fileID: 0}
     - target: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 12.768551
+      value: 13.0691185
       objectReference: {fileID: 0}
     - target: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_LocalRotation.w
@@ -30779,7 +30791,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.size
-      value: 4
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_Mode
@@ -30787,7 +30799,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[2].m_Mode
-      value: 1
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[3].m_Mode
@@ -30796,15 +30808,15 @@ PrefabInstance:
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_Target
       value: 
-      objectReference: {fileID: 1990000105}
+      objectReference: {fileID: 1990000106}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[2].m_Target
       value: 
-      objectReference: {fileID: 1990000106}
+      objectReference: {fileID: 1990000109}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[3].m_Target
       value: 
-      objectReference: {fileID: 1990000107}
+      objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_CallState
       value: 2
@@ -30823,7 +30835,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[2].m_MethodName
-      value: OnStart
+      value: set_enabled
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[3].m_MethodName
@@ -30835,7 +30847,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[2].m_TargetAssemblyTypeName
-      value: GimmickTimerEvent, Assembly-CSharp
+      value: UnityEngine.SphereCollider, UnityEngine
       objectReference: {fileID: 0}
     - target: {fileID: 3591529893731497629, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[3].m_TargetAssemblyTypeName
@@ -30855,25 +30867,20 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5692494937923047787, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_gimmickPoint
-      value: 38.5
+      value: 38.8
       objectReference: {fileID: 0}
     - target: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_Name
       value: Stop_Spider
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 7064617261890418234, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1990000105}
-    - targetCorrespondingSourceObject: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
-      insertIndex: -1
+      insertIndex: 3
       addedObject: {fileID: 1990000106}
-    - targetCorrespondingSourceObject: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1990000107}
   m_SourcePrefab: {fileID: 100100000, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
 --- !u!4 &1990000102 stripped
 Transform:
@@ -30885,34 +30892,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
   m_PrefabInstance: {fileID: 1990000101}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1990000105
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1990000104}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c31ada440e3e92e42b8118dda9bd43f4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GimmickTimerEvent
-  m_time: 0.4
-  m_actions:
-    m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: GimmickSplineSetLookTarget, Assembly-CSharp
-        m_MethodName: SetLookTarget
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
 --- !u!114 &1990000106
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -30941,34 +30920,11 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 1
         m_CallState: 2
---- !u!114 &1990000107
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
+--- !u!135 &1990000109 stripped
+SphereCollider:
+  m_CorrespondingSourceObject: {fileID: 7831567120268448698, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
+  m_PrefabInstance: {fileID: 1990000101}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1990000104}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c31ada440e3e92e42b8118dda9bd43f4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GimmickTimerEvent
-  m_time: 2.6
-  m_actions:
-    m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 0}
-        m_TargetAssemblyTypeName: GimmickSplineSetLookTarget, Assembly-CSharp
-        m_MethodName: SetLookTarget
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
 --- !u!1 &1990000120 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 2891612462245475655, guid: 05af61a048cab92428b26362eafbfb76, type: 3}
@@ -32648,6 +32604,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1119496381}
     m_Modifications:
+    - target: {fileID: 1278611594508626380, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
+      propertyPath: m_targetSpeed
+      value: 0.5
+      objectReference: {fileID: 0}
     - target: {fileID: 4491354263240112388, guid: 789aa284adce55948a07c4a9d5f7e6f9, type: 3}
       propertyPath: m_LocalPosition.x
       value: -24.76475

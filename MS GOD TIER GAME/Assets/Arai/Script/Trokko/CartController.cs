@@ -250,6 +250,9 @@ public class CartController : MonoBehaviour
             // 現在の速度から目標速度へ線形補間
             m_speed = Mathf.Lerp(startSpeed, targetSpeed, t);
 
+            Debug.Log("加速");
+            Debug.Log(m_speed);
+
             yield return null;
         }
 

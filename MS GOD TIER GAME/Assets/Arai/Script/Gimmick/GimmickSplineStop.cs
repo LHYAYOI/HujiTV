@@ -35,6 +35,8 @@ public class GimmickSplineStop : GimmickSpline
         m_enterSpeed = m_cart.Speed;
 
         m_cart.SetSpeed(0.0f);
+
+        Debug.Log("Stop");
     }
 
     public void MoveHit(HitData hitdata)
