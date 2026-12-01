@@ -30,22 +30,21 @@ public class TargetLockOnUIManager : MonoBehaviour
             return;
         }
 
-       //選定されてるターゲット取得
-        List<TargetableObject> activeTargets = GetActiveTargetsFromSelector();
+        //選定されてるターゲット取得
+        TargetableObject activeTarget = m_targetSelector.GetSelectedTarget();
 
-        // すでに割り当てられているUIのチェック（範囲外、またはフラグfalseになったものの解除）
+        //すでに割り当てられているUIで範囲外、またはフラグfalseになったものの解除
         foreach (LockOnTargetController ui in m_lockOnUIList)
         {
-            if (!ui.gameObject.activeSelf) 
+            if (!ui.gameObject.activeSelf)
             {
                 continue;
             }
 
             TargetableObject assignedTarget = ui.GetTarget();
 
-            // ターゲット自体が消滅、または TargetSelector の有効リストから外れた（範囲外）
-            // TargetableObject の狙えるフラグが false になった
-            bool shouldRelease = assignedTarget == null || !assignedTarget.IsTargetable() || !activeTargets.Contains(assignedTarget);
+            //ターゲット自体が消滅、または選択中ターゲットから外れた、狙えるフラグがfalseになった
+            bool shouldRelease = assignedTarget == null || !assignedTarget.IsTargetable() || assignedTarget != activeTarget;
 
             if (shouldRelease)
             {
@@ -53,41 +52,37 @@ public class TargetLockOnUIManager : MonoBehaviour
             }
         }
 
-        // 新たに範囲内に入ってきたターゲットの割り当て
-        foreach (TargetableObject target in activeTargets)
+        if (activeTarget == null)
         {
-            if (target == null) continue;
+            return;
+        }
 
-            // すでにこのターゲットを担当しているUIがすでにあるか確認
-            bool isAlreadyAssigned = false;
-
-            foreach (LockOnTargetController ui in m_lockOnUIList)
+        //すでにこのターゲットを担当しているUIがあるか確認
+        foreach (LockOnTargetController ui in m_lockOnUIList)
+        {
+            if (ui.gameObject.activeSelf && ui.GetTarget() == activeTarget)
             {
-                if (ui.gameObject.activeSelf && ui.GetTarget() == target)
+                if (ui.IsCanceling())
                 {
-                    isAlreadyAssigned = true;
-                    break;
+                    ui.AppearTargetUI();
                 }
-            }
 
-            if (isAlreadyAssigned)
-            {
-                continue;
+                return;
             }
+        }
 
-            // 割り当ててないUIを割り当てる
-            LockOnTargetController freeUI = GetFreeUI();
+        //割り当ててないUIを割り当てる
+        LockOnTargetController freeUI = GetFreeUI();
 
-            if (freeUI != null)
-            {
-                freeUI.gameObject.SetActive(true);
-                freeUI.SetTarget(target);
-                freeUI.AppearTargetUI();
-            }
+        if (freeUI != null)
+        {
+            freeUI.gameObject.SetActive(true);
+            freeUI.SetTarget(activeTarget);
+            freeUI.AppearTargetUI();
         }
     }
 
-    // 空いている（使われていない）UIをプールから1つ見つける
+    //空いている（使われていない）UIをプールから1つ見つける
     private LockOnTargetController GetFreeUI()
     {
         foreach (LockOnTargetController ui in m_lockOnUIList)
@@ -101,29 +96,14 @@ public class TargetLockOnUIManager : MonoBehaviour
         return null;
     }
 
-    // TargetSelector から現在狙うべき有効なターゲットのリストを取得するヘルパー
-    private List<TargetableObject> GetActiveTargetsFromSelector()
-    {
-        List<TargetableObject> targets = new List<TargetableObject>();
-
-        // TargetSelector が持つ方向別配列（m_targetArrayなど）から有効なものを集める
-        foreach (MAGIC_CAST_DIRECTION dir in System.Enum.GetValues(typeof(MAGIC_CAST_DIRECTION)))
-        {
-            TargetableObject targetable = m_targetSelector.GetSelectedTarget(dir);
-
-            if (targetable != null && !targets.Contains(targetable))
-            {
-                targets.Add(targetable);
-            }
-        }
-
-        return targets;
-    }
-
     public void PlaySelectedEffect(MAGIC_CAST_DIRECTION direction, MagicBulletController bullet)
     {
-        TargetableObject targetable = m_targetSelector.GetSelectedTarget(direction);
+        TargetableObject targetable = m_targetSelector != null ? m_targetSelector.GetSelectedTarget() : null;
+        PlaySelectedEffect(targetable, bullet);
+    }
 
+    public void PlaySelectedEffect(TargetableObject targetable, MagicBulletController bullet)
+    {
         if (targetable == null) 
         {
             return;

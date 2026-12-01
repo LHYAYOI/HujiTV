@@ -81,7 +81,7 @@ public class MagicBulletController : MonoBehaviour
 
         while (deltaTime < duration)
         {
-            if (target == null || !target.IsTargetable()) 
+            if (target == null) 
             {
                 TargetUnExistProcess();
                 yield break;

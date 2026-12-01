@@ -51,6 +51,11 @@ public class LockOnTargetController : MonoBehaviour
         return m_target;
     }
 
+    public bool IsCanceling()
+    {
+        return m_isCanceling;
+    }
+
     private void UpdateTargetImagePosition()
     {
         if (m_target == null || m_targetImage == null)
