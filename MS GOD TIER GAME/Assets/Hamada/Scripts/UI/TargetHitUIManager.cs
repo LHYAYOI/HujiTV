@@ -27,9 +27,11 @@ public class TargetHitUIManager : MonoBehaviour
         }
     }
 
-    public void ShowHitUI(GameObject target, Sprite sprite) 
+    public void ShowHitUI(GameObject target, Sprite sprite) => ShowHitUI(target, sprite, Color.white);
+
+    public void ShowHitUI(GameObject target, Sprite sprite, Color runeColor)
     {
-        if (target == null) 
+        if (target == null || sprite == null)
         {
             return;
         }
@@ -47,7 +49,7 @@ public class TargetHitUIManager : MonoBehaviour
             }
 
             ui.gameObject.SetActive(true);
-            ui.ShowHitUI(target, sprite);
+            ui.ShowHitUI(target, sprite, runeColor);
 
             break;
         }

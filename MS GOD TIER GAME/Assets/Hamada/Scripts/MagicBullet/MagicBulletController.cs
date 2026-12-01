@@ -130,7 +130,7 @@ public class MagicBulletController : MonoBehaviour
         //ヒットUI
         if (m_hitUIManager) 
         {
-            m_hitUIManager.ShowHitUI(hitData.GetHitObject, m_magicData.ImpactRuneTexture);
+            m_hitUIManager.ShowHitUI(hitData.GetHitObject, m_magicData.ImpactRuneTexture, m_magicData.ImpactRuneColor);
         }
 
         foreach (ParticleController particle in m_particles) 

@@ -15,6 +15,7 @@ namespace YasudaHaruto.BookValidation
         [Header("ページ表示")]
         [SerializeField] private BookPageView m_leftPageView;
         [SerializeField] private BookPageView m_rightPageView;
+        [SerializeField] private Font m_pageNumberFont;
 
         [Header("撮影")]
         [SerializeField] private Camera m_captureCamera;
@@ -141,17 +142,18 @@ namespace YasudaHaruto.BookValidation
 
             if (label == null)
             {
-                var number = new GameObject("Page Number", typeof(RectTransform), typeof(Text), typeof(Outline));
+                var number = new GameObject("Page Number", typeof(RectTransform), typeof(Text), typeof(Shadow));
                 number.layer = page.gameObject.layer;
                 number.transform.SetParent(page.transform, false);
                 label = number.GetComponent<Text>();
-                label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                label.font = m_pageNumberFont;
                 label.fontSize = 16;
-                label.fontStyle = FontStyle.Bold;
                 label.color = Color.white;
                 label.alignment = left ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
                 label.raycastTarget = false;
-                number.GetComponent<Outline>().effectColor = new Color(0.39f, 0.25f, 0.13f, 0.95f);
+                var shadow = number.GetComponent<Shadow>();
+                shadow.effectColor = new Color32(151, 75, 18, 110);
+                shadow.effectDistance = new Vector2(1f, -1f);
 
                 var rect = label.rectTransform;
                 Vector2 corner = new Vector2(left ? 0f : 1f, 0f);

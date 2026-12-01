@@ -22,6 +22,9 @@ public class MagicData : ScriptableObject
     [Tooltip("着弾時に表示する固定ルーン画像。未設定の場合はルーン画像の演出を省略します。")]
     [SerializeField]
     private Sprite m_impactRuneTexture;
+    [Tooltip("着弾ルーン画像に掛ける色。白にすると画像本来の色で表示します。")]
+    [SerializeField]
+    private Color m_impactRuneColor = Color.white;
 
     public byte MagicId => m_magicId;
 
@@ -38,4 +41,6 @@ public class MagicData : ScriptableObject
     public InstantMagicBase InstantMagicPrefab => m_instantMagicPrefab;
 
     public Sprite ImpactRuneTexture => m_impactRuneTexture;
+
+    public Color ImpactRuneColor => m_impactRuneColor;
 }

@@ -1,5 +1,29 @@
 # Project Status
 
+## 2026-12-01　hatakeのブラックライトを調査
+
+- `Assets/hatake/lightEffect` の `BlackLightEmitter` が、UnityのLightに反映する可視光と、`BlackLightFeature` が蛍光シェーダーに渡す紫外線量を別々に計算する。蛍光材質と、既存の不透明面へ投影する `FluorescentDecal` に対応。`PC_Renderer` ではFeatureが有効。
+- 保存済みの `Yasuda_GameScene` に `Spot Light`（BLB、400nm、Power 100、Range 10、Lightの影なし）と `Decale`（緑系の蛍光、通常光での表示なし）の設定を確認。今回はコード・設定の静的調査。Play Modeでの発光・遮蔽・端末表示は未確認。
+- fetch後、追跡先とのコミット差は0/0。YasudaHaruto・Hamada側の既存作業差分を確認。
+
+## 2026-12-01　魔法ごとの着弾ルーン色
+
+- MagicData の Impact Rune Color で色を設定。10種の既存データに仮色を設定し、Assembly-CSharp のビルドを確認。新規データの初期値は白。
+- ユーザー承認のもと、Hamada担当の MagicBulletController → TargetHitUIManager → TargetHitUI に色を受け渡し、フェード中もRGBを保つようにした。
+- Yasuda_GameScene の戦闘を画面ありのPlay Modeで確認。1Pのローカル通信から火とボールを順に撃ち、同じ着弾UIが朱色からオレンジに切り替わること、両方とも消える途中でRGBが変わらないことを確認した。画像と実測値は作業PCの Logs/ImpactRunePlay に保存。
+
+## 2026-12-01　ページ番号の書体と影
+
+- BookScene と BookValidation の左右のページ番号に天浜線フォント Ver.3 を指定。提供ZIPと同一の既存OTFを使用。通常表示・ページめくり用の両方で白い数字に右下への影を付けた（色 #974B12、不透明度43%、距離 X=1、Y=-1）。
+- Assembly-CSharp のビルド成功。タブレット実機での見え方は未確認。
+- BookScene を画面ありの Play Mode（1920×1080）で開き、2・3から4・5へのめくりを撮影。左右の白い数字と右下のオレンジの影を確認。めくり途中も4とその影が紙面の傾きに追従した。画像は作業PCの Logs/PageNumberPreview に保存。
+
+## 2026-12-01　通常速度での「開ける」発射と乗車視点の確認
+
+- 画面ありのPlay Mode（Time.timeScale = 1）で、1Pのローカル通信クライアントから中央に発射。寝室は発射から1.11秒で命中し、扉の開き始めから廊下まで乗車視点が連続した。
+- 第3分岐先の踊り場は、停止直後に撃つと4.03秒で命中。口が正面に開き、同じトロッコでコースター入口まで通過した。停止から約2秒待って撃つと、着弾前に5秒タイマーで発進し、切替地点を過ぎてから口が開くため別ルートを進む。この条件を2回再現。
+- タブレットでルーンを描く時間は検証に含まない。寝室と踊り場の通過映像は作業PCの Logs/NormalDoorCast/bedroom.webp と Logs/NormalDoorEarly/mouth.webp に保存。
+
 ## 2026-12-01　寝室出口と踊り場の開扉視点
 
 - Yasuda_GameScene の既存カメラ設定を調整。寝室では出口の先に注視点を置き、停止時に扉のレティクルが中央付近に入るようにした。通常カメラの高さを戦闘カメラと同じ0.175mに合わせ、開扉後の切り替えで視点が約23cm沈む段差を解消。
