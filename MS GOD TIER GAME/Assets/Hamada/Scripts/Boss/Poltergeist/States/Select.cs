@@ -22,6 +22,7 @@ public class Select : StateBase
     public override void EnterState()
     {
         m_timer = 0;
+        m_controller.ResetPictureFrameAttackedFlags();
         m_controller.SelectStateCollidersActivateFlag(true);
     }
 
@@ -38,6 +39,9 @@ public class Select : StateBase
 
     public override void ExitState()
     {
-
+        if (m_controller != null)
+        {
+            m_controller.SelectStateCollidersActivateFlag(false);
+        }
     }
 }

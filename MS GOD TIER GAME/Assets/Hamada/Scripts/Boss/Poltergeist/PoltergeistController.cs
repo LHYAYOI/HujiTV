@@ -16,11 +16,29 @@ public class PoltergeistController : EnemyBase
     [SerializeField] List<BodyPartMover> m_upperBody;
     [SerializeField] List<BodyPartMover> m_legs;
 
+    [Header("攻撃設定")]
+    [SerializeField] Transform m_target;
+    [SerializeField] List<GameObject> m_shotObjectPrefabs = new List<GameObject>();
+    [SerializeField] bool m_useFixedFlightDuration = true;
+    [SerializeField] float m_flightDuration = 1.2f;
+    [SerializeField] float m_projectileSpeed = 12.0f;
+    [SerializeField] float m_arcHeight = 2.5f;
+    [SerializeField] byte m_defaultAttackDamage = 1;
+
+    [Header("移動先読み設定（トロッコ戦闘対応）")]
+    [SerializeField] bool m_useTargetPrediction = true;
+    [SerializeField] float m_leadTimeMultiplier = 1.0f;
+    [SerializeField] float m_extraLeadTime = 0.0f;
+    [SerializeField] Vector3 m_targetOffset = Vector3.zero;
+
     List<BodyPartMover> m_wholeBody;
 
-    GameObject m_shotObject;
-
     int m_attackedCount = 0;
+
+    Transform m_trackedTarget;
+    Vector3 m_previousTargetPosition;
+    Vector3 m_estimatedTargetVelocity;
+    bool m_hasTargetPositionSample;
 
     // スポナーからの呼び出し用初期化関数
     public override void Initialize() 
@@ -57,7 +75,36 @@ public class PoltergeistController : EnemyBase
 
     private void Update()
     {
-        
+        UpdateTargetVelocityTracking();
+    }
+
+    private void UpdateTargetVelocityTracking()
+    {
+        Transform target = ResolveTargetTransform();
+        if (target == null)
+        {
+            m_trackedTarget = null;
+            m_hasTargetPositionSample = false;
+            m_estimatedTargetVelocity = Vector3.zero;
+            return;
+        }
+
+        Vector3 currentPosition = target.position;
+        if (m_trackedTarget != target || !m_hasTargetPositionSample)
+        {
+            m_trackedTarget = target;
+            m_previousTargetPosition = currentPosition;
+            m_estimatedTargetVelocity = Vector3.zero;
+            m_hasTargetPositionSample = true;
+            return;
+        }
+
+        if (Time.deltaTime > 0.0001f)
+        {
+            Vector3 rawVelocity = (currentPosition - m_previousTargetPosition) / Time.deltaTime;
+            m_estimatedTargetVelocity = Vector3.Lerp(m_estimatedTargetVelocity, rawVelocity, 0.35f);
+            m_previousTargetPosition = currentPosition;
+        }
     }
 
     public void ChangeState(string stateName) 
@@ -70,16 +117,6 @@ public class PoltergeistController : EnemyBase
         m_stateMachine.ChangeState(stateName);
     }
 
-    public void SetShotObject(GameObject shotObject) 
-    {
-        m_shotObject = shotObject;
-    }
-
-    public GameObject GetShotObject() 
-    {
-        return m_shotObject;
-    }
-
     public void AddAttackedCount() 
     {
         m_attackedCount++;
@@ -88,6 +125,196 @@ public class PoltergeistController : EnemyBase
     public int GetAttackedCount() 
     {
         return m_attackedCount;
+    }
+
+    public void ShootObjectToPlayer()
+    {
+        List<QuizController> frames = GetUnAttackedPictureFramesLeftToRight();
+        foreach (QuizController frame in frames)
+        {
+            ShootObjectFromFrame(frame);
+        }
+    }
+
+    /// 全額縁の被攻撃フラグをリセットする（Select開始時に呼ぶ）
+    public void ResetPictureFrameAttackedFlags()
+    {
+        if (m_quizControllers == null)
+        {
+            return;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller != null)
+            {
+                controller.ResetAttackedState();
+            }
+        }
+    }
+
+    // SelectStateで攻撃を当てられていない額縁を、プレイヤー視点で左から順に取得する
+    public List<QuizController> GetUnAttackedPictureFramesLeftToRight()
+    {
+        List<QuizController> result = new List<QuizController>();
+        if (m_quizControllers == null)
+        {
+            return result;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller == null || controller.IsAttacked())
+            {
+                continue;
+            }
+
+            result.Add(controller);
+        }
+
+        return result;
+    }
+
+    // 指定した額縁からプレイヤー（移動時は先読み位置）へ弧を描く投射物を発射する
+    public PoltergeistAttackProjectile ShootObjectFromFrame(QuizController frame)
+    {
+        if (frame == null)
+        {
+            return null;
+        }
+
+        Vector3 spawnPosition = frame.GetShootPosition();
+        Transform targetTransform = ResolveTargetTransform();
+
+        // 発射位置とターゲット位置から、弾道の目標位置と飛行時間を計算する
+        CalculateShotTrajectory(spawnPosition, targetTransform, out Vector3 aimPosition, out float flightDuration);
+
+        GameObject projectileInstance = InstantiateShotObject(spawnPosition);
+
+        if (projectileInstance == null)
+        {
+            return null;
+        }
+
+        PoltergeistAttackProjectile projectile = projectileInstance.GetComponent<PoltergeistAttackProjectile>();
+
+        if (projectile == null)
+        {
+            projectile = projectileInstance.AddComponent<PoltergeistAttackProjectile>();
+        }
+
+        byte damage = ResolveAttackDamage();
+
+        projectile.Launch(spawnPosition, aimPosition, flightDuration, m_arcHeight, damage, targetTransform);
+
+        return projectile;
+    }
+
+    public Transform ResolveTargetTransform()
+    {
+        if (m_target != null)
+        {
+            return m_target;
+        }
+
+        return null;
+    }
+
+    
+    /// 指定秒数後のターゲット予測位置を返す（トロッコ移動時はスプライン先読み、それ以外は速度ベース予測）
+    public Vector3 PredictTargetPosition(Transform targetTransform, float leadTimeSeconds)
+    {
+        if (targetTransform == null)
+        {
+            return transform.position + transform.forward * 5.0f + m_targetOffset;
+        }
+
+        Vector3 basePosition = targetTransform.position + m_targetOffset;
+        if (!m_useTargetPrediction || leadTimeSeconds <= 0.0f)
+        {
+            return basePosition;
+        }
+
+        CartController cart = targetTransform.GetComponentInParent<CartController>();
+        if (cart != null)
+        {
+            if (!cart.IsMoving)
+            {
+                return basePosition;
+            }
+
+            Vector3 cartMoveDelta = cart.PredictPositionAfter(leadTimeSeconds) - cart.transform.position;
+            return basePosition + cartMoveDelta;
+        }
+
+        return basePosition + m_estimatedTargetVelocity * leadTimeSeconds;
+    }
+
+    private void CalculateShotTrajectory(
+        Vector3 spawnPosition,
+        Transform targetTransform,
+        out Vector3 aimPosition,
+        out float flightDuration)
+    {
+        Vector3 baseTargetPos = targetTransform != null
+            ? targetTransform.position + m_targetOffset
+            : transform.position + transform.forward * 5.0f + m_targetOffset;
+
+        if (m_useFixedFlightDuration || m_projectileSpeed <= 0.01f)
+        {
+            flightDuration = Mathf.Max(0.1f, m_flightDuration);
+            float leadTime = m_useTargetPrediction
+                ? Mathf.Max(0.0f, flightDuration * m_leadTimeMultiplier + m_extraLeadTime)
+                : 0.0f;
+            aimPosition = PredictTargetPosition(targetTransform, leadTime);
+            return;
+        }
+
+        float speed = Mathf.Max(0.1f, m_projectileSpeed);
+        flightDuration = Mathf.Max(0.1f, Vector3.Distance(spawnPosition, baseTargetPos) / speed);
+        aimPosition = baseTargetPos;
+
+        if (!m_useTargetPrediction)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            float leadTime = Mathf.Max(0.0f, flightDuration * m_leadTimeMultiplier + m_extraLeadTime);
+            aimPosition = PredictTargetPosition(targetTransform, leadTime);
+            flightDuration = Mathf.Max(0.1f, Vector3.Distance(spawnPosition, aimPosition) / speed);
+        }
+    }
+
+    private GameObject InstantiateShotObject(Vector3 spawnPosition)
+    {
+        GameObject prefab = SelectShotObjectPrefab();
+
+        if (prefab != null)
+        {
+            return Instantiate(prefab, spawnPosition, Quaternion.identity);
+        }
+
+        return null;
+    }
+
+    //ランダムに発射オブジェクト取得
+    private GameObject SelectShotObjectPrefab()
+    {
+        int randomIndex = Random.Range(0, m_shotObjectPrefabs.Count);
+
+        return m_shotObjectPrefabs[randomIndex];
+    }
+
+    private byte ResolveAttackDamage()
+    {
+        if (m_enemyData != null && m_enemyData.m_attack > 0)
+        {
+            return m_enemyData.m_attack;
+        }
+
+        return m_defaultAttackDamage;
     }
 
     //額縁が全て攻撃されたか
@@ -207,6 +434,82 @@ public class PoltergeistController : EnemyBase
     public IEnumerator MoveLegs(Vector3 targetPosition, float duration)
     {
         yield return MoveBodyPartsRoutine(m_legs, targetPosition, duration);
+    }
+
+    //初期位置基準のオフセットへ全部移動（ループ時に足などがズレ続けないようにする）
+    public IEnumerator MoveAllPartsToOffsetRoutine(Vector3 offsetFromStart, float duration)
+    {
+        yield return MoveBodyPartsToOffsetRoutine(m_wholeBody, offsetFromStart, duration);
+    }
+
+    //初期位置基準のオフセットへ上半身移動
+    public IEnumerator MoveUpperBodyToOffsetRoutine(Vector3 offsetFromStart, float duration)
+    {
+        yield return MoveBodyPartsToOffsetRoutine(m_upperBody, offsetFromStart, duration);
+    }
+
+    private IEnumerator MoveBodyPartsToOffsetRoutine(List<BodyPartMover> parts, Vector3 offsetFromStart, float duration)
+    {
+        if (parts == null || parts.Count == 0)
+        {
+            yield break;
+        }
+
+        float elapsedTime = 0;
+
+        Vector3[] startPosition = new Vector3[parts.Count];
+        Vector3[] endPosition = new Vector3[parts.Count];
+
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i] == null)
+            {
+                continue;
+            }
+
+            startPosition[i] = parts[i].GetAnchorPosition();
+            endPosition[i] = parts[i].GetAnchorStartPosition() + offsetFromStart;
+        }
+
+        if (duration <= 0.0f)
+        {
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i] != null)
+                {
+                    parts[i].SetAnchorPosition(endPosition[i]);
+                }
+            }
+            yield break;
+        }
+
+        while (elapsedTime < duration)
+        {
+            elapsedTime += Time.deltaTime;
+
+            float rate = Easing.EaseInOutCubic(Mathf.Clamp01(elapsedTime / duration));
+
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i] == null)
+                {
+                    continue;
+                }
+
+                Vector3 position = Vector3.Lerp(startPosition[i], endPosition[i], rate);
+                parts[i].SetAnchorPosition(position);
+            }
+
+            yield return null;
+        }
+
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i] != null)
+            {
+                parts[i].SetAnchorPosition(endPosition[i]);
+            }
+        }
     }
 
     private IEnumerator MoveBodyPartsRoutine(List<BodyPartMover> parts, Vector3 targetPosition, float duration) 
