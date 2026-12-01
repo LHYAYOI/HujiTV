@@ -20,6 +20,9 @@ public class Room4DoorUnlockController : MonoBehaviour
     [Header("ドア前停止・開放演出設定")]
     [SerializeField, Min(0f)] private float m_openStartDelay = 0.3f;
     [SerializeField, Min(0f)] private float m_moveAfterOpenDelay = 0.4f;
+    [SerializeField] private GameObject m_doorForwardLookTarget;
+    [SerializeField, Min(0f)] private float m_doorForwardLookDuration = 0.8f;
+    [SerializeField] private GameObject m_roomBattleCameraGimmick;
 
     [Header("次のルート切替設定")]
     [SerializeField] private SplineController2 m_exitSplineController;
@@ -184,6 +187,19 @@ public class Room4DoorUnlockController : MonoBehaviour
         // 開いたドアの先（次のルート）へ切り替えて滑らかに発進
         if (cart != null && m_exitSplineController != null && m_exitSplineController.Spline != null)
         {
+            // Sp_Room側のSetBattleCameraがスプライン切替時の区間外判定でFPSCameraへ戻すのを防ぐ
+            if (m_roomBattleCameraGimmick != null)
+            {
+                m_roomBattleCameraGimmick.SetActive(false);
+            }
+
+            if (m_doorForwardLookTarget != null && CameraManager.Instance != null)
+            {
+                CameraManager.Instance.SwitchCamera("BattleCamera");
+                CameraManager.Instance.RegisterLookTarget(m_doorForwardLookTarget);
+                CameraManager.Instance.SetLookTarget(m_doorForwardLookDuration);
+            }
+
             m_routeSwitchedFlag = true;
             float switchOffset = FindClosestSplineOffset(m_exitSplineController.Spline, cart.transform.position);
             cart.SetSpline(
