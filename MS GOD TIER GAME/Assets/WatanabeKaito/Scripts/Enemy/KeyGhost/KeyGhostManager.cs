@@ -1,67 +1,84 @@
 
+using System;
 using UnityEngine;
 
 public class KeyGhostManager : EnemyBase, IMagicReceiver
 {
+    public static event Action<KeyGhostManager> OnAnyKeyGhostDefeated;
+
     [Header("TargetableObject")]
     [SerializeField] private TargetableObject m_targetableObject;
 
-    [Header("Æ€‚ğ—LŒø‚É‚·‚éƒ^ƒCƒ~ƒ“ƒO")]
+    [Header("ç…§æº–ã‚’æœ‰åŠ¹ã«ã™ã‚‹ã‚¿ã‚¤ãƒŸãƒ³ã‚°")]
     [SerializeField, Range(0f, 1f)]
     private float m_targetableEnableRatio = 0.9f;
 
-    [Header("“®‚©‚·ƒIƒuƒWƒFƒNƒg")]
+    [Header("å‹•ã‹ã™ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆ")]
     [SerializeField] private GameObject m_movableObject;
 
-    [Header("ˆÚ“®æ")]
+    [Header("ç§»å‹•å…ˆ")]
     [SerializeField] private Transform m_moveTarget;
 
-    [Header("ƒ^[ƒQƒbƒg‚Ü‚Å‚ÌˆÚ“®ŠÔ")]
+    [Header("ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã¾ã§ã®ç§»å‹•æ™‚é–“")]
     [SerializeField] private float m_moveDuration = 1.5f;
 
-    [Header("ã¸Œã‚Ì‘Ò‹@ŠÔ")]
+    [Header("ä¸Šæ˜‡å¾Œã®å¾…æ©Ÿæ™‚é–“")]
     [SerializeField] private float m_stayDuration = 1.0f;
 
-    [Header("‹ŠE”»’è‚Ì—]”’")]
+    [Header("ã‚«ãƒ¡ãƒ©ç¯„å›²å†…ã§ä¸Šä¸‹ç§»å‹•ã‚’ãƒ«ãƒ¼ãƒ—ã™ã‚‹ã‹")]
+    [SerializeField] private bool m_loopUpDownFlag = false;
+
+    [Header("è¦–ç•Œåˆ¤å®šã®ä½™ç™½")]
     [SerializeField, Range(0f, 0.49f)]
     private float m_viewMarginX = 0.2f;
 
     [SerializeField, Range(0f, 0.49f)]
     private float m_viewMarginY = 0.2f;
 
-    [Header("‰œs‚Ì”»’è”ÍˆÍ")]
+    [Header("å¥¥è¡Œã®åˆ¤å®šç¯„å›²")]
     [SerializeField] private float m_minViewDepth = 1.0f;
     [SerializeField] private float m_maxViewDepth = 10.0f;
 
-    [Header("ƒgƒCƒŒ‚Ì‚Ó‚½")]
+    [Header("ãƒˆã‚¤ãƒ¬ã®ãµãŸ")]
     [SerializeField] private ToiletLidController m_lidController;
 
+    [Header("ãµãŸã®é–‹ãé€Ÿåº¦å€ç‡ï¼ˆæœ¬ä½“ã‚ˆã‚Šå…ˆè¡Œã•ã›ã‚‹ï¼‰")]
+    [SerializeField, Min(1f)] private float m_lidOpenSpeedMultiplier = 1.4f;
 
-    private Camera m_targetCamera;          // ‹ŠE”»’è—p‚ÌƒJƒƒ‰
-    private Renderer m_visibilityRenderer;  // ‹ŠE”»’è—p‚ÌRenderer
+    [Header("æ’ƒç ´æ™‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«")]
+    [SerializeField] private GameObject m_deathParticlePrefab;
 
-    private Vector3 m_originalPosition;     // Œ³‚ÌˆÊ’u
-    private Vector3 m_moveStartPosition;    // ˆÚ“®ŠJnˆÊ’u
-    private Vector3 m_moveEndPosition;      // ˆÚ“®I—¹ˆÊ’u
-    private Vector3 m_returnStartPosition;  // –ß‚éÛ‚ÌŠJnˆÊ’u
+    [Header("æ’ƒç ´æ™‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®ç ´æ£„æ™‚é–“ï¼ˆç§’ï¼‰")]
+    [SerializeField] private float m_deathParticleDestroyDelay = 3.0f;
 
-    private float m_moveTimer;  // ˆÚ“®ƒ^ƒCƒ}[
-    private float m_stayTimer;  // ‘Ò‹@ƒ^ƒCƒ}[
 
-    private bool m_isMovingUp;      // ã¸’†‚©‚Ç‚¤‚©
-    private bool m_isLidOpening;    // ‚Ó‚½‚ğŠJ‚­ƒAƒjƒ[ƒVƒ‡ƒ“’†‚©‚Ç‚¤‚©
+    private Camera m_targetCamera;          // è¦–ç•Œåˆ¤å®šç”¨ã®ã‚«ãƒ¡ãƒ©
+    private Renderer m_visibilityRenderer;  // è¦–ç•Œåˆ¤å®šç”¨ã®Renderer
 
-    private bool m_startedBattle = false; // ƒoƒgƒ‹ŠJnƒtƒ‰ƒO
+    private Vector3 m_originalPosition;     // å…ƒã®ä½ç½®
+    private Vector3 m_moveStartPosition;    // ç§»å‹•é–‹å§‹ä½ç½®
+    private Vector3 m_moveEndPosition;      // ç§»å‹•çµ‚äº†ä½ç½®
+    private Vector3 m_returnStartPosition;  // æˆ»ã‚‹éš›ã®é–‹å§‹ä½ç½®
 
-    private bool m_isTargetableEnabled = false; // ƒ^[ƒQƒbƒg‚ğ—LŒø‰»‚µ‚½‚©‚Ç‚¤‚©
+    private float m_moveTimer;  // ç§»å‹•ã‚¿ã‚¤ãƒãƒ¼
+    private float m_stayTimer;  // å¾…æ©Ÿã‚¿ã‚¤ãƒãƒ¼
 
-    // Œ»İ‚Ìó‘Ô
+    private bool m_isMovingUp;      // ä¸Šæ˜‡ä¸­ã‹ã©ã†ã‹
+    private bool m_isLidOpening;    // ãµãŸã‚’é–‹ãã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹ã©ã†ã‹
+
+    private bool m_startedBattle = false; // ãƒãƒˆãƒ«é–‹å§‹ãƒ•ãƒ©ã‚°
+
+    private bool m_isTargetableEnabled = false; // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã‚’æœ‰åŠ¹åŒ–ã—ãŸã‹ã©ã†ã‹
+
+    private bool m_defeatedFlag = false; // æ’ƒç ´æ¸ˆã¿ãƒ•ãƒ©ã‚°
+
+    // ç¾åœ¨ã®çŠ¶æ…‹
     private enum KEY_GHOST_STATE
     {
-        HIDE,   // ‰B‚ê‚Ä‚¢‚é
-        MOVE,   // ˆÚ“®’†
-        STAY,   // ã‚ÌˆÊ’u‚Å‘Ò‹@’†
-        RETURN  // Œ³‚ÌˆÊ’u‚É–ß‚é
+        HIDE,   // éš ã‚Œã¦ã„ã‚‹
+        MOVE,   // ç§»å‹•ä¸­
+        STAY,   // ä¸Šã®ä½ç½®ã§å¾…æ©Ÿä¸­
+        RETURN  // å…ƒã®ä½ç½®ã«æˆ»ã‚‹
     }
 
     private KEY_GHOST_STATE m_currentState;
@@ -82,13 +99,13 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             return;
         }
 
-        // ƒJƒƒ‰‚ğæ“¾
+        // ã‚«ãƒ¡ãƒ©ã‚’å–å¾—
         if (m_targetCamera == null)
         {
             m_targetCamera = Camera.main;
         }
 
-        // Renderer‚ğæ“¾
+        // Rendererã‚’å–å¾—
         if (m_visibilityRenderer == null)
         {
             m_visibilityRenderer = m_movableObject.GetComponentInChildren<Renderer>();
@@ -99,33 +116,51 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             return;
         }
 
-        // Œ³‚ÌˆÊ’u‚ğ•Û‘¶
+        // å…ƒã®ä½ç½®ã‚’ä¿å­˜
         m_originalPosition = m_movableObject.transform.localPosition;
 
         m_moveTimer = 0f;
         m_stayTimer = 0f;
 
-        // ‰Šúó‘Ô‚Í‰B‚ê‚Ä‚¢‚éó‘Ô
+        // åˆæœŸçŠ¶æ…‹ã¯éš ã‚Œã¦ã„ã‚‹çŠ¶æ…‹
         m_currentState = KEY_GHOST_STATE.HIDE;
 
-        // ã¸•ûŒü‚Éİ’è
+        // ä¸Šæ˜‡æ–¹å‘ã«è¨­å®š
         m_isMovingUp = true;
 
-        // ƒ^[ƒQƒbƒg•s‰Â‚É‚·‚é
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆä¸å¯ã«ã™ã‚‹
         m_targetableObject.SetTargetable(false);
     }
 
 
     public override void BattleStart()
     {
-        // ƒoƒgƒ‹ŠJn‚Ìˆ—
+        // ãƒãƒˆãƒ«é–‹å§‹æ™‚ã®å‡¦ç†
         m_startedBattle = true;
     }
 
 
     public override void BattleEnd()
     {
-        // ƒoƒgƒ‹I—¹‚Ìˆ—
+        // ãƒãƒˆãƒ«çµ‚äº†æ™‚ã®å‡¦ç†
+    }
+
+    public void SetMoveTargetLocalPosition(Vector3 localOffset)
+    {
+        if (m_moveTarget != null)
+        {
+            m_moveTarget.localPosition = localOffset;
+        }
+    }
+
+    public void SetLidController(ToiletLidController lidController)
+    {
+        m_lidController = lidController;
+    }
+
+    public void SetMaxViewDepth(float maxViewDepth)
+    {
+        m_maxViewDepth = maxViewDepth;
     }
 
 
@@ -136,20 +171,21 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             m_moveTarget == null ||
             m_movableObject == null ||
             m_targetableObject == null ||
-            !m_startedBattle)
+            !m_startedBattle ||
+            m_defeatedFlag)
         {
             return;
         }
 
-        // ƒJƒƒ‰‚Ì‹ŠE“à‚É“ü‚Á‚Ä‚¢‚é‚©”»’è
+        // ã‚«ãƒ¡ãƒ©ã®è¦–ç•Œå†…ã«å…¥ã£ã¦ã„ã‚‹ã‹åˆ¤å®š
         bool isInCameraView = IsInCameraView();
 
-        // ó‘Ô‚ÌØ‚è‘Ö‚¦
+        // çŠ¶æ…‹ã®åˆ‡ã‚Šæ›¿ãˆ
         switch (m_currentState)
         {
             case KEY_GHOST_STATE.HIDE:
 
-                // ‹ŠE‚É“ü‚Á‚½‚çoŒ»
+                // è¦–ç•Œã«å…¥ã£ãŸã‚‰å‡ºç¾
                 if (isInCameraView)
                 {
                     StartMoving();
@@ -161,7 +197,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             case KEY_GHOST_STATE.MOVE:
             case KEY_GHOST_STATE.STAY:
 
-                // ‹ŠE‚©‚çŠO‚ê‚½‚ç‰B‚ê‚é
+                // è¦–ç•Œã‹ã‚‰å¤–ã‚ŒãŸã‚‰éš ã‚Œã‚‹
                 if (!isInCameraView)
                 {
                     StartReturning();
@@ -172,7 +208,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
 
             case KEY_GHOST_STATE.RETURN:
 
-                // –ß‚Á‚Ä‚¢‚é“r’†‚ÅÄ‚Ñ‹ŠE‚É“ü‚Á‚½‚çoŒ»
+                // æˆ»ã£ã¦ã„ã‚‹é€”ä¸­ã§å†ã³è¦–ç•Œã«å…¥ã£ãŸã‚‰å‡ºç¾
                 if (isInCameraView)
                 {
                     StartMoving();
@@ -182,7 +218,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
         }
 
 
-        // Œ»İ‚Ìó‘Ô‚É‰‚¶‚½ˆ—
+        // ç¾åœ¨ã®çŠ¶æ…‹ã«å¿œã˜ãŸå‡¦ç†
         switch (m_currentState)
         {
             case KEY_GHOST_STATE.MOVE:
@@ -202,37 +238,37 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     }
 
 
-    // ƒJƒƒ‰‚Ì‹ŠE“à‚É“ü‚Á‚Ä‚¢‚é‚©”»’è
+    // ã‚«ãƒ¡ãƒ©ã®è¦–ç•Œå†…ã«å…¥ã£ã¦ã„ã‚‹ã‹åˆ¤å®š
     private bool IsInCameraView()
     {
-        // ƒ[ƒ‹ƒhÀ•W‚ğƒrƒ…[ƒ|[ƒgÀ•W‚É•ÏŠ·
+        // ãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã‚’ãƒ“ãƒ¥ãƒ¼ãƒãƒ¼ãƒˆåº§æ¨™ã«å¤‰æ›
         Vector3 viewportPosition = m_targetCamera.WorldToViewportPoint(
             m_visibilityRenderer.bounds.center
         );
 
-        // ‰œs‚Ì”»’è
+        // å¥¥è¡Œã®åˆ¤å®š
         if (viewportPosition.z < m_minViewDepth ||
             viewportPosition.z > m_maxViewDepth)
         {
             return false;
         }
 
-        // ƒJƒƒ‰‚Ì•`‰æ‹——£ŠO‚È‚ç”»’è‚µ‚È‚¢
+        // ã‚«ãƒ¡ãƒ©ã®æç”»è·é›¢å¤–ãªã‚‰åˆ¤å®šã—ãªã„
         if (viewportPosition.z < m_targetCamera.nearClipPlane ||
             viewportPosition.z > m_targetCamera.farClipPlane)
         {
             return false;
         }
 
-        // X²‚Ì”»’è”ÍˆÍ
+        // Xè»¸ã®åˆ¤å®šç¯„å›²
         float minX = m_viewMarginX;
         float maxX = 1.0f - m_viewMarginX;
 
-        // Y²‚Ì”»’è”ÍˆÍ
+        // Yè»¸ã®åˆ¤å®šç¯„å›²
         float minY = m_viewMarginY;
         float maxY = 1.0f - m_viewMarginY;
 
-        // X²EY²‚»‚ê‚¼‚ê‚Ì”ÍˆÍ“à‚É‚ ‚é‚©”»’è
+        // Xè»¸ãƒ»Yè»¸ãã‚Œãã‚Œã®ç¯„å›²å†…ã«ã‚ã‚‹ã‹åˆ¤å®š
         return viewportPosition.x >= minX &&
                viewportPosition.x <= maxX &&
                viewportPosition.y >= minY &&
@@ -240,30 +276,30 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     }
 
 
-    // ˆÚ“®ŠJn
+    // ç§»å‹•é–‹å§‹
     private void StartMoving()
     {
-        // Œ»İˆÊ’u‚©‚çˆÚ“®‚ğŠJn
+        // ç¾åœ¨ä½ç½®ã‹ã‚‰ç§»å‹•ã‚’é–‹å§‹
         m_moveStartPosition = m_movableObject.transform.localPosition;
 
-        // ã‚ÌˆÊ’u‚ğˆÚ“®æ‚Éİ’è
+        // ä¸Šã®ä½ç½®ã‚’ç§»å‹•å…ˆã«è¨­å®š
         m_moveEndPosition = m_moveTarget.localPosition;
 
         m_moveTimer = 0f;
 
-        // ã¸•ûŒü‚Éİ’è
+        // ä¸Šæ˜‡æ–¹å‘ã«è¨­å®š
         m_isMovingUp = true;
 
-        // ‚Ó‚½‚ğŠJ‚­
+        // ãµãŸã‚’é–‹ã
         if (m_lidController != null)
         {
             m_lidController.StartOpening();
         }
 
-        // ‚Ó‚½‚ÌŠJ•ÂƒAƒjƒ[ƒVƒ‡ƒ“‚ğ—LŒø‚É‚·‚é
+        // ãµãŸã®é–‹é–‰ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’æœ‰åŠ¹ã«ã™ã‚‹
         m_isLidOpening = true;
 
-        // ƒ^[ƒQƒbƒg•s‰Â‚É‚·‚é
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆä¸å¯ã«ã™ã‚‹
         m_targetableObject.SetTargetable(false);
 
         m_isTargetableEnabled = false;
@@ -272,7 +308,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     }
 
 
-    // ˆÚ“®’†‚Ìˆ—
+    // ç§»å‹•ä¸­ã®å‡¦ç†
     private void UpdateMoving()
     {
         m_moveTimer += Time.deltaTime;
@@ -290,117 +326,130 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
 
         float easeT = Easing.EaseOutSine(t);
 
-        // ‚Ó‚½‚ğŠJ‚­
+        // ãµãŸã‚’é–‹ãï¼ˆæœ¬ä½“ã®ä¸Šæ˜‡ã‚ˆã‚Šå…ˆè¡Œã•ã›ã¦è²«é€šã‚’é˜²æ­¢ï¼‰
         if (m_lidController != null && m_isLidOpening)
         {
-            m_lidController.UpdateRotation(easeT);
+            float lidT = Easing.EaseOutSine(Mathf.Clamp01(t * m_lidOpenSpeedMultiplier));
+            m_lidController.UpdateRotation(lidT);
         }
 
-        // ˆÚ“®
+        // ç§»å‹•
         m_movableObject.transform.localPosition = Vector3.Lerp(
             m_moveStartPosition,
             m_moveEndPosition,
             easeT
         );
 
-        // ã¸’†Aw’è‚µ‚½Š„‡‚É’B‚µ‚½‚çƒ^[ƒQƒbƒg‰Â”\‚É‚·‚é
+        // ä¸Šæ˜‡ä¸­ã€æŒ‡å®šã—ãŸå‰²åˆã«é”ã—ãŸã‚‰ã‚¿ãƒ¼ã‚²ãƒƒãƒˆå¯èƒ½ã«ã™ã‚‹
         if (m_isMovingUp && !m_isTargetableEnabled && t >= m_targetableEnableRatio)
         {
             m_targetableObject.SetTargetable(true);
             m_isTargetableEnabled = true;
         }
 
-        // ˆÚ“®Š®—¹
+        // ç§»å‹•å®Œäº†
         if (t >= 1f)
         {
             m_movableObject.transform.localPosition = m_moveEndPosition;
 
-            // ã¸‚ªŠ®—¹‚µ‚½ê‡
+            // ä¸Šæ˜‡ãŒå®Œäº†ã—ãŸå ´åˆ
             if (m_isMovingUp)
             {
-                // ‘Ò‹@ƒ^ƒCƒ}[‚ğƒŠƒZƒbƒg
+                if (!m_isTargetableEnabled)
+                {
+                    m_targetableObject.SetTargetable(true);
+                    m_isTargetableEnabled = true;
+                }
+
+                // å¾…æ©Ÿã‚¿ã‚¤ãƒãƒ¼ã‚’ãƒªã‚»ãƒƒãƒˆ
                 m_stayTimer = 0f;
 
-                // ‘Ò‹@ó‘Ô‚É‚·‚é
+                // å¾…æ©ŸçŠ¶æ…‹ã«ã™ã‚‹
                 m_currentState = KEY_GHOST_STATE.STAY;
 
                 m_isLidOpening = false;
             }
             else
             {
-                // ‰º~‚ªŠ®—¹‚µ‚½ê‡
+                // ä¸‹é™ãŒå®Œäº†ã—ãŸå ´åˆ
 
                 m_isTargetableEnabled = false;
 
-                // Ÿ‚Íã¸‚·‚é
+                // æ¬¡ã¯ä¸Šæ˜‡ã™ã‚‹
                 m_isMovingUp = true;
 
-                // Œ»İˆÊ’u‚ğˆÚ“®ŠJnˆÊ’u‚É‚·‚é
+                // ç¾åœ¨ä½ç½®ã‚’ç§»å‹•é–‹å§‹ä½ç½®ã«ã™ã‚‹
                 m_moveStartPosition = m_movableObject.transform.localPosition;
 
-                // ã‚ÌˆÊ’u‚ğˆÚ“®æ‚É‚·‚é
+                // ä¸Šã®ä½ç½®ã‚’ç§»å‹•å…ˆã«ã™ã‚‹
                 m_moveEndPosition = m_moveTarget.localPosition;
 
-                // ˆÚ“®ƒ^ƒCƒ}[‚ğƒŠƒZƒbƒg
+                // ç§»å‹•ã‚¿ã‚¤ãƒãƒ¼ã‚’ãƒªã‚»ãƒƒãƒˆ
                 m_moveTimer = 0f;
             }
         }
     }
 
 
-    // ã‚ÌˆÊ’u‚Å‘Ò‹@‚·‚éˆ—
+    // ä¸Šã®ä½ç½®ã§å¾…æ©Ÿã™ã‚‹å‡¦ç†
     private void UpdateStaying()
     {
+        // ä¸Šä¸‹ãƒ«ãƒ¼ãƒ—ã—ãªã„å ´åˆã¯ã‚«ãƒ¡ãƒ©ç¯„å›²å†…ã«ã„ã‚‹é™ã‚Šå‡ºç¾çŠ¶æ…‹ã‚’ç¶­æŒã™ã‚‹
+        if (!m_loopUpDownFlag)
+        {
+            return;
+        }
+
         m_stayTimer += Time.deltaTime;
 
-        // ‘Ò‹@ŠÔ‚ªI—¹‚µ‚½‚ç‰º~‚ğŠJn
+        // å¾…æ©Ÿæ™‚é–“ãŒçµ‚äº†ã—ãŸã‚‰ä¸‹é™ã‚’é–‹å§‹
         if (m_stayTimer >= m_stayDuration)
         {
-            // Œ»İˆÊ’u‚ğˆÚ“®ŠJnˆÊ’u‚É‚·‚é
+            // ç¾åœ¨ä½ç½®ã‚’ç§»å‹•é–‹å§‹ä½ç½®ã«ã™ã‚‹
             m_moveStartPosition = m_movableObject.transform.localPosition;
 
-            // Œ³‚ÌˆÊ’u‚ğˆÚ“®æ‚É‚·‚é
+            // å…ƒã®ä½ç½®ã‚’ç§»å‹•å…ˆã«ã™ã‚‹
             m_moveEndPosition = m_originalPosition;
 
-            // ˆÚ“®ƒ^ƒCƒ}[‚ğƒŠƒZƒbƒg
+            // ç§»å‹•ã‚¿ã‚¤ãƒãƒ¼ã‚’ãƒªã‚»ãƒƒãƒˆ
             m_moveTimer = 0f;
 
-            // ‰º~•ûŒü‚Éİ’è
+            // ä¸‹é™æ–¹å‘ã«è¨­å®š
             m_isMovingUp = false;
 
-            // ƒ^[ƒQƒbƒg•s‰Â‚É‚·‚é
+            // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆä¸å¯ã«ã™ã‚‹
             m_targetableObject.SetTargetable(false);
 
-            // ˆÚ“®ó‘Ô‚É‚·‚é
+            // ç§»å‹•çŠ¶æ…‹ã«ã™ã‚‹
             m_currentState = KEY_GHOST_STATE.MOVE;
         }
     }
 
 
-    // Œ³‚ÌˆÊ’u‚Ö–ß‚éˆ—‚ğŠJn
+    // å…ƒã®ä½ç½®ã¸æˆ»ã‚‹å‡¦ç†ã‚’é–‹å§‹
     private void StartReturning()
     {
         m_returnStartPosition = m_movableObject.transform.localPosition;
 
         m_moveTimer = 0f;
 
-        // ‚Ó‚½‚ğ•Â‚¶‚é
+        // ãµãŸã‚’é–‰ã˜ã‚‹
         if (m_lidController != null)
         {
             m_lidController.StartClosing();
         }
 
-        // ‚Ó‚½‚ÌŠJ•ÂƒAƒjƒ[ƒVƒ‡ƒ“‚ğI—¹
+        // ãµãŸã®é–‹é–‰ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’çµ‚äº†
         m_isLidOpening = false;
 
-        // ƒ^[ƒQƒbƒg•s‰Â‚É‚·‚é
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆä¸å¯ã«ã™ã‚‹
         m_targetableObject.SetTargetable(false);
 
         m_currentState = KEY_GHOST_STATE.RETURN;
     }
 
 
-    // Œ³‚ÌˆÊ’u‚Ö–ß‚éˆ—
+    // å…ƒã®ä½ç½®ã¸æˆ»ã‚‹å‡¦ç†
     private void UpdateReturning()
     {
         m_moveTimer += Time.deltaTime;
@@ -418,20 +467,20 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
 
         float easeT = Easing.EaseOutSine(t);
 
-        // ‚Ó‚½‚ğ•Â‚¶‚é
+        // ãµãŸã‚’é–‰ã˜ã‚‹
         if (m_lidController != null)
         {
             m_lidController.UpdateRotation(easeT);
         }
 
-        // Œ³‚ÌˆÊ’u‚ÖˆÚ“®
+        // å…ƒã®ä½ç½®ã¸ç§»å‹•
         m_movableObject.transform.localPosition = Vector3.Lerp(
             m_returnStartPosition,
             m_originalPosition,
             easeT
         );
 
-        // –ß‚èŠ®—¹
+        // æˆ»ã‚Šå®Œäº†
         if (t >= 1f)
         {
             m_movableObject.transform.localPosition = m_originalPosition;
@@ -439,7 +488,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             m_moveTimer = 0f;
             m_stayTimer = 0f;
 
-            // Ä‚Ñ‰B‚ê‚Ä‚¢‚éó‘Ô‚É‚·‚é
+            // å†ã³éš ã‚Œã¦ã„ã‚‹çŠ¶æ…‹ã«ã™ã‚‹
             m_currentState = KEY_GHOST_STATE.HIDE;
         }
     }
@@ -461,11 +510,60 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
 
     public bool TryReceiveEventMagic(MAGIC_TYPE eventMagicType)
     {
-        //if (eventMagicType == EVENT_MAGIC_TYPE.CLOSE)
+        if (m_defeatedFlag)
         {
-            Destroy(m_movableObject);
+            return false;
         }
 
-        return false;
+        m_defeatedFlag = true;
+
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(false);
+        }
+
+        PlayDeathParticle();
+
+        if (m_activeEnemyManager != null)
+        {
+            m_activeEnemyManager.RemoveActiveEnemy(this);
+        }
+
+        OnAnyKeyGhostDefeated?.Invoke(this);
+
+        Destroy(gameObject);
+
+        return true;
+    }
+
+    // æ’ƒç ´æ™‚ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚’ç”Ÿæˆã—ã¦å†ç”Ÿã™ã‚‹
+    private void PlayDeathParticle()
+    {
+        if (m_deathParticlePrefab == null)
+        {
+            return;
+        }
+
+        Vector3 spawnPos = transform.position;
+        if (m_visibilityRenderer != null)
+        {
+            spawnPos = m_visibilityRenderer.bounds.center;
+        }
+        else if (m_movableObject != null)
+        {
+            spawnPos = m_movableObject.transform.position;
+        }
+
+        GameObject particleObj = Instantiate(m_deathParticlePrefab, spawnPos, Quaternion.identity);
+        ParticleSystem[] particleSystems = particleObj.GetComponentsInChildren<ParticleSystem>(true);
+        foreach (ParticleSystem particleSystem in particleSystems)
+        {
+            particleSystem.Play(true);
+        }
+
+        if (m_deathParticleDestroyDelay > 0f)
+        {
+            Destroy(particleObj, m_deathParticleDestroyDelay);
+        }
     }
 }

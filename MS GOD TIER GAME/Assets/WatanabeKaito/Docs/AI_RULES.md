@@ -1,124 +1,55 @@
 # AI開発運用ルール（MS GOD TIER GAME）
 
-## 配置場所
 - ルール本体: `Assets/WatanabeKaito/Docs/AI_RULES.md`
 - 作業ログ: `Assets/WatanabeKaito/Docs/AI_WORK_LOG.md`
-- すべてのパス記載は Unity プロジェクトルート（`Assets`・`Packages` がある階層）基準とする。
+- 過去ログ: `Assets/WatanabeKaito/Docs/AI_WORK_LOG_ARCHIVE.md`（通常時は読まず、過去経緯の調査が必要な時のみ参照）
+- パスはすべて Unity プロジェクトルート基準。
 
----
+## 1. 作業開始・終了（新規チャット必須）
+- **開始時**: 本ファイルと `AI_WORK_LOG.md` を読む。`git status --short --branch`、`git fetch`、追跡先とのコミット/ファイル差分を可能な範囲で確認（失敗時は理由と未確認範囲を報告）。
+- **報告区分**: 「確認済み事実」「ユーザーの動作確認報告」「未確認事項」「提案」を明確に区別する。
+- **終了時**: `AI_WORK_LOG.md` の最終作業・確認結果・未完了事項を更新する。
+- **ログ整理**: `AI_WORK_LOG.md` の作業履歴は**直近3〜5件**に保ち、古い履歴は `AI_WORK_LOG_ARCHIVE.md` へ移動する（ログ更新・アーカイブ移動は事前承認不要）。ただし「未完了事項」「継続中の引き継ぎ・複製ファイル一覧」はアーカイブせず `AI_WORK_LOG.md` 上部に残す。
 
-## 作業開始時（新しい会話でも必須）
-- 最初に本ファイル `Assets/WatanabeKaito/Docs/AI_RULES.md` と `Assets/WatanabeKaito/Docs/AI_WORK_LOG.md` を読む。
-- `git status --short --branch`、`git fetch`、追跡先とのコミット差分・ファイル差分を可能な範囲で確認する。失敗時は理由と未確認範囲を報告する。
-- 既存の未コミット変更・未追跡ファイルを確認し、上書き・破棄しない。
-- 報告時は「確認済み事実」「ユーザーの動作確認報告」「未確認事項」「提案」を明確に区別する。
+## 2. プロジェクト概要・環境
+- **環境**: Unity `6000.3.23f1` / C# / URP `17.3.0` / New Input System `1.20.0` / Unity Transport `2.7.4`（正確値は `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json`, `Packages/packages-lock.json` を参照）。
+- **担当**: 敵実装（ミニオバケ、イベント群れお化け、指揮者オバケ、通常群れお化け、カギオバケ、壁オバケ）、スプライン調整（敵出現/削除/追加動作タイミング、カメラ制御、プレイヤー速度）、シーン制御（トランジション含む）、サウンド管理、設定UI。
 
----
+## 3. 命名規則（C# / Unity）
+| 対象 | 規則 | 例・補足 |
+| :--- | :--- | :--- |
+| ローカル変数・引数 | `camelCase` | `moveSpeed`, `targetPos` |
+| `static` フィールド | `g_camelCase` | `g_gameSpeed`, `g_totalScore` |
+| メンバー変数 | `m_camelCase` | `m_moveSpeed`（`[SerializeField]` 含む） |
+| 定数 (`const` / `static readonly`) | `UPPER_SNAKE_CASE` | `PLAYER_HEIGHT`, `SCREEN_SIZE` |
+| `enum`（型名・要素名） | `UPPER_SNAKE_CASE` | `MINI_GHOST_STATE_TYPE` / `IDLE, // 待機`（各要素に役割コメント必須） |
+| `bool` | 末尾 `Flag`（`is～` 禁止） | `m_stopFlag`, `stopFlag`, プロパティは `StopFlag` |
+| メソッド / プロパティ | `PascalCase` | `UpdatePlayer`（動詞） / `MoveSpeed` |
+| インターフェース | `IPascalCase` | `IDamageable`, `IInteractable` |
+| クラス・構造体・CSファイル名 | `PascalCase`（完全一致） | `MiniGhostEnemy` / `MiniGhostEnemy.cs` |
 
-## プロジェクト概要
-- チーム共有の Unity ゲームプロジェクト **「MS GOD TIER GAME」**。
-- 担当領域:
-  - 敵の実装（ミニオバケ、イベント時の群れお化け、指揮者オバケ、通常群れお化け、カギオバケ、壁オバケ）
-  - スプラインの調整（敵の出現タイミング、削除タイミング、追加の動きのタイミング、カメラ制御、プレイヤーの速度調整）
-  - シーン制御（トランジションを含む）
-  - サウンド管理
-  - 設定画面の UI
-- 開発環境:
-  - Unity `6000.3.23f1` / C#
-  - URP `17.3.0` / Input System `1.20.0` / Unity Transport `2.7.4`
-  - 正確な構成は `ProjectSettings/ProjectVersion.txt`、`Packages/manifest.json`、`Packages/packages-lock.json` を参照する。
+## 4. 変更権限・安全ルール
+- **基本範囲**: `Assets/WatanabeKaito/` 配下のみ。担当機能（サウンド・敵スポーン等）の専用構成の追加/削除/入替/上限設定と、軽量で拡張しやすい選択UIの実装は許可。
+- **事前相談が必須**:
+  - `Assets/hatake/` 配下（原則変更禁止・調査のみ可）および他メンバーのコード
+  - チーム共通 Scene / Prefab、共有設定（`ProjectSettings/`, `Packages/`）
+  - 担当フォルダ内でも他メンバーから参照される資産（事前に影響調査）
+- **hatake 側の変更が必要な場合**: 変更が大きい・担当側での管理/設計に利点がある場合は、必要分のみ `Assets/WatanabeKaito/` へ複製し専用版にする案を優先検討。複製時は元パス・複製時 Git 状態・独自変更点を `AI_WORK_LOG.md` に記録し、クラス名または名前空間と `.meta` の GUID を分け既存参照を無断置換しない。
 
----
+## 5. Unity MCP・エディタ操作
+- **MCP 優先**: 現在開いている Scene の Hierarchy / Inspector / Console の実状態を確認してから回答する。
+- **変更前承認**: スクリプト・Scene・Prefab・アセット変更前に「変更対象一覧」と「作業手順」を提示し承認を得る（`AI_WORK_LOG.md` / `AI_WORK_LOG_ARCHIVE.md` の更新・履歴移動は例外として事前承認不要）。
+- **禁止事項**: Scene の自動保存（ユーザーが目視確認後に手動保存）、調査目的での Scene/Prefab 再保存、同一プロジェクトの別 Unity プロセス起動。
+- **既知の無害エラー**: Console の URP `ReadonlyMaterialConverterTests` 関連 `has no meta file, but it's in an immutable folder`（10件）は Windows パス長由来のため実装エラー扱いしない。
 
-## 命名規則（C# / Unity）
+## 6. 実装方針
+- 入力は **New Input System** のみ（旧 `UnityEngine.Input` 禁止）。描画周りは **URP** 前提。
+- 疎結合にし、調整値は `ScriptableObject` や `[SerializeField]` で Inspector から調整可能にする。
+- 削除候補は C# 参照だけでなく Scene / Prefab / ScriptableObject の GUID 参照と実行時ロード（`Resources` 等）を確認。移動・リネーム時は `.meta` と GUID を維持。
+- 目的外の既存コード整形・既存コメント削除をしない。
+- 変更後はコンパイル結果や Console エラー0件等を確認し、実施内容と未確認範囲を報告（静的調査のみを実機・Play Mode 確認済みと記載しない）。
 
-### ローカル変数・引数
-- ロワーキャメルケースで書く（例: `moveSpeed`, `targetPos`, `ansValue`）。
-- できるだけ名詞で宣言する。
-
-### 静的変数（`static` フィールド）
-- ロワーキャメルケースで書き、先頭に `g_` をつける（例: `g_gameSpeed`, `g_totalScore`）。
-- できるだけ名詞で宣言する。
-
-### メンバー変数（フィールド）
-- ロワーキャメルケースで書き、先頭に `m_` をつける（例: `m_moveSpeed`, `m_targetPos`）。
-- `[SerializeField]` を付与するメンバー変数も `m_` プレフィックスをつける。
-- できるだけ名詞で宣言する。
-
-### 定数（`const` / `static readonly`）
-- 全大文字のスネークケースで書く（例: `PLAYER_HEIGHT`, `SCREEN_SIZE`）。
-- できるだけ名詞で宣言する。
-
-### 列挙体（`enum`）
-- 型名・要素名ともに全大文字のスネークケースで書き、各要素に役割を示すコメントを添える。
-
-```csharp
-public enum MINI_GHOST_STATE_TYPE // ミニお化けのステートタイプ
-{
-    NONE,
-    IDLE,   // 待機
-    SPAWN,  // 出現
-    MOVE,   // 移動
-    ATTACK, // 攻撃
-    DYING   // 死亡
-}
-```
-
-### ブール型（`bool`）
-- 動詞または状態を表す語の後に `Flag` をつける（例: `m_stopFlag`, `stopFlag`, `m_deadFlag`）。
-- `is～` 形式（例: `m_isStop`）は混在させない。プロパティで公開する場合も原則 `Flag` 末尾に統一する（例: `StopFlag`）。
-
-### 関数名（メソッド名）
-- パスカルケースで書く（例: `CalculateDistance`, `UpdatePlayer`）。
-- できるだけ動詞で書く。
-
-### プロパティ
-- パスカルケースで書く（例: `MoveSpeed`, `MaxHp`）。
-
-### インターフェース
-- 先頭に `I` をつけたパスカルケースで書く（例: `IDamageable`, `IInteractable`）。
-
-### 構造体・クラス名
-- パスカルケースで書く（例: `PlayerController`, `CameraManager`）。
-- できるだけ名詞で宣言する。
-
-### C# スクリプトファイル名
-- 定義するクラス名と完全一致するパスカルケースの名詞で書く（例: `PlayerController.cs`, `MiniGhostEnemy.cs`）。
-
----
-
-## 変更権限
-- 基本の作業範囲は `Assets/WatanabeKaito/` 配下とする。他メンバーのコードは調査可能だが、変更前に必ずユーザーへ相談する。
-- `Assets/hatake/` 配下は原則変更禁止。チーム共通の Scene・Prefab の変更は事前相談する。
-- `hatake` 側を変更する必要が生じた場合は、変更前にユーザーへ相談する。変更範囲が大きく担当側での管理・設計に利点がある場合は、必要なコードを `Assets/WatanabeKaito/` へ複製し、専用版として調整する案を優先検討する（ユーザー方針）。
-- 複製を行う場合は必要な範囲に限定し、元ファイルのパス・複製時の Git 状態・独自変更点を `AI_WORK_LOG.md` に記録する。クラス名または名前空間と `.meta` の GUID を分け、既存参照を無断で置き換えない。
-- 共有設定（`ProjectSettings/`、`Packages/` 等）の変更も事前相談する。担当フォルダ内であっても他メンバーから参照される資産は影響範囲を事前に調べる。
-- 担当機能（サウンド設定や敵スポーン設定など）における専用構成への追加・削除・入れ替え・上限設定、およびそれらを扱う簡単な選択 UI の実装は許可されている。UI は分かりやすく軽量にし、後から変更・拡張しやすい構造にする。
-
----
-
-## Unity MCP・エディタ操作ルール
-- 調査には Unity MCP を優先活用し、現在開いている Scene の Hierarchy・Inspector の参照・Console ログの実状態を確認してから回答する。
-- スクリプト・Scene・Prefab・アセットへ変更や書き込みを行う前に、必ず「変更対象の一覧」と「作業手順」を提示し、ユーザーの承認を得てから実行する。
-- Unity エディタ上の操作を行った場合でも、Scene の自動保存（Save）は行わない。ユーザーが目視確認したうえで手動保存する。
-- 既知の環境由来エラー: Console に出力される URP パッケージ内の `ReadonlyMaterialConverterTests` 関連 `has no meta file, but it's in an immutable folder` エラー（10件）は Windows のパス長制限由来の無害エラーであるため、自身の実装エラーとして扱わない。
-- Unity で元プロジェクトを開いたまま、同じプロジェクトを別 Unity プロセスで起動・検証しない。調査目的で Scene や Prefab を再保存しない。
-
----
-
-## 実装方針
-- 入力処理は **New Input System**（`1.20.0`）を使用し、旧 `UnityEngine.Input` は使用しない。
-- 描画・マテリアル・シェーダー周りは **URP 17.3.0** 前提で実装する。
-- 設計は疎結合を意識し、ゲームバランスや演出の調整値は必要に応じて `ScriptableObject` や `[SerializeField]` で Inspector から調整できるようにする。
-- 削除候補は C# からの呼び出しだけでなく、Scene・Prefab・ScriptableObject の GUID 参照と実行時ロード（`Resources` 等）を調べる。移動・リネーム時も `.meta` と GUID を維持する。
-- 変更目的と無関係な既存コードのフォーマット整形や、既存コメントの削除を勝手に行わない。
-- 変更後は目的に合った検証（Unity 側のコンパイル結果・Console エラー 0 件確認など）を行い、実施内容と未確認範囲を報告する。静的調査のみの結果を実機・Play Mode 確認済みとは記載しない。
-
----
-
-## Git 運用
-- AI エージェントは `commit`、`push`、`pull`、`merge`、`rebase`、`stash`、`reset` およびブランチ操作（作成・切替・削除等）を実行しない。同期・履歴確定はユーザーが行う。
-- AI エージェントが実行できるのは状態確認・差分確認（`git status`, `git diff`, `git log`）と `git fetch` のみ。追跡先（upstream）がない場合は勝手に設定しない。
-- ローカル環境専用の Unity Pipeline 導入に伴う `Packages/manifest.json` および `Packages/packages-lock.json` の差分が存在する場合でも、AI が勝手に編集・巻き戻しを行わない。
-- 他者の変更を巻き戻したり、自動修正・整理に巻き込んだりしない。
-- 作業終了時に `Assets/WatanabeKaito/Docs/AI_WORK_LOG.md` の最終作業・確認結果・未完了事項を更新する。別 PC への資料共有もユーザー自身の Git 操作で行う。
+## 7. Git 運用
+- **実行可能**: `git status`, `git diff`, `git log`, `git fetch` のみ（upstream の無断設定禁止）。
+- **実行禁止**: `commit`, `push`, `pull`, `merge`, `rebase`, `stash`, `reset`, ブランチ操作（同期・履歴確定・別PC共有はユーザー実施）。
+- 未コミット変更・未追跡ファイル・ローカル Unity Pipeline 由来の `Packages/manifest.json` / `packages-lock.json` 差分は上書き・編集・破棄・巻き戻ししない。
