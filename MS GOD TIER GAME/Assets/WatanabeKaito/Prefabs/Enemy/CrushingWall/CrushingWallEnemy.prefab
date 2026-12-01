@@ -441,9 +441,9 @@ MonoBehaviour:
   m_approachMoveSpeed: 4.5
   m_enableOffscreenCatchUpFlag: 1
   m_maxApproachDistance: 12
-  m_stepMoveDuration: 0.45
-  m_stepStopDuration: 0.35
-  m_stepSpeedMultiplier: 2.1
+  m_stepMoveDuration: 0.75
+  m_stepStopDuration: 0.65
+  m_stepSpeedMultiplier: 2.2
   m_stepMoveEaseCurve:
     serializedVersion: 2
     m_Curve:
@@ -487,12 +487,45 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   m_useStepMoveOnLastChargeFlag: 0
-  m_stepStopShakeDuration: 0.25
-  m_stepStopShakeIntensity: 0.8
+  m_stepStopShakeDuration: 0.35
+  m_stepStopShakeIntensity: 2.4
   m_useDistanceScaledShakeFlag: 1
-  m_shakeNearDistance: 8
-  m_shakeFarDistance: 45
-  m_minDistanceShakeRate: 0.25
+  m_shakeNearDistance: 5
+  m_shakeFarDistance: 30
+  m_minDistanceShakeRate: 0.05
+  m_shakeDistanceFalloffCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: -1.8
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.5
+      value: 0.28
+      inSlope: -0.9
+      outSlope: -0.9
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: -0.3
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   m_crashShakeDuration: 1.2
   m_crashShakeIntensity: 4.5
   m_crashFovPulseDuration: 0.65

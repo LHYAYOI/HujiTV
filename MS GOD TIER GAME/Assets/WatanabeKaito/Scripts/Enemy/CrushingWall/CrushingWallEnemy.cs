@@ -64,9 +64,9 @@ public class CrushingWallEnemy : SplineMoveEnemy
     [SerializeField] private float m_maxApproachDistance = 12f; // 画面外補正後に自力ステップ接近させる距離（m）
 
     [Header("重みステップ移動設定")]
-    [SerializeField] private float m_stepMoveDuration = 0.45f; // 1回の移動時間
-    [SerializeField] private float m_stepStopDuration = 0.35f; // 1回の停止時間
-    [SerializeField] private float m_stepSpeedMultiplier = 1.6f; // 停止時間による減速を補う速度倍率
+    [SerializeField] private float m_stepMoveDuration = 0.75f; // 1回の移動時間
+    [SerializeField] private float m_stepStopDuration = 0.65f; // 1回の停止時間
+    [SerializeField] private float m_stepSpeedMultiplier = 2.2f; // 停止時間による減速を補う速度倍率
     [SerializeField]
     private AnimationCurve m_stepMoveEaseCurve =
         new AnimationCurve(
@@ -78,12 +78,19 @@ public class CrushingWallEnemy : SplineMoveEnemy
     [SerializeField] private bool m_useStepMoveOnLastChargeFlag = false; // 最終突進時にもステップ移動を行うか
 
     [Header("画面シェイク設定（CameraShake）")]
-    [SerializeField] private float m_stepStopShakeDuration = 0.25f; // 停止時の画面シェイク時間
-    [SerializeField] private float m_stepStopShakeIntensity = 0.8f; // 停止時の画面シェイク強度
+    [SerializeField] private float m_stepStopShakeDuration = 0.35f; // 停止時の画面シェイク時間
+    [SerializeField] private float m_stepStopShakeIntensity = 2.4f; // 停止時の画面シェイク強度（近距離最大時）
     [SerializeField] private bool m_useDistanceScaledShakeFlag = true; // プレイヤーとの距離に応じてステップシェイク強度を変えるか
-    [SerializeField] private float m_shakeNearDistance = 8f; // 最大強度になる距離（m）
-    [SerializeField] private float m_shakeFarDistance = 45f; // 最小強度になる距離（m）
-    [SerializeField] private float m_minDistanceShakeRate = 0.25f; // 遠距離時の最小シェイク倍率
+    [SerializeField] private float m_shakeNearDistance = 5f; // 最大強度になる距離（m）
+    [SerializeField] private float m_shakeFarDistance = 30f; // 最小強度になる距離（m）
+    [SerializeField] private float m_minDistanceShakeRate = 0.05f; // 遠距離時の最小シェイク倍率
+    [SerializeField]
+    private AnimationCurve m_shakeDistanceFalloffCurve =
+        new AnimationCurve(
+            new Keyframe(0f, 1f, 0f, -1.8f),
+            new Keyframe(0.5f, 0.28f, -0.9f, -0.9f),
+            new Keyframe(1f, 0f, -0.3f, 0f)
+        ); // 距離率（0=近距離, 1=遠距離）に対するシェイク減衰カーブ
     [SerializeField] private float m_crashShakeDuration = 1.2f; // 壁激突時の画面シェイク時間
     [SerializeField] private float m_crashShakeIntensity = 4.5f; // 壁激突時の画面シェイク強度
     [SerializeField] private float m_crashFovPulseDuration = 0.65f; // 壁激突時のFOVインパクト時間（0で無効）
@@ -446,26 +453,43 @@ public class CrushingWallEnemy : SplineMoveEnemy
     private void TriggerStepStopCameraShake()
     {
         float distanceRate = CalculateDistanceShakeMultiplier();
-        TriggerCameraShake(m_stepStopShakeDuration, m_stepStopShakeIntensity * distanceRate);
+        float scaledDuration = m_stepStopShakeDuration * Mathf.Lerp(0.55f, 1f, distanceRate);
+        TriggerCameraShake(scaledDuration, m_stepStopShakeIntensity * distanceRate);
     }
 
     // プレイヤーとの距離に応じたカメラシェイク倍率を算出
     private float CalculateDistanceShakeMultiplier()
     {
-        if (!m_useDistanceScaledShakeFlag || m_playerPosition == null)
+        if (!m_useDistanceScaledShakeFlag)
         {
             return 1f;
         }
 
-        float distance = Vector3.Distance(transform.position, m_playerPosition.position);
+        Transform referenceTarget = m_playerPosition;
+        if (referenceTarget == null && Camera.main != null)
+        {
+            referenceTarget = Camera.main.transform;
+        }
+
+        if (referenceTarget == null)
+        {
+            return 1f;
+        }
+
+        float minRate = Mathf.Clamp01(m_minDistanceShakeRate);
+        float distance = Vector3.Distance(transform.position, referenceTarget.position);
         float distanceSpan = m_shakeFarDistance - m_shakeNearDistance;
         if (distanceSpan <= 0.0001f)
         {
-            return distance <= m_shakeNearDistance ? 1f : Mathf.Clamp01(m_minDistanceShakeRate);
+            return distance <= m_shakeNearDistance ? 1f : minRate;
         }
 
         float normalizedDistance = Mathf.Clamp01((distance - m_shakeNearDistance) / distanceSpan);
-        return Mathf.Lerp(1f, Mathf.Clamp01(m_minDistanceShakeRate), normalizedDistance);
+        float falloffWeight = (m_shakeDistanceFalloffCurve != null && m_shakeDistanceFalloffCurve.length > 0)
+            ? Mathf.Clamp01(m_shakeDistanceFalloffCurve.Evaluate(normalizedDistance))
+            : (1f - normalizedDistance);
+
+        return Mathf.Lerp(minRate, 1f, falloffWeight);
     }
 
     // ステップ移動の状態をリセット

@@ -457,6 +457,17 @@ MonoBehaviour:
   m_amplitudeX: 0.5
   m_amplitudeY: 0.5
   m_frequency: 0.5
+  m_pantPartRole: 0
+  m_pantAmplitudeX: 0.08
+  m_pantAmplitudeY: 0.35
+  m_pantOffsetY: -0.15
+  m_pantFrequency: 0.8
+  m_pantInhaleRatio: 0.36
+  m_pantRestRatio: 0
+  m_pantTiltAngleZ: 6
+  m_pantNodAngleX: 5
+  m_pantPhaseOffset: 0
+  m_transitionDuration: 0.35
 --- !u!1 &445313434
 GameObject:
   m_ObjectHideFlags: 0
@@ -1276,6 +1287,17 @@ MonoBehaviour:
   m_amplitudeX: 0.5
   m_amplitudeY: 0.5
   m_frequency: 0.5
+  m_pantPartRole: 0
+  m_pantAmplitudeX: 0.08
+  m_pantAmplitudeY: 0.35
+  m_pantOffsetY: -0.15
+  m_pantFrequency: 0.8
+  m_pantInhaleRatio: 0.36
+  m_pantRestRatio: 0
+  m_pantTiltAngleZ: 6
+  m_pantNodAngleX: 5
+  m_pantPhaseOffset: 0
+  m_transitionDuration: 0.35
 --- !u!114 &818427791
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1360,7 +1382,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &853596657
 Transform:
   m_ObjectHideFlags: 0
@@ -1436,7 +1458,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &956464052
 Transform:
   m_ObjectHideFlags: 0
@@ -2066,19 +2088,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.97598934
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.21781826
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -2.0991958e-10
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -7.696127e-11
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -2086,7 +2108,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 0.134
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2615624303660194760, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -2195,7 +2217,7 @@ PrefabInstance:
     - target: {fileID: 4686803459807104785, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: Target.LookAtTarget
       value: 
-      objectReference: {fileID: 1668180964}
+      objectReference: {fileID: 0}
     - target: {fileID: 6427638907401506824, guid: ce184db34ac8da94ca85e34522eee837, type: 3}
       propertyPath: m_resetLookPoint
       value: 
@@ -2367,6 +2389,17 @@ MonoBehaviour:
   m_amplitudeX: 0.5
   m_amplitudeY: 0.5
   m_frequency: 0.5
+  m_pantPartRole: 0
+  m_pantAmplitudeX: 0.08
+  m_pantAmplitudeY: 0.35
+  m_pantOffsetY: -0.15
+  m_pantFrequency: 0.8
+  m_pantInhaleRatio: 0.36
+  m_pantRestRatio: 0
+  m_pantTiltAngleZ: 6
+  m_pantNodAngleX: 5
+  m_pantPhaseOffset: 0
+  m_transitionDuration: 0.35
 --- !u!114 &1298178214
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2408,19 +2441,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.9614974
+      value: 0.99827075
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.27481392
+      value: -0.05878373
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -2.1305355e-10
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -6.089468e-11
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3419224099547421611, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -2883,11 +2916,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!4 &1668180964 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2833334610759478036, guid: a63cac2fd8edca14d947b464a2abaaa6, type: 3}
-  m_PrefabInstance: {fileID: 133632113660810140}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &1687848672 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 443889661602699858, guid: 06c28106980f7eb49877b8f66483fa59, type: 3}
@@ -3010,6 +3038,17 @@ MonoBehaviour:
   m_amplitudeX: 0.5
   m_amplitudeY: 0.5
   m_frequency: 0.5
+  m_pantPartRole: 0
+  m_pantAmplitudeX: 0.08
+  m_pantAmplitudeY: 0.35
+  m_pantOffsetY: -0.15
+  m_pantFrequency: 0.8
+  m_pantInhaleRatio: 0.36
+  m_pantRestRatio: 0
+  m_pantTiltAngleZ: 6
+  m_pantNodAngleX: 5
+  m_pantPhaseOffset: 0
+  m_transitionDuration: 0.35
 --- !u!114 &1729466392
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3461,7 +3500,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2508558017856968225, guid: a63cac2fd8edca14d947b464a2abaaa6, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2833334610759478036, guid: a63cac2fd8edca14d947b464a2abaaa6, type: 3}
       propertyPath: m_LocalPosition.x
@@ -3653,7 +3692,7 @@ PrefabInstance:
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataLeft
       value: 
-      objectReference: {fileID: 11400000, guid: 1fc6fe6d07825934aa2aa07117f42783, type: 2}
+      objectReference: {fileID: 11400000, guid: 5ff605f81a8f6af449fc06d505dc1d87, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataRight
       value: 

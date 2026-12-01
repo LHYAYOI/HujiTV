@@ -40,6 +40,15 @@ public class PoltergeistController : EnemyBase
     private void Start()
     {
         m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+
+        foreach (BodyPartMover leg in m_legs)
+        {
+            if (leg != null)
+            {
+                leg.SetIsLegHint(true);
+            }
+        }
+
         SelectStateCollidersActivateFlag(false);
         StunStateCollidersActivateFlag(false);
         SetBodyPartsPosition(new Vector3(0, -5, 0));
@@ -265,6 +274,34 @@ public class PoltergeistController : EnemyBase
             }
 
             yield return null;
+        }
+    }
+
+    public void StartPanting()
+    {
+        SetPanting(true);
+    }
+
+    public void StopPanting()
+    {
+        SetPanting(false);
+    }
+
+    public void SetPanting(bool isPanting)
+    {
+        if (m_wholeBody == null)
+        {
+            m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        }
+
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part == null)
+            {
+                continue;
+            }
+
+            part.SetPanting(isPanting, isPanting);
         }
     }
 
