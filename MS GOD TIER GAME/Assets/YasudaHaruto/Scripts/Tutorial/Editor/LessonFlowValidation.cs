@@ -18,6 +18,17 @@ namespace YasudaHaruto.Tutorial.Editor
         private static Peer[] s_peers;
         private static double s_deadline;
         private static bool s_enteredPortal;
+        private static BookNetworkServer s_server;
+        private static bool s_receivedAim;
+
+        private static void OnAim(PLAYER_SLOT slot, float aim)
+        {
+            if (slot == BookRoles.SpellSlot && Mathf.Approximately(aim, .375f))
+            {
+                s_receivedAim = true;
+                s_server.NotifyTargetSelected(slot);
+            }
+        }
 
         static LessonFlowValidation()
         {
@@ -32,7 +43,7 @@ namespace YasudaHaruto.Tutorial.Editor
                     return;
                 }
                 if (state != PlayModeStateChange.EnteredPlayMode) return;
-                s_enteredPortal = false;
+                s_enteredPortal = s_receivedAim = false;
                 s_deadline = EditorApplication.timeSinceStartup + 120;
                 s_peers = new[] { new Peer(PLAYER_SLOT.PLAYER1), new Peer(PLAYER_SLOT.PLAYER2) };
                 EditorApplication.update += Tick;
@@ -66,6 +77,11 @@ namespace YasudaHaruto.Tutorial.Editor
             {
                 if (EditorApplication.timeSinceStartup > s_deadline)
                     throw new TimeoutException("Last scene: " + SceneManager.GetActiveScene().name);
+                if (!s_server && BookNetworkServer.Instance)
+                {
+                    s_server = BookNetworkServer.Instance;
+                    s_server.CastAimChanged += OnAim;
+                }
                 foreach (Peer peer in s_peers) peer.Pump();
                 if (s_peers[0].Step != s_peers[1].Step) return;
                 if (s_peers[0].Step == LESSON_STEP.ENTER_BOOK) s_enteredPortal = true;
@@ -73,6 +89,9 @@ namespace YasudaHaruto.Tutorial.Editor
                 if (s_enteredPortal && SceneManager.GetActiveScene().name == "Yasuda_GameScene" &&
                     s_peers[0].Step == LESSON_STEP.NONE)
                 {
+                    foreach (var peer in s_peers)
+                        if (peer.ReceivedSelection != BookRoles.IsSpell(peer.Slot) || !s_receivedAim)
+                            throw new InvalidOperationException("Aim/selection round trip did not match the tablet role.");
                     Debug.Log("LessonFlowValidation PASS: both peers completed the lesson and returned to gameplay.");
                     Finish(0);
                 }
@@ -98,6 +117,8 @@ namespace YasudaHaruto.Tutorial.Editor
 
         private static void ReleasePeers()
         {
+            if (s_server) s_server.CastAimChanged -= OnAim;
+            s_server = null;
             EditorApplication.update -= Tick;
             if (s_peers == null) return;
             foreach (Peer peer in s_peers) peer.Dispose();
@@ -118,6 +139,8 @@ namespace YasudaHaruto.Tutorial.Editor
             private NetworkConnection m_connection;
             private readonly PLAYER_SLOT m_slot;
             private bool m_sent;
+            public PLAYER_SLOT Slot => m_slot;
+            public bool ReceivedSelection { get; private set; }
             public LESSON_STEP Step { get; private set; }
 
             public Peer(PLAYER_SLOT slot)
@@ -136,8 +159,10 @@ namespace YasudaHaruto.Tutorial.Editor
                 {
                     if (type == NetworkEvent.Type.Connect)
                         Send(BOOK_MESSAGE_TYPE.REGISTER_CONTROLLER, (byte)m_slot);
-                    if (type != NetworkEvent.Type.Data || (BOOK_MESSAGE_TYPE)reader.ReadByte() != BOOK_MESSAGE_TYPE.LESSON_STATE)
-                        continue;
+                    if (type != NetworkEvent.Type.Data) continue;
+                    var message = (BOOK_MESSAGE_TYPE)reader.ReadByte();
+                    if (message == BOOK_MESSAGE_TYPE.TARGET_SELECTED) ReceivedSelection = true;
+                    if (message != BOOK_MESSAGE_TYPE.LESSON_STATE) continue;
                     var next = (LESSON_STEP)reader.ReadByte();
                     if (Step != next)
                     {
@@ -150,7 +175,7 @@ namespace YasudaHaruto.Tutorial.Editor
 
             public void Act()
             {
-                if (m_sent) return;
+                if (m_sent || !RideLesson.IsResponsible(Step, m_slot)) return;
                 switch (Step)
                 {
                     case LESSON_STEP.TURN_RIGHT:
@@ -163,6 +188,10 @@ namespace YasudaHaruto.Tutorial.Editor
                     case LESSON_STEP.BALL_CAST:
                     case LESSON_STEP.IMMUNE:
                     case LESSON_STEP.FIRE_CAST:
+                        if (m_driver.BeginSend(m_pipeline, m_connection, out var aim) != 0) return;
+                        aim.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_AIM);
+                        aim.WriteFloat(.375f);
+                        m_driver.EndSend(aim);
                         var content = RideLesson.Load();
                         var page = Step == LESSON_STEP.FIRE_CAST ? content.Fire : content.Ball;
                         m_sent = Send(BOOK_MESSAGE_TYPE.CAST_MAGIC, page.Action.MagicData.MagicId,
@@ -176,7 +205,11 @@ namespace YasudaHaruto.Tutorial.Editor
                 if (m_driver.BeginSend(m_pipeline, m_connection, out DataStreamWriter writer) != 0) return false;
                 writer.WriteByte((byte)type);
                 writer.WriteByte(value);
-                if (direction.HasValue) writer.WriteByte(direction.Value);
+                if (direction.HasValue)
+                {
+                    writer.WriteByte(direction.Value);
+                    writer.WriteFloat(.5f);
+                }
                 return m_driver.EndSend(writer) >= 0;
             }
 

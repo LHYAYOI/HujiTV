@@ -4,9 +4,7 @@ using YasudaHaruto.BookValidation;
 
 namespace YasudaHaruto.Tutorial
 {
-    /// <summary>Observes the local book. Only the PC advances the shared lesson.
-    /// Changing between practice and the game reloads the normal book initialization
-    /// so the three borrowed pages cannot leak into the player's inventory.</summary>
+    /// <summary>各端末で担当の操作を観測し、達成をPCに知らせる。進行判定はPCが行う。</summary>
     public sealed class LessonTablet : MonoBehaviour
     {
         private BookGameController m_book;
@@ -70,13 +68,14 @@ namespace YasudaHaruto.Tutorial
 
         private void Update()
         {
-            if (!m_lesson || m_step == LESSON_STEP.NONE || m_client.LessonActionDone) return;
+            if (!m_lesson || m_step == LESSON_STEP.NONE || m_client.LessonActionDone ||
+                !RideLesson.IsResponsible(m_step, m_client.PlayerSlot)) return;
             var view = m_book.BookView;
-            // Start on the guide so returning to it still leaves the ball page to find.
+            // Both role books have spreads 1 and 2 for the two turn exercises.
             if (!m_positioned)
             {
                 if (!view.IsReady || view.IsBusy) return;
-                int startSpread = m_step == LESSON_STEP.TURN_LEFT ? 2 : 3;
+                int startSpread = m_step == LESSON_STEP.TURN_LEFT ? 1 : 2;
                 if (view.IsClosed) { view.OpenBook(startSpread); return; }
                 if (view.CurrentSpread != startSpread) { view.ShowSpread(startSpread); return; }
                 m_previousSpread = startSpread;
@@ -101,8 +100,9 @@ namespace YasudaHaruto.Tutorial
             if (!m_client.LessonActionDone &&
                 (m_step == LESSON_STEP.TURN_RIGHT || m_step == LESSON_STEP.TURN_LEFT))
                 DrawTurnHint();
-            if (m_client.LessonActionDone) text = "できた！ もう一人を待とう。";
-            else if (casting && m_rune.IsAwaitingCast) text = "指をいったん離して、光る方向（真ん中 ↑）へスワイプ！";
+            if (!RideLesson.IsResponsible(m_step, m_client.PlayerSlot)) text = "相手の本で操作する番です。";
+            else if (m_client.LessonActionDone) text = "できた！ もう一人を待とう。";
+            else if (casting && m_rune.IsAwaitingCast) text = "完成したルーンをつかみ、本の中央で指を離そう。";
             else if (casting && Time.unscaledTime - m_stepStarted >= 1.5f && (m_book.CurrentPage?.Data == m_lesson.Ball || m_book.CurrentPage?.Data == m_lesson.Fire))
             {
                 Rect? area = m_input.GetBookScreenRect();

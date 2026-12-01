@@ -1,5 +1,12 @@
 # Project Status
 
+## 2026-12-01　役割別の本と水平ドラッグ照準
+
+- 接続画面のPlayer選択と候補行を拡大。Player 1は呪文10種、Player 2はお化け図鑑4種をID順で最初から所持する。割り当ては PlayerSlot.cs の BookRoles.SpellSlot で変更できる。本編のページドロップ・道中取得・取得履歴の通信を終了。旧演出のローカル検証用プレビューは残している。
+- 完成したルーンをつかみ、左右に動かして離すと発射。方向選択の矢印・暗幕・操作指示を外した。上画面担当者向けの受信イベントと振動通知API、発射時のイベント順序は RUNE_SPELL_PRESENTATION.md に記載。
+- UnityのPlay Modeで本の初期化・ドラッグ・発射・バリアのタップ発動を確認。接続画面から2Pとしてローカル接続し、図鑑ページID 20〜23の4種を確認。2端末の模擬通信で役割別チュートリアルから本編まで完走し、照準0.375の受信と指定した端末だけへの通知を確認。実機振動と上画面の対象選択は未検証。
+- 変更直前の作業ファイルは Backups~/Book-before-aim-and-roles-20261201-125710.zip に保存。端末別の確認画像は作業PCの Logs/RoleBooks に保存。
+
 ## 2026-12-01　hatakeのブラックライトを調査
 
 - `Assets/hatake/lightEffect` の `BlackLightEmitter` が、UnityのLightに反映する可視光と、`BlackLightFeature` が蛍光シェーダーに渡す紫外線量を別々に計算する。蛍光材質と、既存の不透明面へ投影する `FluorescentDecal` に対応。`PC_Renderer` ではFeatureが有効。

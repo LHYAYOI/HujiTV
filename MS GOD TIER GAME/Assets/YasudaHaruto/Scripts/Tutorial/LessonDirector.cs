@@ -62,7 +62,7 @@ namespace YasudaHaruto.Tutorial
                 case LESSON_STEP.ENCOUNTER: if (finished) Enter(LESSON_STEP.BALL_PAGE); break;
                 case LESSON_STEP.SECOND_ENCOUNTER: if (finished) Enter(LESSON_STEP.IMMUNE); break;
                 case LESSON_STEP.GUIDE_PAGE:
-                    if (m_done == 3 && finished) Enter(LESSON_STEP.FIRE_PAGE);
+                    if (m_done != 0 && finished) Enter(LESSON_STEP.FIRE_PAGE);
                     break;
                 case LESSON_STEP.ENTER_BOOK: if (finished) LoadNext(); break;
             }
@@ -78,7 +78,7 @@ namespace YasudaHaruto.Tutorial
 
         private void OnBookAction(PLAYER_SLOT player, byte step)
         {
-            if (m_loading || step != (byte)m_step) return;
+            if (m_loading || step != (byte)m_step || !RideLesson.IsResponsible(m_step, player)) return;
             switch (m_step)
             {
                 case LESSON_STEP.TURN_RIGHT:
@@ -90,7 +90,7 @@ namespace YasudaHaruto.Tutorial
                     break;
                 default: return;
             }
-            if (m_done != 3) return;
+            if ((m_step == LESSON_STEP.TURN_RIGHT || m_step == LESSON_STEP.TURN_LEFT) && m_done != 3) return;
             switch (m_step)
             {
                 case LESSON_STEP.TURN_RIGHT: Enter(LESSON_STEP.TURN_LEFT); break;
@@ -104,6 +104,7 @@ namespace YasudaHaruto.Tutorial
         // 通常の本が送った魔法IDと方向を使う。段階と照合するのは着弾の瞬間。
         private void OnCast(PLAYER_SLOT player, byte magic, MAGIC_CAST_DIRECTION direction)
         {
+            if (!BookRoles.IsSpell(player)) return;
             var firedDuring = m_step;
             if (firedDuring != LESSON_STEP.BALL_CAST && firedDuring != LESSON_STEP.IMMUNE &&
                 firedDuring != LESSON_STEP.FIRE_CAST) return;
@@ -121,7 +122,7 @@ namespace YasudaHaruto.Tutorial
                 else if (m_step == LESSON_STEP.BALL_CAST && effective)
                 {
                     Mark(player);
-                    if (m_done == 3) Enter(LESSON_STEP.SECOND_ENCOUNTER);
+                    Enter(LESSON_STEP.SECOND_ENCOUNTER);
                 }
                 else if (m_step == LESSON_STEP.FIRE_CAST && effective) Enter(LESSON_STEP.ENTER_BOOK);
             });
@@ -161,7 +162,7 @@ namespace YasudaHaruto.Tutorial
             LessonCaption.Draw(m_error ?? status);
         }
 
-        private string SlotStatus(PLAYER_SLOT slot) => (m_done & (1 << ((int)slot - 1))) != 0
+        private string SlotStatus(PLAYER_SLOT slot) => !RideLesson.IsResponsible(m_step, slot) ? "見守り" : (m_done & (1 << ((int)slot - 1))) != 0
             ? "✓" : m_server.IsPlayerConnected(slot) ? "練習中" : "接続待ち";
 
         private void OnDestroy()

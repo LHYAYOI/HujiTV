@@ -35,6 +35,34 @@ public class BookNetworkClient : MonoBehaviour
 
     private bool m_transportConnected;
 
+    public PLAYER_SLOT PlayerSlot => m_playerSlot;
+    private float m_aimPosition = 0.5f;
+    private float m_nextAimSend;
+    private bool m_aimPending;
+
+    // Keep the release position even if a preview packet could not be queued.
+    public bool SendCastAim(float position)
+    {
+        if (float.IsNaN(position) || float.IsInfinity(position)) return false;
+        m_aimPosition = Mathf.Clamp01(position);
+        m_aimPending = CanSend();
+        return m_aimPending;
+    }
+
+    // Coalesce touch samples to keep reliable queue space for the release packet.
+    private void FlushAim()
+    {
+        if (!m_aimPending || Time.unscaledTime < m_nextAimSend || !CanSend() ||
+            m_driver.BeginSend(m_reliablePipeline, m_connection, out var writer) != 0) return;
+        writer.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_AIM);
+        writer.WriteFloat(m_aimPosition);
+        if (m_driver.EndSend(writer) >= 0)
+        {
+            m_aimPending = false;
+            m_nextAimSend = Time.unscaledTime + 1f / 30f;
+        }
+    }
+
     public bool HasGameStarted
     {
         get; private set;
@@ -55,11 +83,6 @@ public class BookNetworkClient : MonoBehaviour
     public BOOK_CONNECTION_STATE ConnectionState { get; private set; } = BOOK_CONNECTION_STATE.DISCONNECTED;
 
     public event Action<BOOK_CONNECTION_STATE> OnConnectionStateChanged;
-    private readonly System.Collections.Generic.HashSet<byte> m_acquiredPageIds = new();
-
-    public System.Collections.Generic.IEnumerable<byte> AcquiredPageIds => m_acquiredPageIds;
-    public event Action<byte, bool> AcquiredPageReceived;
-    public event System.Action<byte> AddPageReceived;
     public event System.Action<uint, byte> ObstacleReceived;
 
 
@@ -97,6 +120,7 @@ public class BookNetworkClient : MonoBehaviour
     {
         if (!m_driver.IsCreated)
             return;
+        FlushAim();
         m_driver.ScheduleUpdate().Complete();
 
         // Finish processing the old connection before a retry replaces its handle.
@@ -165,7 +189,6 @@ public class BookNetworkClient : MonoBehaviour
 
         InitializeDriver();
         LastConnectionError = null;
-        m_acquiredPageIds.Clear();
         m_playerSlot = playerSlot;
         m_endpoint = endpoint;
         m_shouldReconnect = true;
@@ -221,6 +244,7 @@ public class BookNetworkClient : MonoBehaviour
 
     private void OnDisconnected()
     {
+        m_aimPending = false;
         m_transportConnected = false;
         HasGameStarted = false;
         m_connection = default;
@@ -329,6 +353,7 @@ public class BookNetworkClient : MonoBehaviour
 
     public bool SendCastSelection(bool active)
     {
+        if (!active) m_aimPending = false;
         if (!CanSend())
             return false;
         int result = m_driver.BeginSend(m_reliablePipeline, m_connection, out DataStreamWriter writer);
@@ -364,9 +389,11 @@ public class BookNetworkClient : MonoBehaviour
         }
 
         // CastSkillメッセージの送信
+        m_aimPending = false;
         writer.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_MAGIC);
         writer.WriteByte(skillId);
         writer.WriteByte((byte)direction);
+        writer.WriteFloat(m_aimPosition);
 
         // 送信を終了
         int endResult = m_driver.EndSend(writer);
@@ -445,6 +472,10 @@ public class BookNetworkClient : MonoBehaviour
                 LastConnectionError = "Player slot is already in use. Select another Player.";
                 Disconnect();
                 break;
+            case BOOK_MESSAGE_TYPE.TARGET_SELECTED:
+                if (reader.Length == reader.GetBytesRead() && HasGameStarted)
+                    BookHaptics.Play(BOOK_HAPTIC.DIRECTION);
+                break;
             case BOOK_MESSAGE_TYPE.LESSON_STATE:
                 if (reader.Length == 3)
                 {
@@ -491,7 +522,7 @@ public class BookNetworkClient : MonoBehaviour
                     ObstacleReceived?.Invoke(dirtEventId, slotCount);
                 break;
             case BOOK_MESSAGE_TYPE.ADD_PAGE:
-                ReceiveAddPage(reader);
+                // Retired message ID: role books already contain their full catalog.
                 break;
 
             default:
@@ -513,7 +544,6 @@ public class BookNetworkClient : MonoBehaviour
         if (!hadSession)
             return;
 
-        m_acquiredPageIds.Clear();
         GameSessionChanged?.Invoke();
     }
 
@@ -536,28 +566,6 @@ public class BookNetworkClient : MonoBehaviour
         Debug.Log($"TestPong受信 : {value}");
     }
 
-
-    private void ReceiveAddPage(DataStreamReader reader)
-    {
-        if (reader.GetBytesRead() + 1 > reader.Length)
-        {
-            Debug.LogWarning("ADD_PAGEのデータが不足しています");
-            return;
-        }
-
-        byte pageId = reader.ReadByte();
-
-        Debug.Log($"AddPage受信 : PageId={pageId}");
-
-        if (reader.GetBytesRead() < reader.Length)
-        {
-            bool present = reader.ReadByte() != 0;
-            if (pageId != 0 && m_acquiredPageIds.Add(pageId))
-                AcquiredPageReceived?.Invoke(pageId, present);
-            return;
-        }
-        AddPageReceived?.Invoke(pageId);
-    }
 
     private void OnDestroy()
     {

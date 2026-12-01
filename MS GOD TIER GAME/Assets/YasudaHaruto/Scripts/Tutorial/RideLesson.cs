@@ -19,11 +19,11 @@ namespace YasudaHaruto.Tutorial
         {
             public LESSON_STEP Step;
             [TextArea] public string Caption;
-            [Tooltip("自動演出の秒数。攻略ページでは二人が開いてから読む時間。操作待ちの段階では使用しない。")]
+            [Tooltip("自動演出の秒数。攻略ページでは図鑑役が開いてから読む時間。操作待ちの段階では使用しない。")]
             [Min(0f)] public float Seconds;
         }
 
-        [Header("練習中だけ本に入れるページ")]
+        [Header("役割別の本で練習に使うページ")]
         public PageData Ball;
         public PageData Fire;
         public PageData Guide;
@@ -45,6 +45,14 @@ namespace YasudaHaruto.Tutorial
         public float Duration(LESSON_STEP step) => Mathf.Max(.01f, Find(step).Seconds);
         public static bool IsCastStep(LESSON_STEP step) =>
             step == LESSON_STEP.BALL_CAST || step == LESSON_STEP.IMMUNE || step == LESSON_STEP.FIRE_CAST;
+
+        public static bool IsResponsible(LESSON_STEP step, PLAYER_SLOT player)
+        {
+            if (step == LESSON_STEP.GUIDE_PAGE) return !BookRoles.IsSpell(player);
+            if (IsCastStep(step) || step == LESSON_STEP.BALL_PAGE || step == LESSON_STEP.FIRE_PAGE)
+                return BookRoles.IsSpell(player);
+            return true;
+        }
 
         public static RideLesson Load() => Resources.Load<RideLesson>("RideLesson");
     }

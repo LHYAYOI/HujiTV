@@ -160,18 +160,13 @@ namespace YasudaHaruto.BookValidation.Editor
             var fake = new TraceView();
             var controller = new RuneTraceController(fake);
             int casts = 0;
+            float aim = -1;
+            controller.AimPositionChanged += value => aim = value;
             MAGIC_CAST_DIRECTION lastDirection = MAGIC_CAST_DIRECTION.NONE;
             controller.CastConfirmed += direction => { casts++; lastDirection = direction; };
-            GameObject display = new GameObject("Cast Guide Test Display", typeof(RectTransform), typeof(Canvas), typeof(CastSwipeDetector));
-            display.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            Canvas.ForceUpdateCanvases();
-            var detector = display.GetComponent<CastSwipeDetector>();
-            var settings = new SerializedObject(detector);
-            settings.FindProperty("m_displayArea").objectReferenceValue = display.GetComponent<RectTransform>();
-            settings.ApplyModifiedPropertiesWithoutUndo();
             var overlay = new GameObject("Cast Guide Test Overlay", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
-            overlay.Configure(controller, detector, () => new Rect(0f, 0f, 800f, 600f),
-                new Vector2(0.5f, 0.25f), 0.08f, 0.55f, 1f, 0.08f);
+            overlay.Configure(controller, () => new Rect(0f, 0f, 800f, 600f),
+                new Vector2(0.5f, 0.25f), 0.08f, null);
             var events = new GameObject("Cast Guide Test Events", typeof(UnityEngine.EventSystems.EventSystem));
             var data = new UnityEngine.EventSystems.PointerEventData(events.GetComponent<UnityEngine.EventSystems.EventSystem>())
             {
@@ -203,14 +198,13 @@ namespace YasudaHaruto.BookValidation.Editor
                         "Outside press and drag into circle are ignored");
                     overlay.OnPointerDown(data);
                     Require(controller.State == RUNE_TRACE_STATE.CHARGING, "Circle press begins aim");
-                    float angle = (i - 1) * detector.GuideSideAngle * Mathf.Deg2Rad;
-                    float length = display.GetComponent<RectTransform>().rect.height * 0.3f;
-                    data.position = overlay.Center + new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * length;
+                    data.position = new Vector2(i * 400f, overlay.Center.y);
                     overlay.OnDrag(data);
+                    Require(Mathf.Approximately(aim, i * .5f), "Normalized coordinate at left, center or right edge");
                     overlay.OnPointerUp(data);
-                    overlay.OnEndDrag(data);
+                    overlay.OnPointerUp(data);
                     Require(casts == i + 1 && (int)lastDirection == i && controller.CanBeginStroke,
-                        "Guide swipe casts correct direction exactly once: " + i);
+                        "Horizontal aim releases exactly once: " + i);
                 }
                 controller.BeginTrace(rune);
                 controller.BeginStroke(start);
@@ -225,15 +219,14 @@ namespace YasudaHaruto.BookValidation.Editor
                 overlay.gameObject.SetActive(true);
                 overlay.OnPointerDown(data);
                 overlay.OnPointerUp(data);
-                Require(controller.CanBeginStroke && fake.Failures == 1 && casts == 3,
-                    "Too short swipe keeps existing failure behavior without casting");
+                Require(controller.CanBeginStroke && fake.Failures == 0 && casts == 4,
+                    "Touch and release at center casts once");
                 controller.Cancel();
                 Require(!controller.IsAwaitingCast, "Cancel clears aim wait");
             }
             finally
             {
                 UnityEngine.Object.DestroyImmediate(overlay.gameObject);
-                UnityEngine.Object.DestroyImmediate(display);
                 UnityEngine.Object.DestroyImmediate(events);
             }
         }

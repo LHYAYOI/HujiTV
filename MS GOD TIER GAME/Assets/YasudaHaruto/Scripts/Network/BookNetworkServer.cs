@@ -19,6 +19,29 @@ public class BookNetworkServer : MonoBehaviour
     public static BookNetworkServer Instance => s_instance;
 
     private BookNetworkServer Owner => s_instance != null ? s_instance : this;
+    // Upper-screen targeting subscribes here. Coordinates span the visible book from left to right.
+    public event System.Action<PLAYER_SLOT, float> CastAimChanged
+    {
+        add => Owner.m_aimChanged += value;
+        remove => Owner.m_aimChanged -= value;
+    }
+    private System.Action<PLAYER_SLOT, float> m_aimChanged;
+
+    // Call once when the selected target changes, for the tablet that is aiming.
+    public bool NotifyTargetSelected(PLAYER_SLOT slot)
+    {
+        if (Owner != this) return Owner.NotifyTargetSelected(slot);
+        if (!m_isGameStarted) return false;
+        foreach (var pair in m_playerSlots)
+        {
+            if (pair.Value != slot || !IsConnectionAlive(pair.Key)) continue;
+            if (m_driver.BeginSend(m_reliablePipeline, pair.Key, out var writer) != 0) return false;
+            writer.WriteByte((byte)BOOK_MESSAGE_TYPE.TARGET_SELECTED);
+            return m_driver.EndSend(writer) >= 0;
+        }
+        return false;
+    }
+
     private bool m_isListening;
     private bool m_isGameStarted;
     private bool m_isRestartingGame;
@@ -58,20 +81,6 @@ public class BookNetworkServer : MonoBehaviour
 
     public bool IsGameStarted => Owner.m_isGameStarted;
     private readonly Dictionary<NetworkConnection, BOOK_MESSAGE_TYPE> m_registrationReplies = new();
-    private readonly List<byte> m_acquiredPages = new();
-    private readonly Dictionary<NetworkConnection, (int Next, int ReplayCount)> m_pageDelivery = new();
-
-
-    public bool AcquirePageForBoth(byte pageId)
-    {
-        if (Owner != this)
-            return Owner.AcquirePageForBoth(pageId);
-        if (!m_isGameStarted || pageId == 0 || m_acquiredPages.Contains(pageId))
-            return false;
-        m_acquiredPages.Add(pageId);
-        return true;
-    }
-
     private readonly HashSet<NetworkConnection> m_startNotified = new();
     private readonly List<NetworkConnection> m_replyBuffer = new();
     private System.Action<PLAYER_SLOT, byte, MAGIC_CAST_DIRECTION> m_castMagicReceived;
@@ -109,7 +118,7 @@ public class BookNetworkServer : MonoBehaviour
             !m_playerSlots.TryGetValue(connection, out PLAYER_SLOT slot))
             return;
         byte active = reader.ReadByte();
-        if (active > 1)
+        if (!BookRoles.IsSpell(slot) || active > 1)
             return;
         SetCastSelection(slot, active == 1);
     }
@@ -185,8 +194,6 @@ public class BookNetworkServer : MonoBehaviour
         m_isRestartingGame = true;
         m_isGameStarted = false;
         m_startNotified.Clear();
-        m_acquiredPages.Clear();
-        m_pageDelivery.Clear();
         m_cursorPosition = Vector2.zero;
         SetCastSelection(PLAYER_SLOT.PLAYER1, false);
         SetCastSelection(PLAYER_SLOT.PLAYER2, false);
@@ -286,7 +293,6 @@ public class BookNetworkServer : MonoBehaviour
         AcceptClients();
         ProcessEvents();
         SendSessionMessages();
-        SendAcquiredPages();
     }
 
 
@@ -348,7 +354,6 @@ public class BookNetworkServer : MonoBehaviour
                         m_registrationReplies.Remove(connection);
                         m_sentLesson.Remove(connection);
                         m_startNotified.Remove(connection);
-                        m_pageDelivery.Remove(connection);
                         m_connections[i] = default;
                         break;
                 }
@@ -383,49 +388,6 @@ public class BookNetworkServer : MonoBehaviour
         return false;
     }
 
-    public bool SendAddPage(PLAYER_SLOT playerSlot, byte pageId)
-    {
-        if (Owner != this)
-            return Owner.SendAddPage(playerSlot, pageId);
-        if (pageId == 0)
-        {
-            Debug.LogWarning("PageId 0は送信できません");
-            return false;
-        }
-
-        foreach (var pair in m_playerSlots)
-        {
-            if (pair.Value != playerSlot)
-            {
-                continue;
-            }
-
-            NetworkConnection connection = pair.Key;
-
-            if (!connection.IsCreated)
-            {
-                return false;
-            }
-
-            if (m_driver.BeginSend(m_reliablePipeline, connection, out DataStreamWriter writer) != 0)
-            {
-                return false;
-            }
-
-            writer.WriteByte((byte)BOOK_MESSAGE_TYPE.ADD_PAGE);
-            writer.WriteByte(pageId);
-
-            m_driver.EndSend(writer);
-
-            Debug.Log($"AddPage送信 : {playerSlot} / PageId={pageId}");
-            return true;
-        }
-
-        Debug.LogWarning($"送信対象が見つかりません : {playerSlot}");
-        return false;
-    }
-
-
     private void ReceiveData(NetworkConnection connection, DataStreamReader reader)
     {
         if (reader.Length < 1)
@@ -454,6 +416,14 @@ public class BookNetworkServer : MonoBehaviour
                 ReceiveCastMagic(connection, reader);
                 break;
 
+            case BOOK_MESSAGE_TYPE.CAST_AIM:
+                if (m_isGameStarted && reader.Length - reader.GetBytesRead() == sizeof(float) &&
+                    m_playerSlots.TryGetValue(connection, out var aimSlot) && BookRoles.IsSpell(aimSlot))
+                {
+                    float aim = reader.ReadFloat();
+                    if (aim >= 0f && aim <= 1f) m_aimChanged?.Invoke(aimSlot, aim);
+                }
+                break;
             case BOOK_MESSAGE_TYPE.CAST_SELECTION:
                 ReceiveCastSelection(connection, reader);
                 break;
@@ -504,7 +474,7 @@ public class BookNetworkServer : MonoBehaviour
         // CastMagicのデータはSkillId(1byte) + CastDirection(1byte) = 2byte
         int remainingBytes = reader.Length - reader.GetBytesRead();
 
-        if (remainingBytes != 2)
+        if (remainingBytes != 2 && remainingBytes != 2 + sizeof(float))
         {// 2byte以外は不正データとして無視する
             Debug.LogWarning($"CastMagicのデータ長が不正です : {remainingBytes}");
             return;
@@ -534,6 +504,13 @@ public class BookNetworkServer : MonoBehaviour
 
         // CastMagicの受信を通知する
         Debug.Log($"CastMagic受信 : {playerSlot} / SkillId={skillId} / Direction={direction}");
+        if (!BookRoles.IsSpell(playerSlot)) return;
+        if (remainingBytes > 2)
+        {
+            float aim = reader.ReadFloat();
+            if (!(aim >= 0f && aim <= 1f)) return;
+            if (direction != MAGIC_CAST_DIRECTION.NONE) m_aimChanged?.Invoke(playerSlot, aim);
+        }
         SetCastSelection(playerSlot, false);
         m_castMagicReceived?.Invoke(playerSlot, skillId, direction);
     }
@@ -677,32 +654,7 @@ public class BookNetworkServer : MonoBehaviour
                 SendSessionMessage(pair.Key, BOOK_MESSAGE_TYPE.GAME_STARTED))
             {
                 m_startNotified.Add(pair.Key);
-                m_pageDelivery[pair.Key] = (0, m_acquiredPages.Count);
             }
-        }
-    }
-
-
-    private void SendAcquiredPages()
-    {
-        foreach (var pair in m_playerSlots)
-        {
-            NetworkConnection connection = pair.Key;
-            if (!m_pageDelivery.TryGetValue(connection, out var delivery))
-                continue;
-            while (delivery.Next < m_acquiredPages.Count)
-            {
-                if (!IsConnectionAlive(connection) ||
-                    m_driver.BeginSend(m_reliablePipeline, connection, out DataStreamWriter writer) != 0)
-                    break;
-                writer.WriteByte((byte)BOOK_MESSAGE_TYPE.ADD_PAGE);
-                writer.WriteByte(m_acquiredPages[delivery.Next]);
-                writer.WriteByte(delivery.Next < delivery.ReplayCount ? (byte)0 : (byte)1);
-                if (m_driver.EndSend(writer) < 0)
-                    break;
-                delivery.Next++;
-            }
-            m_pageDelivery[connection] = delivery;
         }
     }
 

@@ -39,7 +39,6 @@ namespace YasudaHaruto
         public event Action<byte> PageArrived;
 
         private readonly HashSet<byte> m_started = new();
-        private readonly Queue<byte> m_arrived = new();
         private readonly List<PlayableGraph> m_openGraphs = new();
         private GameObject m_routeVisual;
         private Vector3 m_previousCartPosition;
@@ -47,6 +46,12 @@ namespace YasudaHaruto
 
         private void Start()
         {
+            // The pickup demonstration is local; the game now starts with complete role books.
+            if (!m_localPreviewOnly)
+            {
+                enabled = false;
+                return;
+            }
             m_previousCartPosition = ProximityPosition;
             m_routeVisual = CreateVisual(m_routePage.position, m_routePage.rotation);
         }
@@ -65,21 +70,6 @@ namespace YasudaHaruto
                 m_routeVisual = null;
             }
             m_previousCartPosition = current;
-
-            if (m_localPreviewOnly)
-                return;
-
-            var server = BookNetworkServer.Instance;
-            if (server == null || !server.IsListening)
-                return;
-
-            if (!server.IsGameStarted)
-                server.BeginGame();
-            if (!server.IsGameStarted)
-                return;
-
-            while (m_arrived.Count > 0)
-                server.AcquirePageForBoth(m_arrived.Dequeue());
         }
 
         public void Drop(PageData page, Vector3 position)
@@ -92,7 +82,7 @@ namespace YasudaHaruto
 
         public void Drop(PageData page, Vector3 position, Vector3 landingPosition, float landingDuration)
         {
-            if (page == null || page.PageId == 0 || !m_started.Add(page.PageId))
+            if (!m_localPreviewOnly || page == null || page.PageId == 0 || !m_started.Add(page.PageId))
                 return;
 
             var visual = CreateVisual(position, Quaternion.identity);
@@ -169,8 +159,6 @@ namespace YasudaHaruto
                 else
                     yield return FlyWithUprightFinish(visual, clip, graph, playbackSpeed, openingDuration, duration, waveStart, uprightTurnDuration);
 
-                if (!m_localPreviewOnly)
-                    m_arrived.Enqueue(pageId);
                 PageArrived?.Invoke(pageId);
             }
             finally

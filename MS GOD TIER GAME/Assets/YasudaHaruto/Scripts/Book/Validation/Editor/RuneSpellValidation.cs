@@ -24,7 +24,6 @@ namespace YasudaHaruto.BookValidation.Editor
         private static RuneData s_rune;
         private static RuneSpellSettings s_settings;
         private static Vector2 s_home, s_pointer;
-        private static Sprite s_readyFrame;
         private static MAGIC_CAST_DIRECTION s_lastDirection;
 
 
@@ -232,7 +231,6 @@ namespace YasudaHaruto.BookValidation.Editor
                         Require(!(bool)Get(s_view, "m_hasTrace"), "Cancel/page exit clears the separate trace");
                         break;
                     case 4:
-                        Require(Resources.LoadAll<Sprite>("RuneSpell/DirectionFrames").Length == 27, "All 27 arrow frames import as sprites");
                         Complete();
                         Require(!(bool)Get(s_view, "m_hasTrace"), "Completion clears separate trace before cast presentation");
                         Require(s_effect.GetComponentInChildren<RuneLineGraphic>().enabled, "Moving rune uses the handwritten stroke geometry");
@@ -265,76 +263,32 @@ namespace YasudaHaruto.BookValidation.Editor
                         s_overlay = UnityEngine.Object.FindFirstObjectByType<RuneCastOverlay>();
                         Require(s_overlay != null, "Spotlight and input overlay active");
 
-                        s_overlay.SendMessage("LateUpdate");
-                        s_readyFrame = s_overlay.GetComponentsInChildren<Image>()[1].sprite;
                         s_home = s_effect.Center;
                         Capture("03-ready");
                         break;
                     case 7:
-                        var arrows = s_overlay.GetComponentsInChildren<Image>();
-                        Require(arrows.Length == 3 && !arrows[0].raycastTarget && !arrows[1].raycastTarget &&
-                            !arrows[2].raycastTarget, "Three direction arrows are visible before dragging and ignore input");
-                        s_pointer = s_overlay.Center + new Vector2(0.07f, 0.35f) * Screen.height;
-                        s_overlay.OnPointerDown(Pointer(s_overlay.Center));
-                        Require(s_effect.GetComponentInChildren<RuneLineGraphic>().enabled,
-                            "Touch without movement preserves the rune");
+                        var surface = s_overlay.GetComponent<Image>();
+                        Require(surface && surface.color.a == 0 && surface.raycastTarget &&
+                            s_overlay.GetComponentsInChildren<Image>().Length == 1, "Invisible input surface without guides");
+                        s_pointer = s_home + new Vector2(Screen.width * .12f, Screen.height * .24f);
+                        s_overlay.OnPointerDown(Pointer(s_home));
                         s_overlay.OnDrag(Pointer(s_pointer));
-                        s_effect.Advance(0.09f);
-                        var bullet = s_effect.GetComponentInChildren<RawImage>();
-                        var movingRune = s_effect.GetComponentInChildren<RuneLineGraphic>();
-                        Require(bullet != null && bullet.texture is RenderTexture && bullet.color.a > 0f &&
-                            bullet.color.a < 1f && movingRune.enabled && movingRune.color.a < 1f,
-                            "Moving the pointer shrinks and fades the rune as the registered bullet fades in");
-                        s_effect.Advance(0.10f);
-                        Require(!movingRune.enabled && Mathf.Abs(s_effect.Center.x - s_home.x) < 0.01f &&
-                            Mathf.Abs(s_effect.Center.y - s_pointer.y) < 0.01f,
-                            "Center aim follows upward progress and ignores sideways pointer drift");
-                        Require(s_controller.State == RUNE_TRACE_STATE.CHARGING && s_effect.Center.y > s_home.y,
-                            "Touch spell and drag moves the core toward the pointer");
-                        Vector2 leftDrag = s_home + new Vector2(-0.35f, 0.35f) * Screen.height;
-                        s_overlay.OnDrag(Pointer(leftDrag));
-                        s_effect.Advance(0f);
-                        Require(Mathf.Abs(s_effect.Center.x - s_home.x) < 0.01f,
-                            "Moving left midway does not switch the locked center arrow");
-                        Vector2 insideGlow = s_home + Vector2.up * s_overlay.Radius * 1.5f;
-                        s_overlay.OnDrag(Pointer(insideGlow));
-                        s_effect.Advance(0f);
-                        Require((s_effect.Center - s_home).sqrMagnitude < 0.01f,
-                            "Returning inside the yellow glow resets the aim before reaching its center");
-                        s_overlay.OnDrag(Pointer(leftDrag));
-                        s_effect.Advance(0f);
-                        Require(s_effect.Center.x < s_home.x, "Left arrow can be chosen after returning to the origin");
-                        s_overlay.OnDrag(Pointer(s_home));
-                        s_overlay.OnDrag(Pointer(s_pointer));
-                        s_effect.Advance(0f);
-                        s_overlay.SendMessage("LateUpdate");
-                        Require(arrows[1].sprite != s_readyFrame && arrows[1].color.b < arrows[0].color.b &&
-                            arrows[0].color == arrows[2].color, "Arrow frames advance and only the selected direction changes color");
-                        var hits = new List<RaycastResult>();
-                        EventSystem.current.RaycastAll(Pointer(s_overlay.Center), hits);
-                        Require(hits.Count > 0 && hits[0].gameObject.GetComponentInParent<RuneCastOverlay>() == s_overlay,
-                            "Spotlight input surface receives real UI raycasts");
+                        s_effect.Advance(.2f);
+                        Require(Mathf.Abs(s_effect.Center.x - s_pointer.x) < .1f &&
+                            Mathf.Abs(s_effect.Center.y - s_home.y) < .1f &&
+                            s_effect.GetComponentInChildren<RuneLineGraphic>().enabled, "Rune follows horizontal drag");
                         Capture("04-aim");
                         break;
                     case 8:
-                        s_overlay.OnPointerUp(Pointer(s_home + new Vector2(-0.35f, 0.35f) * Screen.height));
-                        Require(s_effect.IsFlying && s_controller.CanBeginStroke && s_castCount == 1 &&
-                            s_lastDirection == MAGIC_CAST_DIRECTION.CENTER, "Release keeps the locked direction and launches once");
-                        Require(s_overlay.IsFadingOut && s_overlay.gameObject.activeSelf &&
-                            !s_overlay.GetComponentInChildren<RuneCastGuideGraphic>().raycastTarget,
-                            "Release keeps the dimmer visible briefly without blocking input");
-                        Vector2 launch = s_effect.Center;
-                        s_effect.Advance(s_settings.FlightDuration * 0.18f);
-                        Require(s_effect.Center.y > launch.y && s_controller.CanBeginStroke, "Flight continues while a new trace can start");
+                        s_overlay.OnPointerUp(Pointer(s_home));
+                        Require(s_effect.IsFlying && s_castCount == 1 && s_lastDirection == MAGIC_CAST_DIRECTION.CENTER,
+                            "Release fires once from final aim");
+                        Require(!s_overlay.gameObject.activeSelf, "Input surface closes on release");
                         Capture("05-flight");
                         break;
                     case 9:
-                        Require(!s_overlay.IsFadingOut && !s_overlay.gameObject.activeSelf,
-                            "Release fade completes and removes the dimmer");
                         s_effect.Advance(s_settings.FlightDuration);
                         Require(!s_effect.IsVisible, "Flight clears the visual at the end");
-                        CheckSide(MAGIC_CAST_DIRECTION.LEFT);
-                        CheckSide(MAGIC_CAST_DIRECTION.RIGHT);
                         Complete();
                         s_controller.EndStroke();
                         s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + 0.01f);
@@ -373,22 +327,11 @@ namespace YasudaHaruto.BookValidation.Editor
                         s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + 0.01f);
                         s_overlay.gameObject.SetActive(true);
                         s_overlay.OnPointerDown(Pointer(s_overlay.Center));
-                        var upOnlyArrows = (Image[])Get(s_overlay, "m_arrows");
-                        Require(!upOnlyArrows[0].gameObject.activeSelf && upOnlyArrows[1].gameObject.activeSelf && !upOnlyArrows[2].gameObject.activeSelf,
-                            "Spells without aiming display only the up arrow");
-                        int beforeUpCast = s_castCount;
-                        s_controller.ConfirmCast(MAGIC_CAST_DIRECTION.LEFT);
-                        Require(s_castCount == beforeUpCast, "Spells without aiming reject side confirmation");
-                        s_overlay.OnDrag(Pointer(s_overlay.Center + new Vector2(-1f, 1f) * Screen.height * 0.4f));
-                        Require(((RuneCastGuideGraphic)Get(s_overlay, "m_graphic")).SelectedDirection == -1,
-                            "Spells without aiming reject hidden side upOnlyArrows");
-                        Vector2 upEnd = s_overlay.Center + Vector2.up * Screen.height * 0.4f;
-                        s_overlay.OnDrag(Pointer(upEnd));
-                        s_overlay.OnPointerUp(Pointer(upEnd));
-                        s_overlay.OnPointerUp(Pointer(upEnd));
-                        Require(s_controller.CanBeginStroke && s_effect.IsFlying &&
-                            s_castCount == beforeUpCast + 1 && s_lastDirection == MAGIC_CAST_DIRECTION.NONE,
-                            "Up swipe launches once and preserves NONE for the spell command");
+                        int before = s_castCount;
+                        s_overlay.OnPointerUp(Pointer(s_overlay.Center));
+                        s_overlay.OnPointerUp(Pointer(s_overlay.Center));
+                        Require(s_castCount == before + 1 && s_lastDirection == MAGIC_CAST_DIRECTION.NONE,
+                            "Touch and release a non-directional rune exactly once");
                         CheckInstantCast();
                         File.AppendAllText(Report, "RuneSpell COMPLETE\n");
                         Finish();
@@ -432,35 +375,6 @@ namespace YasudaHaruto.BookValidation.Editor
             }
             finally { UnityEngine.Object.Destroy(magic); }
         }
-
-        private static void CheckSide(MAGIC_CAST_DIRECTION direction)
-        {
-            Complete();
-            s_controller.EndStroke();
-            s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + 0.01f);
-            s_overlay.gameObject.SetActive(true);
-            float side = direction == MAGIC_CAST_DIRECTION.LEFT ? -1f : 1f;
-            float angle = 45f * Mathf.Deg2Rad;
-            Vector2 end = s_overlay.Center + new Vector2(side * Mathf.Sin(angle), Mathf.Cos(angle)) * Screen.height * 0.4f;
-            int previous = s_castCount;
-            s_overlay.OnPointerDown(Pointer(s_overlay.Center));
-            s_overlay.OnDrag(Pointer(end));
-            s_effect.Advance(0.18f);
-            Vector2 start = s_effect.Center;
-            Image arrow = s_overlay.GetComponentsInChildren<Image>()[(int)direction];
-            Vector2 arrowCenter = RectTransformUtility.WorldToScreenPoint(null, arrow.transform.position);
-            Vector2 axis = (arrowCenter - s_overlay.Center).normalized;
-            Require(Vector2.Dot(axis, arrow.transform.up) > 0.999f, "Arrow art points along its actual axis");
-            Vector2 expected = axis * Vector2.Dot(end - s_overlay.Center, axis);
-            Require((start - s_overlay.Center - expected).sqrMagnitude < 0.01f,
-                direction + " aim projects movement onto its arrow axis");
-            s_overlay.OnPointerUp(Pointer(end));
-            s_effect.Advance(s_settings.FlightDuration * 0.1f);
-            Require(s_lastDirection == direction && s_castCount == previous + 1 && s_effect.IsFlying &&
-                Vector2.Dot((s_effect.Center - start).normalized, axis) > 0.999f,
-                direction + " gesture fires exactly once along the same visible axis");
-        }
-
 
         private static void Finish()
         {

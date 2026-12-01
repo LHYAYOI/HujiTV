@@ -65,6 +65,13 @@ public class RuneTraceController
 
     private bool m_castSelectionActive;
     public event Action<bool> CastSelectionChanged;
+    public event Action<float> AimPositionChanged;
+
+    public void SetAimPosition(float position)
+    {
+        if (m_state == RUNE_TRACE_STATE.CHARGING && UsesThreeDirections)
+            AimPositionChanged?.Invoke(Mathf.Clamp01(position));
+    }
 
     public event Action<RuneTraceResult> TraceSucceeded;
     public event Action<RuneTraceResult> TraceFailed;

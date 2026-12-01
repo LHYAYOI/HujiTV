@@ -119,7 +119,6 @@ namespace YasudaHaruto
                 yield return null;
             }
 
-            BookNetworkServer.Instance?.AcquirePageForBoth(drop.PageId);
             Destroy(drop.Visual.gameObject);
         }
 
