@@ -8,6 +8,9 @@ namespace YasudaHaruto.RollerCoaster
     [DefaultExecutionOrder(1080)]
     public sealed class RollerCoasterBreakthroughSequence : MonoBehaviour
     {
+        // 板の中心に車体が達する前に前輪が触れる距離。転送と破壊の両方に使う。
+        internal const float ContactLead = 1.1f;
+
         [Serializable]
         public sealed class Barrier
         {
@@ -39,7 +42,35 @@ namespace YasudaHaruto.RollerCoaster
             public float Age;
         }
 
-        public Barrier[] Barriers => m_barriers;
+        private Barrier[] m_exitBoards;
+        public Barrier[] Barriers => m_exitBoards ?? m_barriers;
+
+        // 木片の参照も複製側へ対応付ける。名前が同じ子や非表示の破片も兄弟順で区別できる。
+        internal Barrier[] CopyBoards(Matrix4x4 transfer, Transform parent)
+        {
+            var copies = new Barrier[m_barriers.Length];
+            for (int i = 0; i < copies.Length; i++)
+            {
+                var board = m_barriers[i];
+                var root = Instantiate(board.Root, parent, true);
+                root.SetPositionAndRotation(transfer.MultiplyPoint3x4(board.Root.position),
+                    transfer.rotation * board.Root.rotation);
+                Transform Twin(Transform original)
+                {
+                    if (original == board.Root) return root;
+                    return Twin(original.parent).GetChild(original.GetSiblingIndex());
+                }
+                copies[i] = new Barrier {
+                    MetersBeforeEdge = board.MetersBeforeEdge, Root = root,
+                    Lettering = board.Lettering ? Twin(board.Lettering.transform).gameObject : null,
+                    IntactVisual = board.IntactVisual ? Twin(board.IntactVisual.transform).gameObject : null,
+                    Fragments = Array.ConvertAll(board.Fragments, Twin)
+                };
+            }
+            return copies;
+        }
+
+        internal void UseExitBoards(Barrier[] copies) => m_exitBoards = copies;
         public float BrakeDistance => m_brakeDistance;
         public float StraightExtension => m_straightExtension;
         public int BrokenCount { get; private set; }
@@ -57,6 +88,7 @@ namespace YasudaHaruto.RollerCoaster
         public void RestartSequence()
         {
             EnsureReferences();
+            m_exitBoards = null;
             if (m_intactPositions == null || m_intactPositions.Length != m_barriers.Length)
             {
                 m_intactPositions = new Vector3[m_barriers.Length][];
@@ -106,13 +138,13 @@ namespace YasudaHaruto.RollerCoaster
                 float height = ((Vector3)m_ride.Course.Spline.EvaluatePosition(0, progress)).y;
                 return Mathf.Min(30f, Mathf.Sqrt(m_edgeSpeed * m_edgeSpeed + 2f * 9.81f * Mathf.Max(0, edgeHeight - height)));
             }
-            if (remaining < 0 || m_barriers.Length == 0 || remaining > m_barriers[0].MetersBeforeEdge + 1.1f) return baseSpeed;
+            if (remaining < 0 || m_barriers.Length == 0 || remaining > m_barriers[0].MetersBeforeEdge + ContactLead) return baseSpeed;
             // 最初の接触直前の通常速度を基準にする。参照点は未接触区間なので再評価はそこで終わる。
-            float speed = m_story.SpeedAt(m_story.Markers[10] - (m_barriers[0].MetersBeforeEdge + 1.15f) / m_story.Length);
+            float speed = m_story.SpeedAt(m_story.Markers[10] - (m_barriers[0].MetersBeforeEdge + ContactLead + .05f) / m_story.Length);
             // 板の間は速度を保ち、接触後0.9mだけで抵抗を反映する。能動的な連続ブレーキは加えない。
             for (int i = 0; i < m_barriers.Length; i++)
             {
-                float crossed = m_barriers[i].MetersBeforeEdge + 1.1f - remaining;
+                float crossed = m_barriers[i].MetersBeforeEdge + ContactLead - remaining;
                 float target = i == 0 ? m_edgeSpeed + 10f : i == 1 ? m_edgeSpeed + 5f : m_edgeSpeed;
                 speed = Mathf.Lerp(speed, target, Mathf.SmoothStep(0, 1, Mathf.Clamp01(crossed / .9f)));
             }
@@ -126,7 +158,7 @@ namespace YasudaHaruto.RollerCoaster
             float remaining = (m_story.Markers[10] - progress) * m_story.Length;
             float lean = 0;
             foreach (var barrier in m_barriers)
-                lean += Mathf.SmoothStep(0, 1, Mathf.Clamp01((barrier.MetersBeforeEdge + 1.1f - remaining) / 1.4f));
+                lean += Mathf.SmoothStep(0, 1, Mathf.Clamp01((barrier.MetersBeforeEdge + ContactLead - remaining) / 1.4f));
             return lean / m_barriers.Length;
         }
 
@@ -139,7 +171,7 @@ namespace YasudaHaruto.RollerCoaster
             if (m_broken == null) RestartSequence();
             float remaining = (m_story.Markers[10] - m_ride.Progress) * m_story.Length;
             for (int i = 0; i < m_barriers.Length; i++)
-                if (!m_broken[i] && remaining <= m_barriers[i].MetersBeforeEdge + 1.1f)
+                if (!m_broken[i] && remaining <= m_barriers[i].MetersBeforeEdge + ContactLead)
                     BreakBarrier(i);
             float dt = Time.deltaTime;
             m_impactAge += dt;
@@ -165,7 +197,7 @@ namespace YasudaHaruto.RollerCoaster
 
         private void BreakBarrier(int index)
         {
-            var barrier = m_barriers[index];
+            var barrier = Barriers[index];
             m_broken[index] = true;
             BrokenCount++;
             m_impactAge = 0;
@@ -184,6 +216,7 @@ namespace YasudaHaruto.RollerCoaster
 
         private void OnDisable()
         {
+            m_exitBoards = null;
             ImpactRotation = ImpactPosition = Vector3.zero;
         }
 

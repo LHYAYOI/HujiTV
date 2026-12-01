@@ -1,4 +1,6 @@
+using System.Collections;
 using UnityEngine;
+using UnityEngine.Splines;
 
 namespace YasudaHaruto.RollerCoaster
 {
@@ -10,11 +12,25 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField] private GameObject m_ridePresentation;
         [SerializeField] private bool m_seamlessEntry;
 
+        [Header("蜘蛛の部屋への出口")]
+        [SerializeField] private SplineContainer m_exitTunnelPrefab;
+        [SerializeField] private Vector3 m_exitSocketLocal;
+        [SerializeField, Min(0f)] private float m_rejoinDistance = 44f;
+        [SerializeField, Min(.1f)] private float m_exitSpeed = 2.4f;
+        private SplineContainer m_exitTunnel;
+
         private void Awake()
         {
             // Route selection moves the entire landing, including the mouth door and its exit track.
             if (m_landingRoom != null)
                 transform.SetParent(m_landingRoom, true);
+
+            // 踊り場は分岐選択で移動する。穴と出口線を常に同じ座標系に置く。
+            if (m_exitTunnelPrefab != null && m_landingRoom != null)
+            {
+                m_exitTunnel = Instantiate(m_exitTunnelPrefab, m_landingRoom, false);
+                m_exitTunnel.transform.localPosition = m_exitSocketLocal;
+            }
         }
 
         public void EnterLanding(HitData hit)
@@ -46,11 +62,53 @@ namespace YasudaHaruto.RollerCoaster
 
             // 進入時のカメラと照明のまま、走行とコース上のギミックだけを開始する。
             var passengers = Resources.Load<RollerCoasterPassengers>("CoasterPassengers");
-            if (passengers != null && m_ride.TryGetComponent<RollerCoasterStoryboard>(out var story))
+            var story = m_ride.GetComponent<RollerCoasterStoryboard>();
+            if (passengers != null && story != null)
                 passengers.Configure(story);
             m_ride.PrepareStageRide();
             m_ride.gameObject.SetActive(true);
             m_ride.StartRide();
+            if (m_exitTunnel != null && m_landingTrack != null && story != null)
+                StartCoroutine(ReturnThroughWall(cart, story));
+        }
+
+        private IEnumerator ReturnThroughWall(CartController cart, RollerCoasterStoryboard story)
+        {
+            var boards = m_ride.GetComponent<RollerCoasterBreakthroughSequence>();
+            var route = m_ride.Course.Spline;
+            route.Evaluate(0, 1f, out var end, out var forward, out var up);
+            m_exitTunnel.Evaluate(0, 0f, out var socket, out var exitForward, out var exitUp);
+            // 走行終点の座標系を、蜘蛛の部屋につながるトンネル入口へ重ねる。
+            var source = Matrix4x4.TRS(end, Quaternion.LookRotation(forward, up), Vector3.one);
+            var destination = Matrix4x4.TRS(socket, Quaternion.LookRotation(exitForward, exitUp), Vector3.one);
+            var transfer = destination * source.inverse;
+            var copies = boards.CopyBoards(transfer, m_exitTunnel.transform);
+
+            // 最初の板が視界を占める接触フレームで移る。破壊は同じフレームのLateUpdateで一度だけ実行。
+            float firstBoard = 0f;
+            foreach (var board in copies)
+                firstBoard = Mathf.Max(firstBoard, board.MetersBeforeEdge);
+            float crossing = story.Markers[10] - (firstBoard + RollerCoasterBreakthroughSequence.ContactLead) / story.Length;
+            while (m_ride.Progress < crossing)
+                yield return null;
+            boards.UseExitBoards(copies);
+            m_ride.TransferStageRide(transfer);
+
+            // 破片・落下・着地後の再発進は、引き続き元の走行時計で更新する。
+            while (m_ride.StageEndOvershoot < 0f)
+                yield return null;
+            float exitOffset = m_ride.StageEndOvershoot;
+            m_ride.gameObject.SetActive(false);
+            cart.SetSpline(m_exitTunnel, exitOffset, false, true);
+            cart.SetSpeed(m_exitSpeed);
+            foreach (var copy in copies)
+                Destroy(copy.Root.gameObject);
+            // 出口線は蜘蛛の停止・注視トリガーの横を通り、その先で扉への経路に接続する。
+            float length = m_exitTunnel.CalculateLength();
+            while (cart.SplineOffset < length)
+                yield return null;
+            cart.SetSpline(m_landingTrack.Spline, m_rejoinDistance + cart.SplineOffset - length,
+                m_landingTrack.LoopFlag, true);
         }
     }
 }
