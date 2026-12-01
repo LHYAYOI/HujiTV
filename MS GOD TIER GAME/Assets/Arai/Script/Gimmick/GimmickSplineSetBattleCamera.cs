@@ -37,6 +37,8 @@ public class GimmickSplineSetBattleCamera : GimmickSpline
         m_isLookFlag = true;
         m_settingScript = this;
 
+        Debug.Log("バトルーーー");
+
         CameraManager.Instance.SwitchCamera("BattleCamera");
     }
 
