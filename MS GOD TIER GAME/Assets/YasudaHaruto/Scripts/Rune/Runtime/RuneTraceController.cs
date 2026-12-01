@@ -54,7 +54,9 @@ public class RuneTraceController
     public float Progress => m_evaluator?.Progress ?? 0f;
 
 
-    public bool UsesThreeDirections => m_aimType != MAGIC_AIM_TYPE.NONE;
+    public bool CastsInPlace => m_aimType == MAGIC_AIM_TYPE.IN_PLACE;
+
+    public bool UsesThreeDirections => m_aimType == MAGIC_AIM_TYPE.THREE_DIRECTIONS;
 
 
     public bool IsAwaitingCast => m_state == RUNE_TRACE_STATE.WAITING_CAST_RELEASE ||
@@ -184,7 +186,13 @@ public class RuneTraceController
                 break;
 
             case RUNE_TRACE_STATE.WAITING_CAST_RELEASE:
-                m_state = RUNE_TRACE_STATE.WAITING_CAST_START;
+                if (CastsInPlace)
+                {
+                    // Commit on the final stroke release, without opening target selection.
+                    m_state = RUNE_TRACE_STATE.CHARGING;
+                    ConfirmCast(MAGIC_CAST_DIRECTION.CENTER);
+                }
+                else m_state = RUNE_TRACE_STATE.WAITING_CAST_START;
                 break;
 
             case RUNE_TRACE_STATE.CHARGING:
@@ -213,7 +221,7 @@ public class RuneTraceController
                 feedback.PlayCompletion();
             // すべてのストロークが完了した場合、詠唱を確定する
             m_state = RUNE_TRACE_STATE.WAITING_CAST_RELEASE;
-            SetCastSelectionActive(true);
+            if (!CastsInPlace) SetCastSelectionActive(true);
             Debug.Log("Rune : Release before aiming");
         }
         else

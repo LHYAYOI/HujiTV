@@ -74,7 +74,7 @@ namespace YasudaHaruto.BookValidation
 
         private void Update()
         {
-            bool show = m_runeController != null &&
+            bool show = m_runeController != null && !m_runeController.CastsInPlace &&
                 (m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE ||
                  m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_START ||
                  m_runeController.State == RUNE_TRACE_STATE.CHARGING);

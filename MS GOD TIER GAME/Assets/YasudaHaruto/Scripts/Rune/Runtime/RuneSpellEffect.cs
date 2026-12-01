@@ -12,6 +12,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
 
     private const float ActivationDuration = 0.25f;
     private MAGIC_CAST_TYPE m_castType;
+    private bool m_castsInPlace;
     private PHASE m_phase;
     private RuneSpellSettings m_settings;
     private Func<Rect?> m_bookRect;
@@ -51,6 +52,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
         EnsureCanvas();
         m_settings = settings;
         m_castType = magic != null ? magic.CastType : MAGIC_CAST_TYPE.PROJECTILE;
+        m_castsInPlace = magic != null && magic.AimType == MAGIC_AIM_TYPE.IN_PLACE;
         m_source = source;
         m_bookRect = bookRect;
         m_origin = origin;
@@ -90,7 +92,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
             else
                 DisposePreview();
         }
-        m_phase = PHASE.GATHERING;
+        m_phase = m_castsInPlace ? PHASE.READY : PHASE.GATHERING;
         gameObject.SetActive(true);
         Canvas.ForceUpdateCanvases();
         Advance(0f);
@@ -165,9 +167,10 @@ public sealed class RuneSpellEffect : MonoBehaviour
             m_phase = PHASE.READY;
         // 照準中は手書きの形のまま横移動し、指を離した時だけ弾の表示に切り替える。
         float morph = IsFlying ? 1f : 0f;
-        m_center = home + m_drag;
+        m_center = m_castsInPlace ? m_source.min + Vector2.Scale(m_pivot, m_source.size) : home + m_drag;
         // The opaque part of the glow spans about 91% of its image height.
         float scale = height * RuneSpellSettings.GlowHeightRatio * 0.91f * 0.75f / m_traceExtent;
+        if (m_castsInPlace) scale = 1f;
         if (m_phase == PHASE.GATHERING)
         {
             float eased = Mathf.SmoothStep(0f, 1f, progress);
