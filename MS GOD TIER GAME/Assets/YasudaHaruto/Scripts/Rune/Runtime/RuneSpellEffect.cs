@@ -10,7 +10,6 @@ public sealed class RuneSpellEffect : MonoBehaviour
         HIDDEN, GATHERING, READY, FLYING, ACTIVATING
     }
 
-    private const float TransformDuration = 0.18f;
     private const float ActivationDuration = 0.25f;
     private MAGIC_CAST_TYPE m_castType;
     private PHASE m_phase;
@@ -22,7 +21,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
     private Rect m_source;
     private Vector2 m_pivot;
     private float m_traceExtent;
-    private float m_elapsed, m_sideAngle, m_transformProgress;
+    private float m_elapsed, m_sideAngle;
     private bool m_dragging;
     private Color m_traceColor;
     private Vector2 m_drag, m_launchStart, m_launchDirection, m_center;
@@ -112,7 +111,6 @@ public sealed class RuneSpellEffect : MonoBehaviour
         if (!IsReady)
             return;
         m_dragging = false;
-        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         m_preview?.Hide();
         Advance(0f);
@@ -132,11 +130,11 @@ public sealed class RuneSpellEffect : MonoBehaviour
             return;
         }
         float angle = ((int)direction - 1) * m_sideAngle * Mathf.Deg2Rad;
-        m_launchDirection = m_drag.sqrMagnitude > 0f ? m_drag.normalized : new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+        m_launchDirection = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
         Advance(0f);
         if (!IsReady)
             return;
-        m_launchStart = m_center + m_drag * (1f - Mathf.SmoothStep(0f, 1f, m_transformProgress));
+        m_launchStart = m_center;
         m_elapsed = 0f;
         m_dragging = true;
         m_phase = PHASE.FLYING;
@@ -165,10 +163,9 @@ public sealed class RuneSpellEffect : MonoBehaviour
 
         if (m_phase == PHASE.GATHERING && progress >= 1f)
             m_phase = PHASE.READY;
-        if (m_dragging && IsReady)
-            m_transformProgress = Mathf.MoveTowards(m_transformProgress, 1f, deltaTime / TransformDuration);
-        float morph = IsFlying ? 1f : Mathf.SmoothStep(0f, 1f, m_transformProgress);
-        m_center = home + m_drag * morph;
+        // 照準中は手書きの形のまま横移動し、指を離した時だけ弾の表示に切り替える。
+        float morph = IsFlying ? 1f : 0f;
+        m_center = home + m_drag;
         // The opaque part of the glow spans about 91% of its image height.
         float scale = height * RuneSpellSettings.GlowHeightRatio * 0.91f * 0.75f / m_traceExtent;
         if (m_phase == PHASE.GATHERING)
@@ -234,7 +231,6 @@ public sealed class RuneSpellEffect : MonoBehaviour
     {
         m_phase = PHASE.HIDDEN;
         m_dragging = false;
-        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         if (m_trace != null)
             m_trace.Clear();

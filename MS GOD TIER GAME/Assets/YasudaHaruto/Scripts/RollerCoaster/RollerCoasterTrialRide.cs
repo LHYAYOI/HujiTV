@@ -21,6 +21,7 @@ namespace YasudaHaruto.RollerCoaster
         private float m_speed = 12f;
         [SerializeField, Range(0f, 0.99f)] private float m_startProgress;
         [SerializeField, Range(0f, 30f)] private float m_fallPitch = 15f;
+        [SerializeField] private bool m_showDebugControls = true;
         private readonly List<Camera> m_disabledCameras = new List<Camera>();
         private readonly List<AudioListener> m_disabledListeners = new List<AudioListener>();
         private readonly List<CinemachineBrain> m_disabledBrains = new List<CinemachineBrain>();
@@ -36,6 +37,17 @@ namespace YasudaHaruto.RollerCoaster
         private Quaternion m_takeoffRotation;
         private Quaternion m_landingRotation;
         private Quaternion m_fallHeading;
+        private SplineContainer m_stageSpline;
+        private float m_stageLength;
+        private float m_stageEntryLength;
+        private float m_courseEntryLength;
+        private float m_entrySpeed;
+        private float m_stageProgressFloor;
+        private Transform m_stageWagon;
+        private Vector3 m_stageWagonBasePosition;
+        private Vector3 m_stageWagonBaseScale;
+        private Vector3 m_stageWagonRidePosition;
+        private Vector3 m_stageWagonRideScale;
 
 
         public CartController Cart => m_cart;
@@ -44,7 +56,26 @@ namespace YasudaHaruto.RollerCoaster
 
         public RollerCoasterCourse Course => m_course;
 
-        public float Progress => m_length > 0f && m_cart != null ? Mathf.Clamp01(m_cart.SplineOffset / m_length) : 0f;
+        public float Progress => m_length > 0f && m_cart != null
+            ? Mathf.Clamp01(Mathf.Max(CourseDistance / m_length, m_stageProgressFloor))
+            : 0f;
+
+        public bool IsStageRide => m_stageSpline != null;
+
+        public bool ShowDebugControls => m_showDebugControls && !IsStageRide;
+
+        private float CourseDistance
+        {
+            get
+            {
+                float offset = m_cart.SplineOffset;
+                if (!IsStageRide)
+                    return offset;
+                if (offset < m_stageEntryLength)
+                    return offset * m_courseEntryLength / m_stageEntryLength;
+                return offset - m_stageEntryLength + m_courseEntryLength;
+            }
+        }
 
         public bool Finished => m_finished;
 
@@ -55,7 +86,14 @@ namespace YasudaHaruto.RollerCoaster
 
         private void Start()
         {
-            if (m_course == null || m_course.Spline == null || m_cart == null || m_rideCamera == null || m_course.Spline.Spline.Count < 2)
+            if (!m_started)
+                StartRide();
+        }
+
+        internal void StartRide()
+        {
+            if (m_course == null || m_course.Spline == null || m_cart == null ||
+                (!IsStageRide && m_rideCamera == null) || m_course.Spline.Spline.Count < 2)
             {
                 Debug.LogError("試走のコース・トロッコ・カメラ参照を設定してください。", this);
                 enabled = false;
@@ -66,6 +104,13 @@ namespace YasudaHaruto.RollerCoaster
             if (m_length <= 0f)
             {
                 enabled = false;
+                return;
+            }
+            if (IsStageRide)
+            {
+                m_started = true;
+                m_cart.SetSpline(m_stageSpline, 0f, false);
+                InitializeRide(0f);
                 return;
             }
             foreach (var camera in FindObjectsByType<Camera>(FindObjectsSortMode.None))
@@ -108,10 +153,48 @@ namespace YasudaHaruto.RollerCoaster
             Restart();
         }
 
+        internal void PrepareStageRide()
+        {
+            var course = m_course.Spline;
+            var spline = new Spline(course.Spline);
+            Transform frame = course.transform;
+            Vector3 entrance = frame.InverseTransformPoint(m_cart.transform.position);
+            Quaternion rotation = Quaternion.Inverse(frame.rotation) * m_cart.transform.rotation;
+            float handleLength = Vector3.Distance(entrance, spline[1].Position) / 3f;
+            // 入口の直線だけを手前の走行姿勢につなぐ。2ノット目以降の曲線は原本と同じ。
+            spline.SetTangentMode(0, TangentMode.Broken);
+            spline[0] = new BezierKnot(entrance, Vector3.zero, Vector3.forward * handleLength, rotation);
+            var routeObject = new GameObject("Stage Coaster Spline");
+            routeObject.transform.SetParent(frame, false);
+            m_stageSpline = routeObject.AddComponent<SplineContainer>();
+            m_stageSpline.Spline = spline;
+            m_stageLength = m_stageSpline.CalculateLength();
+            m_stageEntryLength = spline.GetCurveLength(0) / spline.GetLength() * m_stageLength;
+            m_courseEntryLength = course.Spline.GetCurveLength(0) / course.Spline.GetLength() * course.CalculateLength();
+            m_entrySpeed = m_cart.Speed;
+        }
+
+        internal void PlaceAtCourseProgress(float progress)
+        {
+            float distance = progress * m_length;
+            if (!IsStageRide)
+            {
+                m_cart.SetSpline(m_course.Spline, distance, false, true);
+                return;
+            }
+
+            float stageDistance = distance < m_courseEntryLength
+                ? distance * m_stageEntryLength / m_courseEntryLength
+                : distance - m_courseEntryLength + m_stageEntryLength;
+            m_cart.SetSpline(m_stageSpline, stageDistance, false, true);
+            // 着地点を越えた判定が SplineOffset の丸めで戻らないようにする。
+            m_stageProgressFloor = progress;
+        }
+
 
         private void Update()
         {
-            if (!m_started)
+            if (!m_started || !ShowDebugControls)
                 return;
             if (Input.GetKeyDown(KeyCode.Space))
                 TogglePause();
@@ -132,18 +215,34 @@ namespace YasudaHaruto.RollerCoaster
                     m_speedProfile.Tick(Progress, Time.deltaTime, m_speed);
                 else
                     m_cart.SetSpeed(m_speed);
+                if (IsStageRide && m_cart.SplineOffset < m_stageEntryLength)
+                {
+                    float weight = Mathf.SmoothStep(0f, 1f, m_cart.SplineOffset / m_stageEntryLength);
+                    m_cart.SetSpeed(Mathf.Lerp(m_entrySpeed, m_cart.Speed, weight));
+                }
             }
-            ApplyPose(Progress);
-            if (Progress >= 1f)
+            float progress = Progress;
+            ApplyPose(progress);
+            if (m_stageWagon != null)
+                ApplyStageWagon(progress);
+            if (IsStageRide ? m_cart.SplineOffset >= m_stageLength : Progress >= 1f)
             {
                 m_finished = true;
                 m_cart.SetSpeed(0f);
+                m_stageWagon = null;
             }
         }
 
 
         public void ApplyPose(float parameter)
         {
+            if (IsStageRide && m_cart.SplineOffset < m_stageEntryLength)
+            {
+                m_stageSpline.Evaluate(0, Mathf.Clamp01(m_cart.SplineOffset / m_stageLength),
+                    out var entryPosition, out var tangent, out var up);
+                m_cart.transform.SetPositionAndRotation(entryPosition, Quaternion.LookRotation(tangent, up));
+                return;
+            }
             Vector3 position = m_course.Spline.EvaluatePosition(0, Mathf.Clamp01(parameter));
             if (m_storyboard != null && m_storyboard.enabled)
                 position += m_storyboard.WheelPivotOffset(parameter);
@@ -214,34 +313,59 @@ namespace YasudaHaruto.RollerCoaster
 
         public void Restart()
         {
-            if (!m_started)
+            if (!m_started || IsStageRide)
                 return;
+            InitializeRide(m_startProgress);
+        }
+
+
+        private void InitializeRide(float progress)
+        {
             m_paused = false;
             m_finished = false;
-            var lighting = GetComponent<RollerCoasterDuctLighting>();
-            if (lighting != null)
-                lighting.RestartLighting();
-            m_cart.SetSpline(m_course.Spline, m_startProgress * m_length, false, true);
+            if (!IsStageRide)
+            {
+                var lighting = GetComponent<RollerCoasterDuctLighting>();
+                if (lighting != null)
+                    lighting.RestartLighting();
+                PlaceAtCourseProgress(progress);
+            }
             if (m_speedProfile != null)
-                m_speedProfile.Initialize(m_course, m_cart, m_startProgress);
+                m_speedProfile.Initialize(m_course, m_cart, progress);
             if (m_storyboard != null && m_storyboard.enabled)
                 m_storyboard.RestartSequence();
-            m_cart.SetSpeed(CurrentTargetSpeed());
-            ApplyPose(m_startProgress);
+            if (!IsStageRide)
+            {
+                m_cart.SetSpeed(CurrentTargetSpeed());
+                ApplyPose(progress);
+            }
             if (m_cameraMotion != null)
-                m_cameraMotion.BeginRide(m_startProgress);
+            {
+                if (IsStageRide)
+                {
+                    PrepareStageWagon();
+                    m_cameraMotion.BeginStageRide(progress);
+                }
+                else
+                    m_cameraMotion.BeginRide(progress);
+            }
         }
 
 
         private void OnDisable()
         {
-            if (m_cameraMotion != null)
+            if (m_stageWagon != null)
+            {
+                m_stageWagon.localPosition = m_stageWagonBasePosition;
+                m_stageWagon.localScale = m_stageWagonBaseScale;
+            }
+            if (!IsStageRide && m_cameraMotion != null)
                 m_cameraMotion.EndRide();
             foreach (var entry in m_riderLayers)
                 if (entry.Object != null)
                     entry.Object.layer = entry.Layer;
             m_riderLayers.Clear();
-            if (m_started && m_rideCamera != null)
+            if (m_started && !IsStageRide && m_rideCamera != null)
                 m_rideCamera.cullingMask = m_originalCameraMask;
             if (m_started && m_cart != null)
                 m_cart.SetSpeed(0f);
@@ -267,13 +391,33 @@ namespace YasudaHaruto.RollerCoaster
 
         private void OnGUI()
         {
-            if (!m_started)
+            if (!m_started || !ShowDebugControls)
                 return;
             GUI.Box(new Rect(12f, 12f, 340f, 76f), "Trial Ride  " + Mathf.RoundToInt(Progress * 100f) + "%   Speed " + m_cart.Speed.ToString("F1"));
             if (GUI.Button(new Rect(24f, 43f, 148f, 30f), m_finished ? "Restart (Space)" : m_paused ? "Resume (Space)" : "Pause (Space)"))
                 TogglePause();
             if (GUI.Button(new Rect(184f, 43f, 156f, 30f), "Restart (R)"))
                 Restart();
+        }
+
+        private void PrepareStageWagon()
+        {
+            Transform wagon = m_cart.transform.Find("wagon");
+            if (wagon == null || m_foregroundVisual == null)
+                return;
+
+            m_stageWagon = wagon;
+            m_stageWagonBasePosition = wagon.localPosition;
+            m_stageWagonBaseScale = wagon.localScale;
+            m_stageWagonRidePosition = wagon.parent.InverseTransformPoint(m_foregroundVisual.position);
+            m_stageWagonRideScale = m_foregroundVisual.localScale;
+        }
+
+        private void ApplyStageWagon(float progress)
+        {
+            float weight = m_cameraMotion.StagePresentationWeight(progress, m_length);
+            m_stageWagon.localPosition = Vector3.Lerp(m_stageWagonBasePosition, m_stageWagonRidePosition, weight);
+            m_stageWagon.localScale = Vector3.Lerp(m_stageWagonBaseScale, m_stageWagonRideScale, weight);
         }
 
 

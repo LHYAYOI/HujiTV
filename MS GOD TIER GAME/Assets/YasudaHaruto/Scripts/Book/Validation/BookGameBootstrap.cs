@@ -5,6 +5,7 @@
 // 概要： 本の初期化と管理
 //-----------------------------------------------
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace YasudaHaruto.BookValidation
 {
@@ -17,14 +18,11 @@ namespace YasudaHaruto.BookValidation
 
         [Header("Rune")]
         [SerializeField] private RunePageView m_runeTraceView;
-        [SerializeField, Min(0f)] private float m_runeCooldownSeconds = 1f;
-        [SerializeField, Range(0f, 1f)] private float m_cooldownBookDim = 0.6f;
-        private bool m_bookDimmedForCooldown;
-        private float m_bookDimBeforeCooldown;
 
 
         [Header("Input")]
         [SerializeField] private BookGameDragInput m_gameDragInput;
+        [SerializeField] private bool m_showPageTabs;
 
 
         [Header("Obstacles")]
@@ -35,7 +33,7 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private PageDatabase m_pageDatabase;
         private BookNetworkClient m_networkClient;
         private bool? m_pendingCastSelection;
-        private BookPageRequestQueue m_pageRequests;
+        private bool m_isReloadingSession;
 
         public BookGameController GameController => m_gameController;
 
@@ -52,11 +50,10 @@ namespace YasudaHaruto.BookValidation
             BookInputController inputController = new BookInputController();
 
             m_runeTraceController = new RuneTraceController(m_runeTraceView);
-            m_runeTraceController.SetCooldown(m_runeCooldownSeconds);
+            m_runeTraceController.AimPositionChanged += OnAimPositionChanged;
             m_runeTraceController.CastSelectionChanged += OnCastSelectionChanged;
             m_runeTraceController.CastConfirmed += OnCastConfirmed;
 
-            // Cooldown dimming is handled for the whole book by UpdateBookCooldownDim.
             m_runeTraceView.ConfigureScreenProjection(m_gameDragInput.GetRuneScreenRect, m_gameDragInput.GetGraphicScreenRect);
             m_runeTraceView.ConfigureTraceOverlay(() => m_gameController.BookView != null &&
                 m_gameController.BookView.IsReady && !m_gameController.BookView.IsClosed);
@@ -68,30 +65,33 @@ namespace YasudaHaruto.BookValidation
             BookNetworkClient networkClient = BookNetworkClient.Instance;
             BookNetworkService networkService = networkClient != null ? new BookNetworkService(networkClient) : null;
 
+            bool training = networkClient != null && networkClient.LessonStep != 0;
+            var lesson = training ? Tutorial.RideLesson.Load() : null;
+            var rolePages = m_pageDatabase.GetRolePages(networkClient != null ? networkClient.PlayerSlot : BookRoles.SpellSlot);
             PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
-                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE)))
+                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), rolePages))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;
             }
 
             m_gameDragInput.Initialize(m_runeTraceController, inputController);
-            m_pageRequests = new BookPageRequestQueue(m_pageDatabase, m_gameController);
+            if (m_showPageTabs && !training)
+                gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput);
             Debug.Log("BookGameBootstrap : 初期化完了");
             m_obstacleController = gameObject.AddComponent<BookObstacleController>();
             m_obstacleController.Initialize(m_gameController, m_gameDragInput, m_obstacleSettings, m_rightObstacleArea);
             m_networkClient = networkClient;
             if (m_networkClient != null)
             {
-                m_networkClient.AddPageReceived += m_pageRequests.Receive;
-                m_networkClient.AcquiredPageReceived += m_pageRequests.ReceiveAcquired;
-                foreach (byte pageId in m_networkClient.AcquiredPageIds)
-                    m_pageRequests.ReceiveAcquired(pageId, false);
+                gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
+                    m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
                 m_networkClient.ObstacleReceived += m_obstacleController.Receive;
+                m_networkClient.GameSessionChanged += ReloadBookForNewSession;
                 m_networkClient.OnConnectionStateChanged += OnConnectionStateChanged;
                 OnConnectionStateChanged(m_networkClient.ConnectionState);
                 gameObject.AddComponent<BookConnectionStatusView>().Initialize(m_networkClient);
@@ -101,47 +101,15 @@ namespace YasudaHaruto.BookValidation
 
         private void Update()
         {
-            m_runeTraceController?.Tick(Time.deltaTime);
-            UpdateBookCooldownDim();
-            m_pageRequests?.Tick();
+            if (m_isReloadingSession)
+                return;
             if (m_pendingCastSelection.HasValue && m_networkClient != null &&
                 m_networkClient.SendCastSelection(m_pendingCastSelection.Value))
                 m_pendingCastSelection = null;
         }
 
 
-        private void UpdateBookCooldownDim()
-        {
-            var book = m_gameController != null ? m_gameController.BookView : null;
-            var flipView = book != null ? book.FlipView : null;
-            if (flipView == null || !flipView.isActiveAndEnabled)
-                return;
-
-            bool coolingDown = m_cooldownBookDim > 0f &&
-                m_runeTraceController?.State == RUNE_TRACE_STATE.COOLDOWN &&
-                book.isActiveAndEnabled && !book.IsClosed;
-            if (coolingDown == m_bookDimmedForCooldown)
-                return;
-
-            m_bookDimmedForCooldown = coolingDown;
-            if (coolingDown)
-                m_bookDimBeforeCooldown = flipView.Dim;
-            flipView.FadeDim(coolingDown ? Mathf.Max(m_bookDimBeforeCooldown, m_cooldownBookDim) :
-                m_bookDimBeforeCooldown, 0.15f);
-        }
-
-
-        private void OnDisable()
-        {
-            if (!m_bookDimmedForCooldown)
-                return;
-
-            m_bookDimmedForCooldown = false;
-            var book = m_gameController != null ? m_gameController.BookView : null;
-            if (book != null && book.FlipView != null)
-                book.FlipView.SetDim(m_bookDimBeforeCooldown);
-        }
-
+        private void OnAimPositionChanged(float position) => m_networkClient?.SendCastAim(position);
 
         private void OnCastSelectionChanged(bool active)
         {
@@ -160,7 +128,38 @@ namespace YasudaHaruto.BookValidation
 
         private void OnConnectionStateChanged(BOOK_CONNECTION_STATE state)
         {
-            m_obstacleController.SetConnected(state == BOOK_CONNECTION_STATE.CONNECTED);
+            m_obstacleController.SetConnected(!m_isReloadingSession && state == BOOK_CONNECTION_STATE.CONNECTED);
+        }
+
+
+        private void ReloadBookForNewSession()
+        {
+            if (m_isReloadingSession)
+                return;
+
+            var scene = gameObject.scene;
+            try
+            {
+                var parameters = new LoadSceneParameters(LoadSceneMode.Single);
+#if UNITY_EDITOR
+                if (scene.buildIndex < 0 && !string.IsNullOrEmpty(scene.path))
+                    m_isReloadingSession = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                        scene.path, parameters) != null;
+                else
+#endif
+                    m_isReloadingSession = scene.buildIndex >= 0 && SceneManager.LoadSceneAsync(scene.buildIndex, parameters) != null;
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+            if (!m_isReloadingSession)
+            {
+                Debug.LogError("The current book scene could not be reloaded. Include it in the tablet Build Profile.", this);
+                return;
+            }
+            OnConnectionStateChanged(m_networkClient.ConnectionState);
+            m_pendingCastSelection = null;
         }
 
 
@@ -168,22 +167,18 @@ namespace YasudaHaruto.BookValidation
         {
             if (m_networkClient != null)
             {
-                if (m_pageRequests != null)
-                {
-                    m_networkClient.AddPageReceived -= m_pageRequests.Receive;
-                    m_networkClient.AcquiredPageReceived -= m_pageRequests.ReceiveAcquired;
-                }
                 if (m_obstacleController != null)
                     m_networkClient.ObstacleReceived -= m_obstacleController.Receive;
+                m_networkClient.GameSessionChanged -= ReloadBookForNewSession;
                 m_networkClient.OnConnectionStateChanged -= OnConnectionStateChanged;
             }
-            m_pageRequests?.Clear();
             if (m_gameController != null)
             {
                 m_gameController.Shutdown();
             }
             if (m_runeTraceController != null)
             {
+                m_runeTraceController.AimPositionChanged -= OnAimPositionChanged;
                 m_runeTraceController.CastSelectionChanged -= OnCastSelectionChanged;
                 m_runeTraceController.CastConfirmed -= OnCastConfirmed;
             }

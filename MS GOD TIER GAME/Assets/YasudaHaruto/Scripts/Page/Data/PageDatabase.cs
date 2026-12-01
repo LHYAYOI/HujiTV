@@ -13,6 +13,11 @@ public class PageDatabase : ScriptableObject
     [SerializeField] private List<PageData> m_pages = new();
 
 
+    // Roles share the catalog; BookInventory sorts each role's spreads by page ID.
+    public PageData[] GetRolePages(PLAYER_SLOT slot) =>
+        m_pages.FindAll(page => page != null && page.PageType ==
+            (BookRoles.IsSpell(slot) ? PAGE_TYPE.MAGIC : PAGE_TYPE.GUIDE)).ToArray();
+
     public PageData GetPage(byte pageId)
     {
         if (pageId == 0)

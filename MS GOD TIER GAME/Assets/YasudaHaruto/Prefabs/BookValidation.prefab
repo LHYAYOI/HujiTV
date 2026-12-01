@@ -2589,7 +2589,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BookValidation.BookGameBootstrap
   m_gameController: {fileID: 4064040582968914142}
   m_runeTraceView: {fileID: 4288898712623733700}
-  m_runeCooldownSeconds: 1
   m_gameDragInput: {fileID: 7365979044767123694}
   m_pageDatabase: {fileID: 11400000, guid: 262c5c96532bc7b4aaf8fbc2bbe1eda6, type: 2}
 --- !u!1 &5381132005429065483
@@ -2677,6 +2676,7 @@ MonoBehaviour:
   m_bookData: {fileID: 11400000, guid: 79c8a48d506077c4687389e2a2028b21, type: 2}
   m_leftPageView: {fileID: 2597092356831782721}
   m_rightPageView: {fileID: 8175572419066409838}
+  m_pageNumberFont: {fileID: 12800000, guid: 5502b64838ee9154895c70064d961b44, type: 3}
   m_captureCamera: {fileID: 5803993794782633037}
   m_textureA: {fileID: 8400000, guid: 6f15d851b3ea01548b5ec255abb68c5e, type: 2}
   m_textureB: {fileID: 8400000, guid: 020ec2fa7d10c734586cd795b48df44a, type: 2}
@@ -3753,7 +3753,7 @@ MonoBehaviour:
   m_autoCorner: 0
   m_autoLift: 0.12
   m_releaseSpeed: 4
-  m_flickSpeed: 2.5
+  m_flickSpeed: 1.8
   m_frontCover: {fileID: 0}
   m_backCover: {fileID: 0}
   m_rigidCovers: 1

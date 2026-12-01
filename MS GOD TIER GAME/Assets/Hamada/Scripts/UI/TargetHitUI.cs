@@ -33,25 +33,29 @@ public class TargetHitUI : MonoBehaviour
         transform.LookAt(Camera.main.transform);
     }
 
-    public void ShowHitUI(GameObject target, Sprite sprite) 
+    public void ShowHitUI(GameObject target, Sprite sprite) => ShowHitUI(target, sprite, Color.white);
+
+    public void ShowHitUI(GameObject target, Sprite sprite, Color runeColor)
     {
         m_target = target;
 
-        m_image.color = m_defaultColor;
+        Color startColor = m_defaultColor * runeColor;
+        m_image.color = startColor;
         m_image.transform.localScale = m_defaultSize;
         m_image.sprite = sprite;
 
-        StartCoroutine(ShowHitImageRoutine(m_animationDuration));
+        StartCoroutine(ShowHitImageRoutine(m_animationDuration, startColor));
     }
 
-    private IEnumerator ShowHitImageRoutine(float duration) 
+    private IEnumerator ShowHitImageRoutine(float duration, Color startColor)
     {
         float elapsedTime = 0.0f;
 
-        Color startColor = m_defaultColor;
         Vector3 startSize = m_defaultSize;
 
-        Color endColor = new Color(1, 1, 1, 0);
+        // フェード中も着弾した魔法の色を保ち、透明度だけを変える。
+        Color endColor = startColor;
+        endColor.a = 0f;
         Vector3 endSize = m_defaultSize * 1.5f;
 
         while (elapsedTime < duration)

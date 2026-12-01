@@ -56,10 +56,6 @@ namespace YasudaHaruto.BookValidation
         [Header("Cast Guide")]
         [SerializeField] private Vector2 m_castOrigin = new Vector2(0.5f, 0.39f);
         [SerializeField, Range(0.03f, 0.2f)] private float m_castRadius = 0.08f;
-        [SerializeField, Range(0f, 0.85f)] private float m_castShade = 0.55f;
-        [SerializeField, Min(0.1f)] private float m_castPulseSpeed = 1f;
-        [SerializeField, Range(0f, 0.25f)] private float m_castPulseAmount = 0.08f;
-        [SerializeField, Range(0.02f, 0.2f)] private float m_castArrowWidth = 0.1f;
 
         [Header("Spell Presentation")]
         [SerializeField] private RuneSpellSettings m_spellSettings = new RuneSpellSettings();
@@ -84,15 +80,14 @@ namespace YasudaHaruto.BookValidation
                  m_runeController.State == RUNE_TRACE_STATE.CHARGING);
             if (!show)
             {
-                if (m_castOverlay != null && !m_castOverlay.IsFadingOut)
+                if (m_castOverlay != null)
                     m_castOverlay.Hide();
                 return;
             }
             if (m_castOverlay == null)
             {
-                m_castOverlay = new GameObject("Rune Cast Guide", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
-                m_castOverlay.Configure(m_runeController, m_castSwipeDetector, GetBookScreenRect,
-                    m_castOrigin, m_castRadius, m_castShade, m_castPulseSpeed, m_castPulseAmount, m_castArrowWidth, m_spellView, m_spellSettings, m_displayRect, () => m_flipView.OutputTexture);
+                m_castOverlay = new GameObject("Rune Aim Input", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
+                m_castOverlay.Configure(m_runeController, GetBookScreenRect, m_castOrigin, m_castRadius, m_spellView);
             }
             m_castOverlay.gameObject.SetActive(true);
         }

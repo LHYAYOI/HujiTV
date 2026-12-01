@@ -40,6 +40,16 @@ public class BookConnectionUI : MonoBehaviour
 
     private void Start()
     {
+        if (m_playerDropdown != null && m_playerDropdown.options.Count >= 2)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                var slot = (PLAYER_SLOT)(i + 1);
+                m_playerDropdown.options[i].text = BookRoles.IsSpell(slot)
+                    ? $"Player {i + 1} (Spells)" : $"Player {i + 1} (Ghosts)";
+            }
+            m_playerDropdown.RefreshShownValue();
+        }
         if (m_networkClient != null)
         {
             m_networkClient.OnConnectionStateChanged += OnConnectionStateChanged;
