@@ -18,6 +18,7 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField, Min(0f)] private float m_rejoinDistance = 44f;
         [SerializeField, Min(.1f)] private float m_exitSpeed = 2.4f;
         private SplineContainer m_exitTunnel;
+        private RollerCoasterExitMouth m_exitMouth;
 
         private void Awake()
         {
@@ -30,6 +31,7 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_exitTunnel = Instantiate(m_exitTunnelPrefab, m_landingRoom, false);
                 m_exitTunnel.transform.localPosition = m_exitSocketLocal;
+                m_exitMouth = m_exitTunnel.GetComponentInChildren<RollerCoasterExitMouth>();
             }
         }
 
@@ -74,6 +76,7 @@ namespace YasudaHaruto.RollerCoaster
 
         private IEnumerator ReturnThroughWall(CartController cart, RollerCoasterStoryboard story)
         {
+            if (m_exitMouth) m_exitMouth.ResetClosed();
             var boards = m_ride.GetComponent<RollerCoasterBreakthroughSequence>();
             var route = m_ride.Course.Spline;
             route.Evaluate(0, 1f, out var end, out var forward, out var up);
@@ -95,6 +98,9 @@ namespace YasudaHaruto.RollerCoaster
             m_ride.TransferStageRide(transfer);
 
             // 破片・落下・着地後の再発進は、引き続き元の走行時計で更新する。
+            while (story.LandingRecovery < 1f)
+                yield return null;
+            if (m_exitMouth) m_exitMouth.BeginOpening(cart.transform);
             while (m_ride.StageEndOvershoot < 0f)
                 yield return null;
             float exitOffset = m_ride.StageEndOvershoot;

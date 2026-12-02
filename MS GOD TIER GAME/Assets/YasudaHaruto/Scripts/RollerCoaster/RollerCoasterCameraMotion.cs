@@ -116,11 +116,12 @@ namespace YasudaHaruto.RollerCoaster
 
         public CameraShake Shake => m_shake;
 
-        internal float StagePresentationWeight(float progress, float length)
+        internal float StagePresentationWeight(float progress, float length, bool wagon = false)
         {
             float distance = progress * length;
             float entry = Mathf.SmoothStep(0f, 1f, (distance - m_stageMotionStart) / Mathf.Max(.1f, m_stageMotionBlendLength));
-            float exit = Mathf.SmoothStep(0f, 1f, (length - distance - m_stageExitClearance) / Mathf.Max(.1f, m_stageExitBlendLength));
+            float clearance = m_stageExitClearance + (wagon ? m_stageExitBlendLength : 0f);
+            float exit = Mathf.SmoothStep(0f, 1f, (length - distance - clearance) / Mathf.Max(.1f, m_stageExitBlendLength));
             return entry * exit;
         }
 
