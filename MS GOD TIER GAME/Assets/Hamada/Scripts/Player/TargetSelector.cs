@@ -35,6 +35,7 @@ public class TargetSelector : MonoBehaviour
 
     List<TargetableObject> m_allTargetList = new List<TargetableObject>();
     List<TargetInfo> m_targetList = new List<TargetInfo>();
+    List<TargetableObject> m_inRangeTargetList = new List<TargetableObject>();
 
     TargetableObject m_selectedTarget;
     TargetInfo m_selectedTargetInfo;
@@ -197,6 +198,7 @@ public class TargetSelector : MonoBehaviour
     public void SortTargets()
     {
         m_targetList.Clear();
+        m_inRangeTargetList.Clear();
 
         //範囲に入った敵をリストに保管
         CheckIfAddToTargetList();
@@ -303,6 +305,7 @@ public class TargetSelector : MonoBehaviour
             if (IsInsideScreen(viewPos) && IsTargetInRange(target.gameObject))
             {
                 m_targetList.Add(new TargetInfo(target, viewPos));
+                m_inRangeTargetList.Add(target);
             }
         }
     }
@@ -328,6 +331,11 @@ public class TargetSelector : MonoBehaviour
     public TargetableObject GetSelectedTarget()
     {
         return m_selectedTarget;
+    }
+
+    public List<TargetableObject> GetInRangeTargetList()
+    {
+        return m_inRangeTargetList;
     }
 
     public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index)
