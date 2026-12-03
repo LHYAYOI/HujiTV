@@ -7569,7 +7569,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 15
+  m_battleTime: 50
   m_spawnIds: 0000000009000000
   m_hasTimeLimit: 1
 --- !u!114 &651405541
@@ -14978,7 +14978,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8158479922000696081, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: near clip plane
-      value: 0.01
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: 8158479922000696081, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_CullingMask.m_Bits
@@ -15533,7 +15533,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 25
+  m_battleTime: 120
   m_spawnIds: 010000000200000003000000
   m_hasTimeLimit: 1
 --- !u!114 &1182186810
@@ -19854,7 +19854,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 50
+  m_battleTime: 100
   m_spawnIds: 05000000
   m_hasTimeLimit: 1
 --- !u!114 &1414464618
@@ -32168,6 +32168,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1722128856}
     m_Modifications:
+    - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
+      propertyPath: m_drawDebugReticle
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataLeft
       value: 
