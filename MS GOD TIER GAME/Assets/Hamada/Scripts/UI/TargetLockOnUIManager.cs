@@ -3,7 +3,6 @@ using UnityEngine;
 
 public class TargetLockOnUIManager : MonoBehaviour
 {
-
     [Header("参照")]
     [SerializeField] private TargetSelector m_targetSelector;
 
@@ -30,22 +29,22 @@ public class TargetLockOnUIManager : MonoBehaviour
             return;
         }
 
-       //選定されてるターゲット取得
-        List<TargetableObject> activeTargets = GetActiveTargetsFromSelector();
+        //範囲内の全ターゲットと現在選択中のターゲットを取得
+        List<TargetableObject> inRangeTargets = m_targetSelector.GetInRangeTargetList();
+        TargetableObject selectedTarget = m_targetSelector.GetSelectedTarget();
 
-        // すでに割り当てられているUIのチェック（範囲外、またはフラグfalseになったものの解除）
+        //すでに割り当てられているUIで範囲外、またはフラグfalseになったものの解除
         foreach (LockOnTargetController ui in m_lockOnUIList)
         {
-            if (!ui.gameObject.activeSelf) 
+            if (ui == null || !ui.gameObject.activeSelf || ui.IsPlayingSelectedEffect())
             {
                 continue;
             }
 
             TargetableObject assignedTarget = ui.GetTarget();
 
-            // ターゲット自体が消滅、または TargetSelector の有効リストから外れた（範囲外）
-            // TargetableObject の狙えるフラグが false になった
-            bool shouldRelease = assignedTarget == null || !assignedTarget.IsTargetable() || !activeTargets.Contains(assignedTarget);
+            //ターゲット自体が消滅、または範囲外に出た、狙えるフラグがfalseになった
+            bool shouldRelease = assignedTarget == null || !assignedTarget.IsTargetable() || !inRangeTargets.Contains(assignedTarget);
 
             if (shouldRelease)
             {
@@ -53,21 +52,35 @@ public class TargetLockOnUIManager : MonoBehaviour
             }
         }
 
-        // 新たに範囲内に入ってきたターゲットの割り当て
-        foreach (TargetableObject target in activeTargets)
+        //範囲内の全ターゲットにUIを割り当て、選択中かどうかで見た目を切り替える
+        foreach (TargetableObject target in inRangeTargets)
         {
-            if (target == null) continue;
+            if (target == null)
+            {
+                continue;
+            }
 
-            // すでにこのターゲットを担当しているUIがすでにあるか確認
+            bool isSelected = target == selectedTarget;
             bool isAlreadyAssigned = false;
 
             foreach (LockOnTargetController ui in m_lockOnUIList)
             {
-                if (ui.gameObject.activeSelf && ui.GetTarget() == target)
+                if (ui == null || !ui.gameObject.activeSelf || ui.GetTarget() != target)
                 {
-                    isAlreadyAssigned = true;
-                    break;
+                    continue;
                 }
+
+                if (ui.IsCanceling())
+                {
+                    ui.AppearTargetUI(isSelected);
+                }
+                else if (!ui.IsPlayingSelectedEffect())
+                {
+                    ui.SetSelected(isSelected);
+                }
+
+                isAlreadyAssigned = true;
+                break;
             }
 
             if (isAlreadyAssigned)
@@ -75,73 +88,69 @@ public class TargetLockOnUIManager : MonoBehaviour
                 continue;
             }
 
-            // 割り当ててないUIを割り当てる
+            //割り当ててないUIを割り当てる
             LockOnTargetController freeUI = GetFreeUI();
 
             if (freeUI != null)
             {
                 freeUI.gameObject.SetActive(true);
                 freeUI.SetTarget(target);
-                freeUI.AppearTargetUI();
+                freeUI.AppearTargetUI(isSelected);
             }
         }
     }
 
-    // 空いている（使われていない）UIをプールから1つ見つける
+    //空いている（使われていない）UIをプールから1つ見つける
     private LockOnTargetController GetFreeUI()
     {
         foreach (LockOnTargetController ui in m_lockOnUIList)
         {
-            if (!ui.gameObject.activeSelf)
+            if (ui != null && !ui.gameObject.activeSelf)
             {
                 return ui;
             }
         }
 
-        return null;
-    }
-
-    // TargetSelector から現在狙うべき有効なターゲットのリストを取得するヘルパー
-    private List<TargetableObject> GetActiveTargetsFromSelector()
-    {
-        List<TargetableObject> targets = new List<TargetableObject>();
-
-        // TargetSelector が持つ方向別配列（m_targetArrayなど）から有効なものを集める
-        foreach (MAGIC_CAST_DIRECTION dir in System.Enum.GetValues(typeof(MAGIC_CAST_DIRECTION)))
+        //プールが足りない場合は既存のUIを複製して追加
+        if (m_lockOnUIList.Count > 0 && m_lockOnUIList[0] != null)
         {
-            TargetableObject targetable = m_targetSelector.GetSelectedTarget(dir);
-
-            if (targetable != null && !targets.Contains(targetable))
-            {
-                targets.Add(targetable);
-            }
+            LockOnTargetController template = m_lockOnUIList[0];
+            LockOnTargetController createdUI = Instantiate(template, template.transform.parent);
+            createdUI.Init();
+            createdUI.gameObject.SetActive(false);
+            m_lockOnUIList.Add(createdUI);
+            return createdUI;
         }
 
-        return targets;
+        return null;
     }
 
     public void PlaySelectedEffect(MAGIC_CAST_DIRECTION direction, MagicBulletController bullet)
     {
-        TargetableObject targetable = m_targetSelector.GetSelectedTarget(direction);
+        TargetableObject targetable = m_targetSelector != null ? m_targetSelector.GetSelectedTarget() : null;
+        PlaySelectedEffect(targetable, bullet);
+    }
 
-        if (targetable == null) 
+    public void PlaySelectedEffect(TargetableObject targetable, MagicBulletController bullet)
+    {
+        if (targetable == null)
         {
             return;
         }
 
-        foreach (LockOnTargetController ui in m_lockOnUIList) 
+        foreach (LockOnTargetController ui in m_lockOnUIList)
         {
-            if (ui == null) 
+            if (ui == null)
             {
                 continue;
             }
 
-            if (!ui.gameObject.activeSelf) 
+            if (!ui.gameObject.activeSelf)
             {
                 continue;
             }
 
-            if (ui.GetTarget() == targetable) 
+            if (ui.GetTarget() == targetable)
             {
                 ui.SetMagicBulletController(bullet);
                 ui.SelectedTargetUI();

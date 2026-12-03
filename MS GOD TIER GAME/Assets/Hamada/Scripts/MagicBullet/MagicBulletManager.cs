@@ -35,7 +35,7 @@ public class MagicBulletManager : MonoBehaviour
                 bullet.FireBullet(target, direction);
 
                 Instantiate(bullet.GetKiranEffect(), m_bulletSpawnPoint.transform.position, Quaternion.identity);
-                m_lockOnUIManager.PlaySelectedEffect(direction, bullet);
+                m_lockOnUIManager.PlaySelectedEffect(target, bullet);
                 break;
             }
         }

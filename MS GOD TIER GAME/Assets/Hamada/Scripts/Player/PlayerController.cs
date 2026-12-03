@@ -15,12 +15,18 @@ public class PlayerController : MonoBehaviour
 
     private void OnEnable()
     {
-        BookNetworkServer.Instance.CastMagicReceived += OnReceiveCastMagic;
+        if (BookNetworkServer.Instance != null)
+        {
+            BookNetworkServer.Instance.CastMagicReceived += OnReceiveCastMagic;
+        }
     }
 
     private void OnDisable()
     {
-        BookNetworkServer.Instance.CastMagicReceived -= OnReceiveCastMagic;
+        if (BookNetworkServer.Instance != null)
+        {
+            BookNetworkServer.Instance.CastMagicReceived -= OnReceiveCastMagic;
+        }
     }
 
     private void Awake()
@@ -78,11 +84,16 @@ public class PlayerController : MonoBehaviour
     //弾の発射
     public void FireBullet(MagicData magicData, MAGIC_CAST_DIRECTION direction)
     {
-        TargetableObject target = m_targetSelector.GetSelectedTarget(direction);
+        TargetableObject target = m_targetSelector.GetSelectedTarget();
 
         if (target == null) 
         {
             return;
+        }
+
+        if (direction == MAGIC_CAST_DIRECTION.NONE)
+        {
+            direction = m_targetSelector.GetReticleDirection();
         }
 
         m_bulletManager.FireBullet(magicData, direction, target);

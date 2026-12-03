@@ -1,9 +1,4 @@
-﻿using NUnit.Framework;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using Unity.Cinemachine;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 [ExecuteAlways]
@@ -11,24 +6,12 @@ public class TargetSelector : MonoBehaviour
 {
     public static TargetSelector Instance { get; private set; }
 
-    [Serializable]
-    private struct SelectAreaData 
-    {
-       public bool m_hasDualityFlag;
-       [UnityEngine.Range(0, 1)] public float m_positionX;
-       public List<int> m_directionIndexList; 
-       public float m_maxTargetDistance;
-       public Color m_areaColor;
-       public string m_AreaName;
-       public float m_labelHeight;
-    }
-
-    private struct TargetInfo 
+    private struct TargetInfo
     {
         public TargetableObject m_target;
         public Vector3 m_screenPos;
 
-        public TargetInfo(TargetableObject target, Vector3 screenPos) 
+        public TargetInfo(TargetableObject target, Vector3 screenPos)
         {
             m_target = target;
             m_screenPos = screenPos;
@@ -36,21 +19,31 @@ public class TargetSelector : MonoBehaviour
     }
 
     [Header("参照")]
-
-    [SerializeField] private int m_maxTargetNumber = 3;
-
     [SerializeField] private float m_targetRange = 10.0f;
 
-    [SerializeField] private bool m_drawDebugArea = false;
+    [Header("疑似レティクル設定")]
+    [SerializeField, Range(0.0f, 1.0f)] private float m_reticlePositionX = 0.5f;
+    [SerializeField, Range(0.0f, 0.2f)] private float m_switchHysteresis = 0.03f;
+    [SerializeField] private float m_sameXThreshold = 0.03f;
 
-    [SerializeField] List<SelectAreaData> m_selectAreaDataList; 
+    [Header("デバッグ設定")]
+    [SerializeField] private bool m_drawDebugReticle = true;
+    [SerializeField] private Color m_debugReticleColor = Color.red;
+    [SerializeField] private bool m_useMouseDebug = false;
+    [SerializeField] private bool m_useKeyDebug = true;
+    [SerializeField] private float m_debugKeyMoveSpeed = 0.8f;
 
     List<TargetableObject> m_allTargetList = new List<TargetableObject>();
     List<TargetInfo> m_targetList = new List<TargetInfo>();
+    List<TargetableObject> m_inRangeTargetList = new List<TargetableObject>();
 
-    TargetInfo[] m_targetArray = new TargetInfo[3];
+    TargetableObject m_selectedTarget;
+    TargetInfo m_selectedTargetInfo;
 
     float m_defaultTargetRange;
+    bool m_isSubscribedServer = false;
+    bool m_hasAimingPlayer = false;
+    PLAYER_SLOT m_aimingPlayerSlot = PLAYER_SLOT.PLAYER1;
 
     private void Awake()
     {
@@ -58,20 +51,128 @@ public class TargetSelector : MonoBehaviour
         m_defaultTargetRange = m_targetRange;
     }
 
+    private void OnEnable()
+    {
+        SubscribeServerEvents();
+    }
+
+    private void Start()
+    {
+        SubscribeServerEvents();
+    }
+
+    private void OnDisable()
+    {
+        UnsubscribeServerEvents();
+    }
+
     private void Update()
     {
+        if (Application.isPlaying)
+        {
+            if (!m_isSubscribedServer)
+            {
+                SubscribeServerEvents();
+            }
+
+            UpdateDebugReticleInput();
+        }
+
         //狙えるターゲットがあるならUIを表示する
         SortTargets();
     }
 
-    public void RegisterTarget(TargetableObject targetable)
+    //サーバーに接続している場合はタブレットからの入力を受け取る
+    private void SubscribeServerEvents()
     {
-        if (targetable == null) 
+        if (!Application.isPlaying || m_isSubscribedServer)
         {
             return;
         }
 
-        if (m_allTargetList.Contains(targetable)) 
+        if (BookNetworkServer.Instance == null)
+        {
+            return;
+        }
+
+        //タブレットからの入力を受け取る
+        BookNetworkServer.Instance.CastAimChanged += OnReceiveCastAim;
+        m_isSubscribedServer = true;
+    }
+
+    //サーバーからのイベントを解除する
+    private void UnsubscribeServerEvents()
+    {
+        if (!m_isSubscribedServer)
+        {
+            return;
+        }
+
+        if (BookNetworkServer.Instance != null)
+        {
+            BookNetworkServer.Instance.CastAimChanged -= OnReceiveCastAim;
+        }
+
+        m_isSubscribedServer = false;
+    }
+
+    //タブレットから0〜1のX座標を受け取って疑似レティクルを動かす
+    private void OnReceiveCastAim(PLAYER_SLOT slot, float aimX)
+    {
+        m_aimingPlayerSlot = slot;
+        m_hasAimingPlayer = true;
+        SetReticlePositionX(aimX);
+    }
+
+    //デバッグ用にマウスやA/Dキーで疑似レティクルを動かす
+    private void UpdateDebugReticleInput()
+    {
+        if (m_useMouseDebug && Screen.width > 0)
+        {
+            m_reticlePositionX = Mathf.Clamp01(Input.mousePosition.x / Screen.width);
+            return;
+        }
+
+        if (m_useKeyDebug)
+        {
+            float moveInput = 0.0f;
+
+            if (Input.GetKey(KeyCode.A))
+            {
+                moveInput -= 1.0f;
+            }
+
+            if (Input.GetKey(KeyCode.D))
+            {
+                moveInput += 1.0f;
+            }
+
+            if (moveInput != 0.0f)
+            {
+                m_reticlePositionX = Mathf.Clamp01(m_reticlePositionX + moveInput * m_debugKeyMoveSpeed * Time.deltaTime);
+            }
+        }
+    }
+
+    public void SetReticlePositionX(float positionX)
+    {
+        m_reticlePositionX = Mathf.Clamp01(positionX);
+        SortTargets();
+    }
+
+    public float GetReticlePositionX()
+    {
+        return m_reticlePositionX;
+    }
+
+    public void RegisterTarget(TargetableObject targetable)
+    {
+        if (targetable == null)
+        {
+            return;
+        }
+
+        if (m_allTargetList.Contains(targetable))
         {
             return;
         }
@@ -94,132 +195,98 @@ public class TargetSelector : MonoBehaviour
         m_allTargetList.Remove(targetable);
     }
 
-    public void SortTargets() 
+    public void SortTargets()
     {
         m_targetList.Clear();
+        m_inRangeTargetList.Clear();
 
         //範囲に入った敵をリストに保管
         CheckIfAddToTargetList();
 
-        //ターゲットを配列に割り当てる
-        bool assignAllFlag = m_targetList.Count == m_maxTargetNumber;
+        //疑似レティクルに近いターゲットをロックオン
+        SelectNearestTarget();
+    }
 
-        if (assignAllFlag)
+    private void SelectNearestTarget()
+    {
+        TargetableObject previousTarget = m_selectedTarget;
+        m_selectedTarget = null;
+        m_selectedTargetInfo = default;
+
+        if (m_targetList.Count == 0)
         {
-            AssignTargetSimple();
+            return;
         }
-        else
+
+        //現在ロックオン中のターゲットがまだ有効範囲内にいるか確認
+        bool hasPreviousInList = false;
+        float previousDistanceX = float.MaxValue;
+        TargetInfo previousTargetInfo = default;
+
+        foreach (TargetInfo info in m_targetList)
         {
-            AssignTarget();
+            if (info.m_target == previousTarget)
+            {
+                hasPreviousInList = true;
+                previousDistanceX = Mathf.Abs(info.m_screenPos.x - m_reticlePositionX);
+                previousTargetInfo = info;
+                break;
+            }
+        }
+
+        //疑似レティクルのX座標に最も近いターゲットを探す
+        TargetInfo bestTarget = m_targetList[0];
+        float bestDistanceX = Mathf.Abs(bestTarget.m_screenPos.x - m_reticlePositionX);
+
+        for (int i = 1; i < m_targetList.Count; i++)
+        {
+            TargetInfo candidate = m_targetList[i];
+            float candidateDistanceX = Mathf.Abs(candidate.m_screenPos.x - m_reticlePositionX);
+
+            if (IsBetterTarget(candidate, candidateDistanceX, bestTarget, bestDistanceX))
+            {
+                bestTarget = candidate;
+                bestDistanceX = candidateDistanceX;
+            }
+        }
+
+        //境界でのチラつき防止
+        if (hasPreviousInList && bestTarget.m_target != previousTarget)
+        {
+            if (bestDistanceX > previousDistanceX - m_switchHysteresis)
+            {
+                bestTarget = previousTargetInfo;
+            }
+        }
+
+        m_selectedTarget = bestTarget.m_target;
+        m_selectedTargetInfo = bestTarget;
+
+        //ロックオン対象が切り替わったらタブレットに通知
+        if (Application.isPlaying && m_selectedTarget != null && m_selectedTarget != previousTarget && m_hasAimingPlayer && BookNetworkServer.Instance != null)
+        {
+            BookNetworkServer.Instance.NotifyTargetSelected(m_aimingPlayerSlot);
         }
     }
 
-    private void AssignTargetSimple() 
+    private bool IsBetterTarget(TargetInfo candidate, float candidateDistanceX, TargetInfo currentBest, float currentBestDistanceX)
     {
-        List<TargetInfo> sortList = m_targetList;
-
-        sortList.Sort((a, b) => a.m_screenPos.x.CompareTo(b.m_screenPos.x));
-
-        for (int i = 0; i < m_targetList.Count; i++) 
+        //X軸上の距離がほぼ同じなら手前（カメラに近い方）を優先
+        if (Mathf.Abs(candidateDistanceX - currentBestDistanceX) <= m_sameXThreshold)
         {
-            m_targetArray[i] = sortList[i];
+            return candidate.m_screenPos.z < currentBest.m_screenPos.z;
         }
+
+        return candidateDistanceX < currentBestDistanceX;
     }
 
-    private void AssignTarget()
+    private void CheckIfAddToTargetList()
     {
-        // 左・上・右の3方向
-        m_targetArray = new TargetInfo[3];
-
-        //候補ターゲットリスト
-        var candidates = new List<(float distance, int areaIndex, TargetInfo target)>();
-
-        //各方向エリアの候補となるターゲットを洗い出す
-        for (int i = 0; i < m_selectAreaDataList.Count; i++)
+        if (Camera.main == null)
         {
-            SelectAreaData area = m_selectAreaDataList[i];
-
-            if (area.m_directionIndexList == null || area.m_directionIndexList.Count == 0)
-            {
-                continue;
-            }
-
-            //各方向エリアの範囲内にターゲットがいるかどうかを見る
-            foreach (TargetInfo target in m_targetList)
-            {
-                float distance = Mathf.Abs(target.m_screenPos.x - area.m_positionX);
-
-                if (distance > area.m_maxTargetDistance)
-                {
-                    continue;
-                }
-
-                candidates.Add((distance, i, target));
-            }
+            return;
         }
 
-        candidates.Sort((a, b) =>
-        {
-            //N面性をチェックし1面性エリアにいるターゲットを優先する
-            bool aIsDual = m_selectAreaDataList[a.areaIndex].m_hasDualityFlag;
-            bool bIsDual = m_selectAreaDataList[b.areaIndex].m_hasDualityFlag;
-
-            if (aIsDual && !bIsDual) 
-            {//bを先に
-                return 1;
-            }
-
-            if (!aIsDual && bIsDual)
-            {//aを先に
-                return -1;
-            }
-
-            //同じN面性方向タイプならそれぞれ持ってる基準点までの距離で並べ替え
-            return a.distance.CompareTo(b.distance);
-        });
-
-        //既に割り当ててるターゲットを保持するリスト
-        HashSet<TargetableObject> selectedTargets = new HashSet<TargetableObject>();
-
-        foreach (var candidate in candidates)
-        {
-            SelectAreaData area = m_selectAreaDataList[candidate.areaIndex];
-
-            // 同じ敵を別のエリアから重複して割り当てない
-            if (selectedTargets.Contains(candidate.target.m_target))
-            {
-                continue;
-            }
-
-            bool assigned = false;
-
-            //方向配列にターゲットを割り当てる
-            foreach (int directionIndex in area.m_directionIndexList)
-            {
-                if (directionIndex < 0 || directionIndex >= m_targetArray.Length)
-                {
-                    continue;
-                }
-
-                // この方向に先に選ばれたターゲットがいればここはスキップ
-                if (m_targetArray[directionIndex].m_target != null)
-                {
-                    continue;
-                }
-
-                m_targetArray[directionIndex] = candidate.target;
-                assigned = true;
-            }
-
-            if (assigned)
-            {
-                selectedTargets.Add(candidate.target.m_target);
-            }
-        }
-    }
-
-    private void CheckIfAddToTargetList() 
-    {
         foreach (TargetableObject target in m_allTargetList)
         {
             if (target == null)
@@ -227,7 +294,7 @@ public class TargetSelector : MonoBehaviour
                 continue;
             }
 
-            if (!target.IsTargetable()) 
+            if (!target.IsTargetable())
             {
                 continue;
             }
@@ -238,23 +305,22 @@ public class TargetSelector : MonoBehaviour
             if (IsInsideScreen(viewPos) && IsTargetInRange(target.gameObject))
             {
                 m_targetList.Add(new TargetInfo(target, viewPos));
+                m_inRangeTargetList.Add(target);
             }
         }
     }
 
-    private bool IsTargetInRange(GameObject target) 
+    private bool IsTargetInRange(GameObject target)
     {
         float distance = Vector3.Distance(Camera.main.transform.position, target.transform.position);
 
         return distance <= m_targetRange;
     }
 
-    //画面ないかどうか調べる関数
-    private bool IsInsideScreen(Vector3 targetViewPos) 
+    //画面内かどうか調べる関数
+    private bool IsInsideScreen(Vector3 targetViewPos)
     {
-        if (targetViewPos.x > 0 && targetViewPos.x <= 1 &&
-            targetViewPos.y > 0 && targetViewPos.y <= 1 &&
-            targetViewPos.z > 0) 
+        if (targetViewPos.x > 0 && targetViewPos.x <= 1 && targetViewPos.y > 0 && targetViewPos.y <= 1 && targetViewPos.z > 0)
         {
             return true;
         }
@@ -262,74 +328,81 @@ public class TargetSelector : MonoBehaviour
         return false;
     }
 
-    public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index) 
+    public TargetableObject GetSelectedTarget()
     {
-        int intIndex = (int)index;
+        return m_selectedTarget;
+    }
 
-        if (intIndex < 0 || intIndex >= m_targetArray.Length) 
+    public List<TargetableObject> GetInRangeTargetList()
+    {
+        return m_inRangeTargetList;
+    }
+
+    public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index)
+    {
+        return m_selectedTarget;
+    }
+
+    //疑似レティクルの位置から魔法弾のカーブ方向を返す
+    public MAGIC_CAST_DIRECTION GetReticleDirection()
+    {
+        float x = m_selectedTarget != null ? m_selectedTargetInfo.m_screenPos.x : m_reticlePositionX;
+
+        if (x < 0.33f)
         {
-            return null;
+            return MAGIC_CAST_DIRECTION.LEFT;
         }
 
-        TargetableObject targetable = m_targetArray[intIndex].m_target;
-
-        if (targetable == null) 
+        if (x > 0.66f)
         {
-            return null;
+            return MAGIC_CAST_DIRECTION.RIGHT;
         }
 
-        return targetable;
+        return MAGIC_CAST_DIRECTION.CENTER;
     }
 
     private void OnGUI()
     {
-        if (!m_drawDebugArea)
+        if (!m_drawDebugReticle)
         {
             return;
         }
 
-        for(int i = 0; i < m_selectAreaDataList.Count; i++) 
-        {
-            SelectAreaData area = m_selectAreaDataList[i];
-
-            DrawTargetRange(area.m_positionX, area.m_maxTargetDistance, area.m_areaColor, area.m_AreaName, area.m_labelHeight);
-        }
+        DrawDebugReticle();
     }
 
-    public void SetTargetRange(float range) 
+    public void SetTargetRange(float range)
     {
         m_targetRange = range;
     }
 
-    public void Resetrange() 
+    public void Resetrange()
     {
         m_targetRange = m_defaultTargetRange;
     }
 
-    private void DrawTargetRange(float centerViewportX, float range, Color color, string label, float labelHeight = 0)
+    private void DrawDebugReticle()
     {
-        float minX = Mathf.Clamp01(centerViewportX - range);
-        float maxX = Mathf.Clamp01(centerViewportX + range);
-
-        float screenMinX = minX * Screen.width;
-        float screenWidth = (maxX - minX) * Screen.width;
-
-        Rect areaRect = new Rect(screenMinX, 0f, screenWidth, Screen.height);
+        float screenX = m_reticlePositionX * Screen.width;
+        float centerY = Screen.height * 0.5f;
 
         Color oldColor = GUI.color;
 
-        // 範囲の帯
-        GUI.color = color;
-        GUI.DrawTexture(areaRect, Texture2D.whiteTexture);
+        //疑似レティクルのX軸ライン
+        GUI.color = new Color(m_debugReticleColor.r, m_debugReticleColor.g, m_debugReticleColor.b, 0.5f);
+        GUI.DrawTexture(new Rect(screenX - 1.5f, 0.0f, 3.0f, Screen.height), Texture2D.whiteTexture);
 
-        // 基準点の線
-        float centerScreenX = centerViewportX * Screen.width;
-        Rect lineRect = new Rect(centerScreenX - 1f, 0f, 2f, Screen.height);
+        //中央のレティクルマーカー（十字）
+        GUI.color = m_debugReticleColor;
+        GUI.DrawTexture(new Rect(screenX - 14.0f, centerY - 2.0f, 28.0f, 4.0f), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(screenX - 2.0f, centerY - 14.0f, 4.0f, 28.0f), Texture2D.whiteTexture);
+
+        //位置情報ラベル
+        string targetName = m_selectedTarget != null ? m_selectedTarget.name : "None";
+        string labelText = $"Reticle X: {m_reticlePositionX:F2}\nTarget: {targetName}";
+        float labelX = Mathf.Clamp(screenX + 10.0f, 8.0f, Mathf.Max(8.0f, Screen.width - 180.0f));
         GUI.color = Color.white;
-        GUI.DrawTexture(lineRect, Texture2D.whiteTexture);
-
-        // ラベル
-        GUI.Label(new Rect(screenMinX + 8f, 8f + labelHeight, 120f, 25f), label);
+        GUI.Label(new Rect(labelX, 12.0f, 180.0f, 40.0f), labelText);
 
         GUI.color = oldColor;
     }
