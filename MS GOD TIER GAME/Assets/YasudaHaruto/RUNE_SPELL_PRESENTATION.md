@@ -2,17 +2,17 @@
 
 ## タブレットの操作
 
-ルーンを完成させ、描いた指をいったん離す。線が本の中央下に集まったら、そのルーンに触れて左右に動かす。指を離した位置で1回発射する。バリアはその場で触れて離すと発動する。BookGameDragInput の Cast Origin と Cast Radius で集合位置とつかめる範囲を調整できる。
+ルーンを完成させ、描いた指をいったん離す。背景が暗くなり、線が本の中央下に集まる。ルーンをつかむと魔法弾の見た目へ切り替わり、本の範囲内で上下左右に動かせる。指を離すとX座標に応じて1回発射する。バリアはその場で触れて離すと発動する。BookGameDragInput の Cast Origin、Cast Radius、Cast Shade で集合位置、つかめる範囲、暗幕の濃さを調整できる。
 
 ## 上画面との接続
 
 - PCは `BookNetworkServer.Instance.CastAimChanged` を購読する。引数は登録済みの `PLAYER_SLOT` と `float`。左端が0、中央が0.5、右端が1。タブレットはドラッグ中に最新の位置を最大30回/秒で送り、発射パケットにも最終値を含める。
 - 新しい端末から発射を受けると、PCは最終位置の `CastAimChanged`、選択終了の `CastSelectionChanged`、既存の `CastMagicReceived` の順で通知する。上画面側は発射処理まで選択したターゲットを保持する。既存の左右中央の方向は従来の発射処理・チュートリアル用。
-- 上画面担当者が狙う相手を判定し、選択相手が変わった時に `BookNetworkServer.Instance.NotifyTargetSelected(slot)` を呼ぶ。登録スロットに対応するタブレットだけが BookHapticSettings の「方向選択」で振動する。戻り値は送信キューに入ったかを示す。PCとタブレットには同じ版を使う。
+- 上画面では照準中のプレイヤーごとに選択中のターゲットを保持する。有効なターゲットへの選択が切り替わった時に、照準を送ったプレイヤーの `slot` で `BookNetworkServer.Instance.NotifyTargetSelected(slot)` を1回呼ぶ。ターゲットが同じ間は繰り返し呼ばない。指定スロットのタブレットだけが BookHapticSettings の「方向選択」で振動する。戻り値は送信キューに入ったかを示す。PCとタブレットには同じ版を使う。
 
 ## Play Modeでの検証
 
-BookScene で RuneSpellValidation を実行すると、完成・集合、水平ドラッグ、指を離した時の発射、フォーカス喪失時の取消、その場での発動を確認できる。結果と画面は Temp/RuneSpellValidation に出力する。
+BookScene で RuneSpellValidation を実行すると、完成・集合、照準の暗幕、上下左右のドラッグ、指を離した時の発射、フォーカス喪失時の取消、その場での発動を確認できる。結果と画面は Temp/RuneSpellValidation に出力する。
 
 ## 検証結果（2026-10-29）
 

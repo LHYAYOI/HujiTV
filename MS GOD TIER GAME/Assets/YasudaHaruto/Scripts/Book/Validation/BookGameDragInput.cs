@@ -56,6 +56,7 @@ namespace YasudaHaruto.BookValidation
         [Header("Cast Guide")]
         [SerializeField] private Vector2 m_castOrigin = new Vector2(0.5f, 0.39f);
         [SerializeField, Range(0.03f, 0.2f)] private float m_castRadius = 0.08f;
+        [SerializeField, Range(0f, 1f)] private float m_castShade = 0.55f;
 
         [Header("Spell Presentation")]
         [SerializeField] private RuneSpellSettings m_spellSettings = new RuneSpellSettings();
@@ -87,7 +88,7 @@ namespace YasudaHaruto.BookValidation
             if (m_castOverlay == null)
             {
                 m_castOverlay = new GameObject("Rune Aim Input", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
-                m_castOverlay.Configure(m_runeController, GetBookScreenRect, m_castOrigin, m_castRadius, m_spellView);
+                m_castOverlay.Configure(m_runeController, GetBookScreenRect, m_castOrigin, m_castRadius, m_castShade, m_spellView);
             }
             m_castOverlay.gameObject.SetActive(true);
         }

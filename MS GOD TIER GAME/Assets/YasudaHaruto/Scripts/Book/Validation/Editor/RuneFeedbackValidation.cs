@@ -166,7 +166,7 @@ namespace YasudaHaruto.BookValidation.Editor
             controller.CastConfirmed += direction => { casts++; lastDirection = direction; };
             var overlay = new GameObject("Cast Guide Test Overlay", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
             overlay.Configure(controller, () => new Rect(0f, 0f, 800f, 600f),
-                new Vector2(0.5f, 0.25f), 0.08f, null);
+                new Vector2(0.5f, 0.25f), 0.08f, 0.55f, null);
             var events = new GameObject("Cast Guide Test Events", typeof(UnityEngine.EventSystems.EventSystem));
             var data = new UnityEngine.EventSystems.PointerEventData(events.GetComponent<UnityEngine.EventSystems.EventSystem>())
             {

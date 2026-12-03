@@ -259,7 +259,7 @@ namespace YasudaHaruto.BookValidation.Editor
                         Require(s_effect.IsReady && s_view.IsCastReady, "Gather finishes and unlocks aiming");
                         Require(s_effect.GetComponentInChildren<RuneLineGraphic>().enabled &&
                             s_effect.GetComponentInChildren<RawImage>() == null,
-                            "Ready state keeps the handwritten rune until the direction gesture moves");
+                            "Ready state keeps the handwritten rune until it is grabbed");
                         s_overlay = UnityEngine.Object.FindFirstObjectByType<RuneCastOverlay>();
                         Require(s_overlay != null, "Spotlight and input overlay active");
 
@@ -267,26 +267,55 @@ namespace YasudaHaruto.BookValidation.Editor
                         Capture("03-ready");
                         break;
                     case 7:
-                        var surface = s_overlay.GetComponent<Image>();
-                        Require(surface && surface.color.a == 0 && surface.raycastTarget &&
-                            s_overlay.GetComponentsInChildren<Image>().Length == 1, "Invisible input surface without guides");
-                        s_pointer = s_home + new Vector2(Screen.width * .12f, Screen.height * .24f);
-                        s_overlay.OnPointerDown(Pointer(s_home));
-                        s_overlay.OnDrag(Pointer(s_pointer));
-                        s_effect.Advance(.2f);
-                        Require(Mathf.Abs(s_effect.Center.x - s_pointer.x) < .1f &&
-                            Mathf.Abs(s_effect.Center.y - s_home.y) < .1f &&
-                            s_effect.GetComponentInChildren<RuneLineGraphic>().enabled, "Rune follows horizontal drag");
-                        Capture("04-aim");
+                        var surface = s_overlay.GetComponentInChildren<RuneCastGuideGraphic>();
+                        Require(surface && surface.color.a > 0.5f && surface.raycastTarget &&
+                            surface.material.IsKeywordEnabled("RUNE_VIGNETTE") &&
+                            s_overlay.GetComponentsInChildren<Image>().Length == 0,
+                            "Aim dims the background without direction arrows");
+                        var book = UnityEngine.Object.FindFirstObjectByType<BookGameDragInput>().GetBookScreenRect().Value;
+                        float aim = -1f;
+                        int aimUpdates = 0;
+                        void OnAim(float value) { aim = value; aimUpdates++; }
+                        s_controller.AimPositionChanged += OnAim;
+                        s_pointer = new Vector2(book.xMin + book.width * .25f, s_home.y);
+                        try
+                        {
+                            s_overlay.OnPointerDown(Pointer(s_home));
+                            s_effect.Advance(.09f);
+                            var bullet = s_effect.GetComponentInChildren<RawImage>();
+                            Require(bullet != null && bullet.color.a > 0f && bullet.color.a < 1f &&
+                                Vector2.Distance(s_effect.Center, s_home) < .1f,
+                                "Touch alone begins the spell transition at the rune position");
+                            s_effect.Advance(.09f);
+                            Require(Mathf.Approximately(bullet.color.a, 1f) &&
+                                !s_effect.GetComponentInChildren<RuneLineGraphic>().enabled,
+                                "Holding still completes the transition before release");
+                            s_overlay.OnDrag(Pointer(s_pointer + Vector2.up * book.height * .2f));
+                            s_effect.Advance(.2f);
+                            Require(Vector2.Distance(s_effect.Center, s_pointer + Vector2.up * book.height * .2f) < .1f &&
+                                bullet.isActiveAndEnabled, "Spell follows upward and horizontal drag");
+                            int updatesBeforeVerticalDrag = aimUpdates;
+                            s_pointer -= Vector2.up * book.height * .2f;
+                            s_overlay.OnDrag(Pointer(s_pointer));
+                            s_effect.Advance(.2f);
+                            Require(Vector2.Distance(s_effect.Center, s_pointer) < .1f &&
+                                Mathf.Approximately(aim, .25f) && aimUpdates == updatesBeforeVerticalDrag,
+                                "Spell follows downward drag while transmitted X aim stays at .25");
+                        }
+                        finally { s_controller.AimPositionChanged -= OnAim; }
                         break;
                     case 8:
-                        s_overlay.OnPointerUp(Pointer(s_home));
-                        Require(s_effect.IsFlying && s_castCount == 1 && s_lastDirection == MAGIC_CAST_DIRECTION.CENTER,
-                            "Release fires once from final aim");
+                        Capture("04-aim");
+                        break;
+                    case 9:
+                        s_overlay.OnPointerUp(Pointer(s_pointer));
+                        Require(s_effect.IsFlying && s_castCount == 1 && s_lastDirection == MAGIC_CAST_DIRECTION.LEFT &&
+                            Vector2.Distance((Vector2)Get(s_effect, "m_launchStart"), s_pointer) < .1f,
+                            "Release fires once in the X direction from the dragged rune");
                         Require(!s_overlay.gameObject.activeSelf, "Input surface closes on release");
                         Capture("05-flight");
                         break;
-                    case 9:
+                    case 10:
                         s_effect.Advance(s_settings.FlightDuration);
                         Require(!s_effect.IsVisible, "Flight clears the visual at the end");
                         Complete();
@@ -295,10 +324,14 @@ namespace YasudaHaruto.BookValidation.Editor
                         s_overlay.gameObject.SetActive(true);
                         s_overlay.OnPointerDown(Pointer(s_overlay.Center));
                         s_overlay.OnDrag(Pointer(s_overlay.Center + Vector2.up * Screen.height * 0.3f));
+                        s_effect.Advance(.2f);
                         typeof(RuneCastOverlay).GetMethod("OnApplicationFocus", BindingFlags.Instance | BindingFlags.NonPublic)
                             .Invoke(s_overlay, new object[] { false });
                         Require(s_controller.State == RUNE_TRACE_STATE.WAITING_CAST_START && s_effect.IsReady,
                             "Lost focus cancels the held gesture without firing");
+                        Require(s_effect.GetComponentInChildren<RuneLineGraphic>().enabled &&
+                            s_effect.GetComponentInChildren<RawImage>() == null,
+                            "Cancel restores the handwritten rune and hides the spell");
                         s_controller.SetInputAvailable(false);
                         Require(!s_effect.IsVisible && s_controller.State == RUNE_TRACE_STATE.WAITING_STROKE,
                             "Connection or fourth-slot input block clears pending spell");
@@ -318,7 +351,7 @@ namespace YasudaHaruto.BookValidation.Editor
                         }
                         Capture("06-failed-while-held");
                         break;
-                    case 10:
+                    case 11:
                         s_controller.EndStroke();
                         Complete(MAGIC_AIM_TYPE.NONE);
                         Require(s_controller.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE,

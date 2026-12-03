@@ -10,6 +10,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
         HIDDEN, GATHERING, READY, FLYING, ACTIVATING
     }
 
+    private const float TransformDuration = 0.18f;
     private const float ActivationDuration = 0.25f;
     private MAGIC_CAST_TYPE m_castType;
     private bool m_castsInPlace;
@@ -22,7 +23,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
     private Rect m_source;
     private Vector2 m_pivot;
     private float m_traceExtent;
-    private float m_elapsed, m_sideAngle;
+    private float m_elapsed, m_sideAngle, m_transformProgress;
     private bool m_dragging;
     private Color m_traceColor;
     private Vector2 m_drag, m_launchStart, m_launchDirection, m_center;
@@ -113,6 +114,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
         if (!IsReady)
             return;
         m_dragging = false;
+        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         m_preview?.Hide();
         Advance(0f);
@@ -165,8 +167,10 @@ public sealed class RuneSpellEffect : MonoBehaviour
 
         if (m_phase == PHASE.GATHERING && progress >= 1f)
             m_phase = PHASE.READY;
-        // 照準中は手書きの形のまま横移動し、指を離した時だけ弾の表示に切り替える。
-        float morph = IsFlying ? 1f : 0f;
+        // ルーンをつかんでいる間に魔法弾へ変化させ、位置は指に追従させる。
+        if (m_dragging && IsReady)
+            m_transformProgress = Mathf.MoveTowards(m_transformProgress, 1f, Mathf.Max(0f, deltaTime) / TransformDuration);
+        float morph = IsFlying ? 1f : Mathf.SmoothStep(0f, 1f, m_transformProgress);
         m_center = m_castsInPlace ? m_source.min + Vector2.Scale(m_pivot, m_source.size) : home + m_drag;
         // The opaque part of the glow spans about 91% of its image height.
         float scale = height * RuneSpellSettings.GlowHeightRatio * 0.91f * 0.75f / m_traceExtent;
@@ -234,6 +238,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
     {
         m_phase = PHASE.HIDDEN;
         m_dragging = false;
+        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         if (m_trace != null)
             m_trace.Clear();
