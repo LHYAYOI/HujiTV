@@ -1541,17 +1541,6 @@ MonoBehaviour:
   m_leadTimeMultiplier: 1
   m_extraLeadTime: 0
   m_targetOffset: {x: 0, y: 0, z: 0}
---- !u!114 &976624244 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7455172719043956682, guid: a53446f2fbadcb14c8f268a6932c4b4e, type: 3}
-  m_PrefabInstance: {fileID: 3979107388270854282}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2c9c7d274f3e9ff48a27234781c33d32, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BookNetworkServer
 --- !u!1 &1000902807
 GameObject:
   m_ObjectHideFlags: 0
@@ -3755,46 +3744,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: m_useKeyDebug
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: m_drawDebugArea
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: m_useMouseDebug
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: magicData
-      value: 
-      objectReference: {fileID: 11400000, guid: fd84468c9ad10ad489611b6288bb8c24, type: 2}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: magicDataLeft
-      value: 
-      objectReference: {fileID: 11400000, guid: 5ff605f81a8f6af449fc06d505dc1d87, type: 2}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: magicDataRight
-      value: 
-      objectReference: {fileID: 11400000, guid: 1fc6fe6d07825934aa2aa07117f42783, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_bulletManager
       value: 
       objectReference: {fileID: 1007278231}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: magicDataCenter
-      value: 
-      objectReference: {fileID: 11400000, guid: fd84468c9ad10ad489611b6288bb8c24, type: 2}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: m_lockOnUIManager
-      value: 
-      objectReference: {fileID: 371206898}
-    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
-      propertyPath: m_bookNetworkServer
-      value: 
-      objectReference: {fileID: 976624244}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_screenEffectManager
       value: 
