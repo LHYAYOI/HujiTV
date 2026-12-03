@@ -1,34 +1,62 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 public class ConductorGhostManager : EnemyBase, IMagicReceiver
 {
-    [Header("ã‚Ìˆø‚«o‚µ‚ÌTargetable")]
+    private enum CONDUCTOR_DRAWER_TYPE
+    {
+        LEFT_UPPER,  // å·¦ã‚¿ãƒ³ã‚¹ä¸Šæ®µã®å¼•ãå‡ºã—
+        RIGHT_UPPER, // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µã®å¼•ãå‡ºã—
+        RIGHT_LOWER  // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µã®å¼•ãå‡ºã—
+    }
+
+    [Header("å·¦ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®Targetable")]
     [SerializeField] private TargetableObject m_upperDrawerTargetable;
 
-    [Header("‰º‚Ìˆø‚«o‚µ‚ÌTargetable")]
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®Targetable")]
+    [SerializeField] private TargetableObject m_rightUpperDrawerTargetable;
+
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸‹ã®å¼•ãå‡ºã—ã®Targetable")]
     [SerializeField] private TargetableObject m_lowerDrawerTargetable;
 
-    [Header("wŠöÒ‚¨‰»‚¯")]
+    [Header("æŒ‡æ®è€…ãŠåŒ–ã‘")]
     [SerializeField] private ConductorGhost m_conductorGhost;
 
-    private bool m_battleStartFlag = false; // í“¬ŠJnƒtƒ‰ƒO
+    private bool m_battleStartFlag = false; // æˆ¦é—˜é–‹å§‹ãƒ•ãƒ©ã‚°
 
-    private bool m_isUpperFlag = false;
+    private CONDUCTOR_DRAWER_TYPE m_pendingDrawerType = CONDUCTOR_DRAWER_TYPE.LEFT_UPPER; // é­”æ³•åˆ¤å®šå¯¾è±¡ã®å¼•ãå‡ºã—ç¨®åˆ¥
 
-    private bool m_battleEndFlag = false; // í“¬I—¹ƒtƒ‰ƒO
+    private bool m_clearingFlag = false; // ã‚¯ãƒªã‚¢é€€æ•£æ¼”å‡ºä¸­ãƒ•ãƒ©ã‚°
+
+    private bool m_battleEndFlag = false; // æˆ¦é—˜çµ‚äº†ãƒ•ãƒ©ã‚°
+
+    protected override void Awake()
+    {
+        base.Awake();
+    }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        m_upperDrawerTargetable.SetTargetable(false);
-        m_lowerDrawerTargetable.SetTargetable(false);
-       
+        if (!m_battleStartFlag)
+        {
+            SetTargetableSafe(m_upperDrawerTargetable, false);
+            SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+            SetTargetableSafe(m_lowerDrawerTargetable, false);
+        }
+    }
+
+    private void SetTargetableSafe(TargetableObject targetable, bool targetableFlag)
+    {
+        if (targetable != null)
+        {
+            targetable.SetTargetable(targetableFlag);
+        }
     }
 
     public override void Initialize()
     {
-       
     }
 
     public override void BattleStart()
@@ -44,7 +72,7 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
     // Update is called once per frame
     void Update()
     {
-        if(m_battleEndFlag)
+        if (m_battleEndFlag || m_clearingFlag)
         {
             return;
         }
@@ -54,43 +82,88 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
 
     private void BattleEndCheck()
     {
-        if (m_conductorGhost.GetUpperDrawerLockedFlag() && m_conductorGhost.GetLowerDrawerLockedFlag()
-            && m_conductorGhost.GetSwarmGhostCurrentHealth() == 0)
+        if (m_conductorGhost == null)
         {
-            // ã‰º‚Ìˆø‚«o‚µ‚ªƒƒbƒN‚³‚ê‚Ä‚¢‚ÄAŒQ‚ê‚¨‰»‚¯‚Ì‘Ì—Í‚ª0‚É‚È‚Á‚½‚çí“¬I—¹
-            EndBattle();
+            return;
+        }
 
+        if (m_conductorGhost.AreAllDrawersClosedFlag())
+        {
+            // å·¦å³ã™ã¹ã¦ã®å¼•ãå‡ºã—ï¼ˆå·¦ä¸Šãƒ»å³ä¸Šãƒ»å³ä¸‹ï¼‰ã‚’é–‰ã‚åˆ‡ã£ãŸã‚‰é€€æ•£æ¼”å‡ºå¾Œã«æˆ¦é—˜çµ‚äº†
+            m_clearingFlag = true;
+            StartCoroutine(ClearSequenceCoroutine());
+        }
+    }
+
+    private IEnumerator ClearSequenceCoroutine()
+    {
+        SetTargetableSafe(m_upperDrawerTargetable, false);
+        SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+        SetTargetableSafe(m_lowerDrawerTargetable, false);
+
+        if (m_conductorGhost != null)
+        {
+            m_conductorGhost.PrepareBattleClear();
+            yield return StartCoroutine(m_conductorGhost.DisperseAllSwarmGhostsCoroutine(CompleteBattleClear));
+        }
+        else
+        {
+            CompleteBattleClear();
+        }
+    }
+
+    private void CompleteBattleClear()
+    {
+        if (m_battleEndFlag)
+        {
+            return;
+        }
+
+        m_battleEndFlag = true;
+
+        if (m_activeEnemyManager != null)
+        {
             m_activeEnemyManager.RemoveActiveEnemy(this);
-
-            m_battleEndFlag = true;
         }
     }
 
     private void StartBattle()
     {
-        m_conductorGhost.StartBattle();
+        if (m_conductorGhost != null)
+        {
+            m_conductorGhost.StartBattle();
+        }
 
         m_battleStartFlag = true;
     }
 
     private void EndBattle()
     {
-        m_conductorGhost.SetUpperDrawerLockedFlag(true);
-        m_conductorGhost.SetLowerDrawerLockedFlag(true);
+        if (m_battleEndFlag || m_clearingFlag)
+        {
+            return;
+        }
 
-        m_upperDrawerTargetable.SetTargetable(false);
-        m_lowerDrawerTargetable.SetTargetable(false);
+        m_battleEndFlag = true;
 
-        m_conductorGhost.DeactivateAllSwarmGhosts();
+        SetTargetableSafe(m_upperDrawerTargetable, false);
+        SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+        SetTargetableSafe(m_lowerDrawerTargetable, false);
+
+        if (m_conductorGhost != null)
+        {
+            m_conductorGhost.SetUpperDrawerLockedFlag(true);
+            m_conductorGhost.SetRightUpperDrawerLockedFlag(true);
+            m_conductorGhost.SetLowerDrawerLockedFlag(true);
+            m_conductorGhost.PrepareBattleClear();
+            StartCoroutine(m_conductorGhost.DisperseAllSwarmGhostsCoroutine(null));
+        }
     }
 
-
- 
-
-    // MagicBullet‚ª“–‚½‚Á‚½‚Æ‚«‚Ìˆ—
+    // MagicBulletãŒå½“ãŸã£ãŸã¨ãã®å‡¦ç†
     private void HandleMagicBulletHit(HitData hitData)
     {
-        if (!m_battleStartFlag)
+        if (!m_battleStartFlag || m_battleEndFlag || m_clearingFlag)
         {
             return;
         }
@@ -104,54 +177,72 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
                 TryReceiveEventMagic(magicData.MagicType);
             }
         }
-
-        
     }
 
     public bool TryReceiveEventMagic(MAGIC_TYPE eventMagicType)
     {
-        if (eventMagicType == MAGIC_TYPE.CLOSE)
+        if (eventMagicType != MAGIC_TYPE.CLOSE || m_conductorGhost == null)
         {
-            if (m_isUpperFlag)
-            {
-                // ã‚Ìˆø‚«o‚µ‚Ìˆ—
-                StartCoroutine(m_conductorGhost.LockUpperChest());
-            }
-            else
-            {
-                // ‰º‚Ìˆø‚«o‚µ‚Ìˆ—
-                StartCoroutine(m_conductorGhost.LockLowerChest());
-            }
+            return false;
+        }
+
+        switch (m_pendingDrawerType)
+        {
+            case CONDUCTOR_DRAWER_TYPE.LEFT_UPPER:
+                if (m_conductorGhost.CanCloseLeftUpperDrawerFlag())
+                {
+                    StartCoroutine(m_conductorGhost.LockUpperChest());
+                    return true;
+                }
+                break;
+
+            case CONDUCTOR_DRAWER_TYPE.RIGHT_UPPER:
+                if (m_conductorGhost.CanCloseRightUpperDrawerFlag())
+                {
+                    StartCoroutine(m_conductorGhost.LockRightUpperChest());
+                    return true;
+                }
+                break;
+
+            case CONDUCTOR_DRAWER_TYPE.RIGHT_LOWER:
+                if (m_conductorGhost.CanCloseRightLowerDrawerFlag())
+                {
+                    StartCoroutine(m_conductorGhost.LockLowerChest());
+                    return true;
+                }
+                break;
         }
 
         return false;
     }
 
-    // ã‚Ìˆø‚«o‚µ‚É“–‚½‚Á‚½ê‡
+    // å·¦ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã«å½“ãŸã£ãŸå ´åˆ
     public void OnUpperDrawerHit(HitData hitData)
     {
-        if(!m_conductorGhost.GetIsUpperVisibleFlag())
+        if (m_conductorGhost != null && m_conductorGhost.CanCloseLeftUpperDrawerFlag())
         {
-            m_upperDrawerTargetable.SetTargetable(false);
-
-            m_isUpperFlag = true;
-            // ã‚Ìˆø‚«o‚µ‚ªŠJ‚¢‚Ä‚¢‚éê‡‚Ì‚İˆ—‚ğs‚¤
+            m_pendingDrawerType = CONDUCTOR_DRAWER_TYPE.LEFT_UPPER;
             HandleMagicBulletHit(hitData);
         }
     }
 
-    // ‰º‚Ìˆø‚«o‚µ‚É“–‚½‚Á‚½ê‡
+    // å³ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã«å½“ãŸã£ãŸå ´åˆ
+    public void OnRightUpperDrawerHit(HitData hitData)
+    {
+        if (m_conductorGhost != null && m_conductorGhost.CanCloseRightUpperDrawerFlag())
+        {
+            m_pendingDrawerType = CONDUCTOR_DRAWER_TYPE.RIGHT_UPPER;
+            HandleMagicBulletHit(hitData);
+        }
+    }
+
+    // å³ã‚¿ãƒ³ã‚¹ä¸‹ã®å¼•ãå‡ºã—ã«å½“ãŸã£ãŸå ´åˆ
     public void OnLowerDrawerHit(HitData hitData)
     {
-        if(!m_conductorGhost.GetIsLowerVisibleFlag())
+        if (m_conductorGhost != null && m_conductorGhost.CanCloseRightLowerDrawerFlag())
         {
-            m_lowerDrawerTargetable.SetTargetable(false);
-
-            m_isUpperFlag = false;
-            // ‰º‚Ìˆø‚«o‚µ‚ªŠJ‚¢‚Ä‚¢‚éê‡‚Ì‚İˆ—‚ğs‚¤
+            m_pendingDrawerType = CONDUCTOR_DRAWER_TYPE.RIGHT_LOWER;
             HandleMagicBulletHit(hitData);
         }
     }
-
-    
 }

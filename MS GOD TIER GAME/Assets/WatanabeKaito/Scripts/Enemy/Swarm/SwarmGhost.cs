@@ -5,10 +5,10 @@ using UnityEngine.InputSystem;
 
 public class SwarmGhost : MonoBehaviour
 {
-    [Header("ƒJƒƒ‰‚ğŒü‚­‚‚³‚Ì•â³")]
+    [Header("ã‚«ãƒ¡ãƒ©ã‚’å‘ãé«˜ã•ã®è£œæ­£")]
     [SerializeField] private float m_cameraHeightOffset = 1.5f;
 
-    [Header("–ˆƒtƒŒ[ƒ€ƒvƒŒƒCƒ„[‚ÉŒü‚­Šp“x")]
+    [Header("æ¯ãƒ•ãƒ¬ãƒ¼ãƒ ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã«å‘ãè§’åº¦")]
     [SerializeField] private float m_turnSpeed = 60f;
 
     [SerializeField]
@@ -20,67 +20,79 @@ public class SwarmGhost : MonoBehaviour
         "Charge4"
     };
 
-    [Header("‘Ò‚¿ŠÔi•bj")]
+    [Header("å¾…ã¡æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_minDelay = 0f;
     [SerializeField] private float m_maxDelay = 4f;
 
-    [Header("ˆÚ“®İ’è")]
+    [Header("ç§»å‹•è¨­å®š")]
     [SerializeField] private float m_moveSpeed = 5f;
 
-    [Tooltip("ƒJƒƒ‰‚ÌˆÊ’u‚ğ’Ê‚è‰ß‚¬‚é‹——£")]
+    [Tooltip("ã‚«ãƒ¡ãƒ©ã®ä½ç½®ã‚’é€šã‚Šéãã‚‹è·é›¢")]
     [SerializeField] private float m_passDistance = 3f;
 
-    [Header("‹AŠÒİ’è")]
-    [Tooltip("Œ³‚ÌˆÊ’u‚Ü‚Å–ß‚éŠÔ")]
+    [Header("å¸°é‚„è¨­å®š")]
+    [Tooltip("å…ƒã®ä½ç½®ã¾ã§æˆ»ã‚‹æ™‚é–“")]
     [SerializeField] private float m_returnDuration = 1.5f;
 
-    [Tooltip("‹AŠÒ‚ÌŒÊ‚Ì‘å‚«‚³")]
+    [Tooltip("å¸°é‚„æ™‚ã®å¼§ã®å¤§ãã•")]
     [SerializeField] private float m_returnArcHeight = 3f;
 
-    [Header("‹AŠÒ’†‚ÌƒAƒjƒ[ƒVƒ‡ƒ“‘¬“x")]
+    [Header("å¸°é‚„ä¸­ã®ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³é€Ÿåº¦")]
     [SerializeField] private float m_returnAnimationSpeed = 0.5f;
 
-    [Header("k¬‚É‚©‚©‚éŠÔi•bj")]
+    [Header("ç¸®å°ã«ã‹ã‹ã‚‹æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_shrinkDuration = 2.0f;
 
-    [Header("ƒp[ƒeƒBƒNƒ‹")]
+    [Header("ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«")]
     [SerializeField] private GameObject m_deathParticle;
 
-    [Header("ƒ‚ƒfƒ‹’PˆÊ‚Ìƒ}ƒeƒŠƒAƒ‹ƒuƒŒƒ“ƒh")]
+    [Header("ãƒ¢ãƒ‡ãƒ«å˜ä½ã®ãƒãƒ†ãƒªã‚¢ãƒ«ãƒ–ãƒ¬ãƒ³ãƒ‰")]
     [SerializeField] private TeamToonMaterialBlend m_toonMaterialBlend;
 
 
 
-    private Transform m_target; // ƒvƒŒƒCƒ„[‚ÌTransform‚ğ•Û‚·‚é•Ï”
+    private Transform m_target; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®Transformã‚’ä¿æŒã™ã‚‹å¤‰æ•°
 
-    private float m_defaultAnimatorSpeed = 1f; // Animator‚Ì‰ŠúÄ¶‘¬“x
-    private GameObject m_spawnedDeathParticle;  // ¶¬‚³‚ê‚½ƒp[ƒeƒBƒNƒ‹‚ÌQÆ
+    private float m_defaultAnimatorSpeed = 1f; // Animatorã®åˆæœŸå†ç”Ÿé€Ÿåº¦
+    private GameObject m_spawnedDeathParticle;  // ç”Ÿæˆã•ã‚ŒãŸãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®å‚ç…§
 
-    private Coroutine m_shrinkCoroutine;    // k¬ƒRƒ‹[ƒ`ƒ“‚ÌQÆ
-    private Coroutine m_chargeCoroutine;    // “ËŒ‚ƒRƒ‹[ƒ`ƒ“‚ÌQÆ
-    private Coroutine m_returnCoroutine;    // ‹AŠÒƒRƒ‹[ƒ`ƒ“‚ÌQÆ
+    private Coroutine m_shrinkCoroutine;    // ç¸®å°ã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
+    private Coroutine m_chargeCoroutine;    // çªæ’ƒã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
+    private Coroutine m_returnCoroutine;    // å¸°é‚„ã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
+    private Coroutine m_emergeCoroutine;    // æ¹§ãå‡ºã—ç§»å‹•ã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
+    private Coroutine m_disperseCoroutine;  // é€€æ•£ç§»å‹•ã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
+    private Coroutine m_materialBlendCoroutine; // ãƒãƒ†ãƒªã‚¢ãƒ«ãƒ–ãƒ¬ãƒ³ãƒ‰ã‚³ãƒ«ãƒ¼ãƒãƒ³ã®å‚ç…§
 
-    private Animator m_animator;    // Animator‚ÌQÆ
+    private Animator m_animator;    // Animatorã®å‚ç…§
 
-    private bool m_isDying = false; // €–S’†‚©‚Ç‚¤‚©‚Ìƒtƒ‰ƒO
+    private bool m_isDying = false; // æ­»äº¡ä¸­ã‹ã©ã†ã‹ã®ãƒ•ãƒ©ã‚°
 
-    private Vector3 m_initialPosition; // ‰ŠúˆÊ’u‚ğ•Û‘¶
+    private Vector3 m_initialPosition; // åˆæœŸä½ç½®ã‚’ä¿å­˜
+    private Vector3 m_originalScale; // åˆæœŸã‚¹ã‚±ãƒ¼ãƒ«ã‚’ä¿å­˜
 
-    private bool m_isChargingFlag = false; // “ËŒ‚’†ƒtƒ‰ƒO
+    private bool m_isChargingFlag = false; // çªæ’ƒä¸­ãƒ•ãƒ©ã‚°
 
-    private bool m_turnToPlayerFlag = true; // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ğŒü‚­ƒtƒ‰ƒO
+    private bool m_turnToPlayerFlag = true; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã‚’å‘ããƒ•ãƒ©ã‚°
 
-    private SwarmGhostManager m_swarmGhostManager;  // ŒQ‚ê‚¨‰»‚¯ƒ}ƒl[ƒWƒƒ[‚ÌQÆ
+    private bool m_emergeMoveFlag = false; // æ¹§ãå‡ºã—ç§»å‹•ä¸­ãƒ•ãƒ©ã‚°
 
-    private bool m_hasNotifiedTargetArrivalFlag = false;// ƒ^[ƒQƒbƒg“’B‚ğ’Ê’m‚µ‚½‚©
+    private bool m_disperseFlag = false; // é€€æ•£ä¸­ãƒ•ãƒ©ã‚°
+
+    private SwarmGhostManager m_swarmGhostManager;  // ç¾¤ã‚ŒãŠåŒ–ã‘ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã®å‚ç…§
+
+    private bool m_hasNotifiedTargetArrivalFlag = false;// ã‚¿ãƒ¼ã‚²ãƒƒãƒˆåˆ°é”ã‚’é€šçŸ¥ã—ãŸã‹
 
     private void Awake()
     {
         m_initialPosition = transform.position;
+        m_originalScale = transform.localScale;
 
         m_animator = GetComponentInChildren<Animator>();
 
-        m_target = Camera.main.transform;
+        if (Camera.main != null)
+        {
+            m_target = Camera.main.transform;
+        }
 
         if (m_animator != null)
         {
@@ -92,14 +104,14 @@ public class SwarmGhost : MonoBehaviour
 
     private void Update()
     {
-        //// EƒL[‚Å“ËŒ‚
+        //// Eã‚­ãƒ¼ã§çªæ’ƒ
         //if (Keyboard.current != null &&
         //    Keyboard.current.eKey.wasPressedThisFrame)
         //{
         //    StartCharge();
         //}
 
-        if(!m_isChargingFlag)
+        if (!m_isChargingFlag && !m_emergeMoveFlag && !m_disperseFlag)
         {
             if (m_turnToPlayerFlag)
             {
@@ -108,46 +120,56 @@ public class SwarmGhost : MonoBehaviour
         }
     }
 
-    // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚Ö‘¦À‚ÉŒü‚­
+    // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã¸å³åº§ã«å‘ã
     private void TurnToPlayerImmediately()
     {
+        if (m_target == null)
+        {
+            return;
+        }
+
         Vector3 playerPosition = m_target.position;
 
-        // ƒvƒŒƒCƒ„[‚Ì‘_‚¤ˆÊ’u‚ğ’²®
+        // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ç‹™ã†ä½ç½®ã‚’èª¿æ•´
         playerPosition.y -= m_cameraHeightOffset;
 
         Vector3 direction = playerPosition - transform.position;
 
-        // •ûŒüƒxƒNƒgƒ‹‚ª‚Ù‚Úƒ[ƒ‚È‚ç‰ñ“]‚µ‚È‚¢
+        // æ–¹å‘ãƒ™ã‚¯ãƒˆãƒ«ãŒã»ã¼ã‚¼ãƒ­ãªã‚‰å›è»¢ã—ãªã„
         if (direction.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚Ö‘¦À‚É‰ñ“]
+        // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã¸å³åº§ã«å›è»¢
         transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
     }
 
-    // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ğŒü‚­
+    // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã‚’å‘ã
     private void TurnToPlayer()
     {
+        if (m_target == null)
+        {
+            return;
+        }
+
         Vector3 playerPosition = m_target.position;
 
-        // ƒvƒŒƒCƒ„[‚Ì‘_‚¤ˆÊ’u‚ğ’²®
+        // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ç‹™ã†ä½ç½®ã‚’èª¿æ•´
         playerPosition.y -= m_cameraHeightOffset;
 
         Vector3 direction = playerPosition - transform.position;
 
-        // •ûŒüƒxƒNƒgƒ‹‚ª‚Ù‚Úƒ[ƒ‚È‚ç‰ñ“]‚µ‚È‚¢
+        // æ–¹å‘ãƒ™ã‚¯ãƒˆãƒ«ãŒã»ã¼ã‚¼ãƒ­ãªã‚‰å›è»¢ã—ãªã„
         if (direction.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ğŒü‚­‰ñ“]
+        // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã‚’å‘ãå›è»¢
         Quaternion targetRotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
 
-        // –ˆƒtƒŒ[ƒ€­‚µ‚¸‚Â‰ñ“]‚·‚é
+        // æ¯ãƒ•ãƒ¬ãƒ¼ãƒ å°‘ã—ãšã¤å›è»¢ã™ã‚‹
         transform.rotation = Quaternion.RotateTowards(
             transform.rotation,
             targetRotation,
@@ -155,11 +177,11 @@ public class SwarmGhost : MonoBehaviour
         );
     }
 
-    // “ËŒ‚‚ğŠJn‚·‚é
+    // çªæ’ƒã‚’é–‹å§‹ã™ã‚‹
     public void StartCharge()
     {
-        // €–S’†‚â“ËŒ‚’†‚Ìd•¡ŒÄ‚Ño‚µ‚ğ–h‚®
-        if (m_isDying || m_chargeCoroutine != null)
+        // æ­»äº¡ä¸­ãƒ»æ¹§ãå‡ºã—ä¸­ãƒ»é€€æ•£ä¸­ã‚„çªæ’ƒä¸­ã®é‡è¤‡å‘¼ã³å‡ºã—ã‚’é˜²ã
+        if (m_isDying || m_emergeMoveFlag || m_disperseFlag || m_chargeCoroutine != null)
         {
             return;
         }
@@ -176,15 +198,15 @@ public class SwarmGhost : MonoBehaviour
         m_chargeCoroutine = StartCoroutine(ChargeRoutine());
     }
 
-    // “ËŒ‚‚©‚ç‹AŠÒ‚Ü‚Å‚Ìˆ—
+    // çªæ’ƒã‹ã‚‰å¸°é‚„ã¾ã§ã®å‡¦ç†
     private IEnumerator ChargeRoutine()
     {
         m_isChargingFlag = true;
 
-        // ƒ^[ƒQƒbƒg“’B’Ê’mƒtƒ‰ƒO‚ğƒŠƒZƒbƒg
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆåˆ°é”é€šçŸ¥ãƒ•ãƒ©ã‚°ã‚’ãƒªã‚»ãƒƒãƒˆ
         m_hasNotifiedTargetArrivalFlag = false;
 
-        // ‘Ò‚¿ŠÔ‚ÆƒAƒjƒ[ƒVƒ‡ƒ“‚ğƒ‰ƒ“ƒ_ƒ€‚É‘I‚Ô
+        // å¾…ã¡æ™‚é–“ã¨ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’ãƒ©ãƒ³ãƒ€ãƒ ã«é¸ã¶
         float delay = Random.Range(m_minDelay, m_maxDelay);
         int index = Random.Range(0, m_chargeStates.Length);
 
@@ -196,10 +218,10 @@ public class SwarmGhost : MonoBehaviour
             yield break;
         }
 
-        // ƒ^[ƒQƒbƒg‚ÌˆÊ’u‚ğæ“¾
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã®ä½ç½®ã‚’å–å¾—
         Vector3 targetPosition = m_target.position;
 
-        // ‚¨‰»‚¯‚©‚çƒ^[ƒQƒbƒg‚ÉŒü‚©‚¤•ûŒü
+        // ãŠåŒ–ã‘ã‹ã‚‰ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã«å‘ã‹ã†æ–¹å‘
         Vector3 direction = targetPosition - transform.position;
 
         if (direction.sqrMagnitude > 0.0001f)
@@ -211,10 +233,10 @@ public class SwarmGhost : MonoBehaviour
             direction = transform.forward;
         }
 
-        // ƒ^[ƒQƒbƒg‚ğ’Ê‚è‰ß‚¬‚½ˆÊ’u
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã‚’é€šã‚ŠéããŸä½ç½®
         Vector3 passPosition = targetPosition + direction * m_passDistance;
 
-        // “ËŒ‚ƒAƒjƒ[ƒVƒ‡ƒ“‚ğÄ¶
+        // çªæ’ƒã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’å†ç”Ÿ
         m_animator.CrossFadeInFixedTime(
             $"Base Layer.{m_chargeStates[index]}",
             0.3f,
@@ -222,7 +244,7 @@ public class SwarmGhost : MonoBehaviour
             0f
         );
 
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ÌÄ¶‚ğ­‚µ‘Ò‚Â
+        // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã®å†ç”Ÿã‚’å°‘ã—å¾…ã¤
         yield return new WaitForSeconds(0.5f);
 
         if (m_isDying)
@@ -231,7 +253,7 @@ public class SwarmGhost : MonoBehaviour
             yield break;
         }
 
-        // ƒ^[ƒQƒbƒg‚ğ’Ê‚è‰ß‚¬‚é‚Ü‚Å’¼üˆÚ“®
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã‚’é€šã‚Šéãã‚‹ã¾ã§ç›´ç·šç§»å‹•
         while (Vector3.Distance(transform.position, passPosition) > 0.01f)
         {
             if (m_isDying)
@@ -250,7 +272,7 @@ public class SwarmGhost : MonoBehaviour
 
             transform.position = nextPosition;
 
-            // ƒ^[ƒQƒbƒg‚ğ’Ê‰ß‚µ‚½‚©”»’è
+            // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã‚’é€šéã—ãŸã‹åˆ¤å®š
             if (!m_hasNotifiedTargetArrivalFlag &&
                 HasCrossedTarget(currentPosition, nextPosition, targetPosition, direction))
             {
@@ -265,20 +287,20 @@ public class SwarmGhost : MonoBehaviour
             yield return null;
         }
 
-        // ’Ê‰ß’n“_‚É³Šm‚É‡‚í‚¹‚é
+        // é€šéåœ°ç‚¹ã«æ­£ç¢ºã«åˆã‚ã›ã‚‹
         transform.position = passPosition;
 
-        // ‹AŠÒŠJn‚ÉƒAƒjƒ[ƒVƒ‡ƒ“‘¬“x‚ğ•ÏX
+        // å¸°é‚„é–‹å§‹æ™‚ã«ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³é€Ÿåº¦ã‚’å¤‰æ›´
         m_animator.speed = m_returnAnimationSpeed;
 
-        // ‘I‘ğ‚µ‚½ƒAƒjƒ[ƒVƒ‡ƒ“‚É‰‚¶‚½•ûŒü‚Ö‹AŠÒ
+        // é¸æŠã—ãŸã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã«å¿œã˜ãŸæ–¹å‘ã¸å¸°é‚„
         m_returnCoroutine = StartCoroutine(ReturnToInitialPositionCoroutine(passPosition, m_initialPosition, index));
 
         yield return m_returnCoroutine;
 
         m_returnCoroutine = null;
 
-        // €–S‚µ‚Ä‚¢‚È‚¯‚ê‚Î‘¬“x‚ğ–ß‚µ‚ÄIdle‚ÖˆÚs
+        // æ­»äº¡ã—ã¦ã„ãªã‘ã‚Œã°é€Ÿåº¦ã‚’æˆ»ã—ã¦Idleã¸ç§»è¡Œ
         if (!m_isDying && m_animator != null)
         {
             m_animator.speed = m_defaultAnimatorSpeed;
@@ -294,7 +316,7 @@ public class SwarmGhost : MonoBehaviour
         m_chargeCoroutine = null;
     }
 
-    // •ú•¨ü‚ğ•`‚«‚È‚ª‚çˆê‰ñ“]‚µ‚ÄŒ³‚ÌˆÊ’u‚É–ß‚é
+    // æ”¾ç‰©ç·šã‚’æããªãŒã‚‰ä¸€å›è»¢ã—ã¦å…ƒã®ä½ç½®ã«æˆ»ã‚‹
     private IEnumerator ReturnToInitialPositionCoroutine(Vector3 startPosition, Vector3 targetPosition, int chargeIndex)
     {
         if (m_returnDuration <= 0f)
@@ -303,13 +325,13 @@ public class SwarmGhost : MonoBehaviour
             yield break;
         }
 
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚É‰‚¶‚½‹AŠÒ•ûŒü
+        // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã«å¿œã˜ãŸå¸°é‚„æ–¹å‘
         Vector3 arcDirection = GetReturnArcDirection(chargeIndex);
 
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚É‰‚¶‚½‰ñ“]²‚Æ‰ñ“]•ûŒü
+        // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã«å¿œã˜ãŸå›è»¢è»¸ã¨å›è»¢æ–¹å‘
         GetReturnRotationSettings(chargeIndex, out Vector3 rotationAxis, out float rotationSign);
 
-        // ‰ñ“]ŠJn‚ÌŒü‚«‚ğ•Û‘¶
+        // å›è»¢é–‹å§‹æ™‚ã®å‘ãã‚’ä¿å­˜
         Quaternion startRotation = transform.rotation;
 
         float elapsedTime = 0f;
@@ -325,25 +347,25 @@ public class SwarmGhost : MonoBehaviour
 
             float t = Mathf.Clamp01(elapsedTime / m_returnDuration);
 
-            // ˆÚ“®‚ğŠŠ‚ç‚©‚É‚·‚éƒC[ƒWƒ“ƒO
+            // ç§»å‹•ã‚’æ»‘ã‚‰ã‹ã«ã™ã‚‹ã‚¤ãƒ¼ã‚¸ãƒ³ã‚°
             float easedT = Easing.EaseInOutSine(t);
 
-            // n“_‚©‚çI“_‚Ü‚Å‚ÌŠî–{ˆÊ’u
+            // å§‹ç‚¹ã‹ã‚‰çµ‚ç‚¹ã¾ã§ã®åŸºæœ¬ä½ç½®
             Vector3 position = Vector3.Lerp(
                 startPosition,
                 targetPosition,
                 easedT
             );
 
-            // •ú•¨ü‚ÌŒÊ‚ğŒvZ
+            // æ”¾ç‰©ç·šã®å¼§ã‚’è¨ˆç®—
             float arcHeight = 4f * m_returnArcHeight * easedT * (1f - easedT);
 
-            // w’è‚³‚ê‚½•ûŒü‚É•ú•¨ü‚ğ•`‚­
+            // æŒ‡å®šã•ã‚ŒãŸæ–¹å‘ã«æ”¾ç‰©ç·šã‚’æã
             position += arcDirection * arcHeight;
 
             transform.position = position;
 
-            // ‹AŠÒ’†‚É360“xAˆê‰ñ“]‚³‚¹‚é
+            // å¸°é‚„ä¸­ã«360åº¦ã€ä¸€å›è»¢ã•ã›ã‚‹
             float rotationAngle = 360f * rotationSign * t;
 
             transform.rotation = Quaternion.AngleAxis(rotationAngle, rotationAxis) * startRotation;
@@ -351,23 +373,23 @@ public class SwarmGhost : MonoBehaviour
             yield return null;
         }
 
-        // ÅIˆÊ’u‚Æ‰ñ“]‚ğ³Šm‚É–ß‚·
+        // æœ€çµ‚ä½ç½®ã¨å›è»¢ã‚’æ­£ç¢ºã«æˆ»ã™
         transform.position = targetPosition;
         transform.rotation = startRotation;
 
         m_isChargingFlag = false;
     }
 
-    // “ËŒ‚’†‚©‚Ç‚¤‚©‚ğæ“¾
+    // çªæ’ƒä¸­ã‹ã©ã†ã‹ã‚’å–å¾—
     public bool GetIsChargingFlag()
     {
         return m_isChargingFlag;
     }
 
-    // ƒAƒjƒ[ƒVƒ‡ƒ“”Ô†‚É‘Î‰‚·‚é‹AŠÒ•ûŒü‚ğæ“¾
+    // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ç•ªå·ã«å¯¾å¿œã™ã‚‹å¸°é‚„æ–¹å‘ã‚’å–å¾—
     private Vector3 GetReturnArcDirection(int chargeIndex)
     {
-        // ‰æ–Ê‚Ìã‰º¶‰E‚ğƒJƒƒ‰‚ÌŒü‚«‚©‚çæ“¾
+        // ç”»é¢ã®ä¸Šä¸‹å·¦å³ã‚’ã‚«ãƒ¡ãƒ©ã®å‘ãã‹ã‚‰å–å¾—
         Transform viewTransform = null;
 
         if (Camera.main != null)
@@ -388,33 +410,33 @@ public class SwarmGhost : MonoBehaviour
             right = viewTransform.right;
         }
 
-        // m_chargeStates‚Ì”z—ñ‡‚É‹AŠÒ•ûŒü‚ğİ’è
+        // m_chargeStatesã®é…åˆ—é †ã«å¸°é‚„æ–¹å‘ã‚’è¨­å®š
         switch (chargeIndex)
         {
-            // Charge1Fã•ûŒü
+            // Charge1ï¼šä¸Šæ–¹å‘
             case 0:
                 return up.normalized;
 
-            // Charge2F‰º•ûŒü
+            // Charge2ï¼šä¸‹æ–¹å‘
             case 1:
                 return -up.normalized;
 
-            // Charge3F‰EÎ‚ßã•ûŒü
+            // Charge3ï¼šå³æ–œã‚ä¸Šæ–¹å‘
             case 2:
                 return (-right + up).normalized;
 
-            // Charge4F¶Î‚ßã•ûŒü
+            // Charge4ï¼šå·¦æ–œã‚ä¸Šæ–¹å‘
             case 3:
                 
                 return (right + up).normalized;
 
-            // ‚»‚Ì‘¼Fã•ûŒü
+            // ãã®ä»–ï¼šä¸Šæ–¹å‘
             default:
                 return up.normalized;
         }
     }
 
-    // ƒAƒjƒ[ƒVƒ‡ƒ“‚É‰‚¶‚½‰ñ“]²‚Æ‰ñ“]•ûŒü‚ğæ“¾
+    // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã«å¿œã˜ãŸå›è»¢è»¸ã¨å›è»¢æ–¹å‘ã‚’å–å¾—
     private void GetReturnRotationSettings(int chargeIndex, out Vector3 rotationAxis, out float rotationSign)
     {
         Transform viewTransform = null;
@@ -439,25 +461,25 @@ public class SwarmGhost : MonoBehaviour
 
         switch (chargeIndex)
         {
-            // Charge1Fã•ûŒü‚Ì‹O“¹
+            // Charge1ï¼šä¸Šæ–¹å‘ã®è»Œé“
             case 0:
                 rotationAxis = cameraRight;
                 rotationSign = 1f;
                 break;
 
-            // Charge2F‰º•ûŒü‚Ì‹O“¹
+            // Charge2ï¼šä¸‹æ–¹å‘ã®è»Œé“
             case 1:
                 rotationAxis = cameraRight;
                 rotationSign = -1f;
                 break;
 
-            // Charge3F‰EÎ‚ßã•ûŒü‚Ì‹O“¹
+            // Charge3ï¼šå³æ–œã‚ä¸Šæ–¹å‘ã®è»Œé“
             case 2:
                 rotationAxis = cameraUp;
                 rotationSign = 1f;
                 break;
 
-            // Charge4F¶Î‚ßã•ûŒü‚Ì‹O“¹
+            // Charge4ï¼šå·¦æ–œã‚ä¸Šæ–¹å‘ã®è»Œé“
             case 3:
                 rotationAxis = cameraUp;
                 rotationSign = -1f;
@@ -472,7 +494,7 @@ public class SwarmGhost : MonoBehaviour
         rotationAxis.Normalize();
     }
 
-    // ƒ^[ƒQƒbƒg‚ÌˆÊ’u‚ğ’Ê‰ß‚µ‚½‚©”»’è
+    // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã®ä½ç½®ã‚’é€šéã—ãŸã‹åˆ¤å®š
     private bool HasCrossedTarget(Vector3 currentPosition, Vector3 nextPosition, Vector3 targetPosition, Vector3 direction)
     {
         float currentDistance = Vector3.Dot(
@@ -485,20 +507,52 @@ public class SwarmGhost : MonoBehaviour
             direction
         );
 
-        // ƒ^[ƒQƒbƒg‚Ìè‘O‚©‚ç‰œ‚ÉˆÚ“®‚µ‚½ê‡
+        // ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã®æ‰‹å‰ã‹ã‚‰å¥¥ã«ç§»å‹•ã—ãŸå ´åˆ
         return currentDistance <= 0f && nextDistance >= 0f;
     }
 
     public void StartMaterialBlend()
     {
-        // “§–¾‚©‚çŒ³‚Ìƒ}ƒeƒŠƒAƒ‹‚É–ß‚·
-        StartCoroutine(SwitchMaterialBlendCoroutine(1, 0));
+        // é€æ˜ã‹ã‚‰å…ƒã®ãƒãƒ†ãƒªã‚¢ãƒ«ã«æˆ»ã™
+        StartMaterialBlend(1f, 0f, m_toonMaterialBlend != null ? Mathf.Max(0.25f, m_toonMaterialBlend.blend) : 0.25f);
     }
 
-    // ƒ}ƒeƒŠƒAƒ‹ƒuƒŒƒ“ƒh‚ÌƒRƒ‹[ƒ`ƒ“
+    public void StartMaterialBlend(float startValue, float endValue, float duration)
+    {
+        if (m_toonMaterialBlend == null)
+        {
+            return;
+        }
+
+        if (m_materialBlendCoroutine != null)
+        {
+            StopCoroutine(m_materialBlendCoroutine);
+        }
+
+        m_materialBlendCoroutine = StartCoroutine(SwitchMaterialBlendWithDurationCoroutine(startValue, endValue, duration));
+    }
+
+    // ãƒãƒ†ãƒªã‚¢ãƒ«ãƒ–ãƒ¬ãƒ³ãƒ‰ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³
     public IEnumerator SwitchMaterialBlendCoroutine(float startValue, float endValue)
     {
-        float duration = m_toonMaterialBlend.blend;
+        float duration = m_toonMaterialBlend != null ? m_toonMaterialBlend.blend : 0f;
+        yield return SwitchMaterialBlendWithDurationCoroutine(startValue, endValue, duration);
+    }
+
+    private IEnumerator SwitchMaterialBlendWithDurationCoroutine(float startValue, float endValue, float duration)
+    {
+        if (m_toonMaterialBlend == null)
+        {
+            yield break;
+        }
+
+        if (duration <= 0f)
+        {
+            m_toonMaterialBlend.blend = endValue;
+            m_materialBlendCoroutine = null;
+            yield break;
+        }
+
         float elapsedTime = 0f;
 
         while (elapsedTime < duration)
@@ -515,6 +569,282 @@ public class SwarmGhost : MonoBehaviour
         }
 
         m_toonMaterialBlend.blend = endValue;
+        m_materialBlendCoroutine = null;
+    }
+
+    // å³ã®ã‚¿ãƒ³ã‚¹ã‹ã‚‰å¸¸é§ã‚¨ãƒªã‚¢ãƒ»ç”»é¢ä¸Šéƒ¨ã¸å‘ã‹ã£ã¦æ¹§ãå‡ºã™ç§»å‹•ã‚’é–‹å§‹ã™ã‚‹
+    public void StartEmergeMove(
+        Vector3 startPosition,
+        Vector3 controlPosition,
+        Vector3 targetPosition,
+        float moveDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onArrivedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            return;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        m_emergeCoroutine = StartCoroutine(EmergeMoveCoroutine(
+            startPosition,
+            controlPosition,
+            targetPosition,
+            moveDuration,
+            destroyOnArrivalFlag,
+            fadeOutDuration,
+            onArrivedCallback));
+    }
+
+    private IEnumerator EmergeMoveCoroutine(
+        Vector3 startPosition,
+        Vector3 controlPosition,
+        Vector3 targetPosition,
+        float moveDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onArrivedCallback)
+    {
+        m_emergeMoveFlag = true;
+        transform.position = startPosition;
+
+        Vector3 startScale = m_originalScale * 0.2f;
+        transform.localScale = startScale;
+
+        StartMaterialBlend(1f, 0f, 0.25f);
+
+        float duration = Mathf.Max(0.05f, moveDuration);
+        float elapsed = 0f;
+        float swayPhase = Random.Range(0f, Mathf.PI * 2f);
+        float swayAmplitude = Random.Range(0.08f, 0.2f);
+        float swayFrequency = Random.Range(2.5f, 4.5f);
+
+        Vector3 previousPosition = startPosition;
+
+        while (elapsed < duration)
+        {
+            if (m_isDying || m_disperseFlag)
+            {
+                m_emergeCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float easedT = Easing.EaseOutSine(t);
+
+            // 2æ¬¡ãƒ™ã‚¸ã‚§æ›²ç·šã§ã‚¿ãƒ³ã‚¹ã‹ã‚‰å¸¸é§ã‚¨ãƒªã‚¢ï¼ä¸Šéƒ¨æ–¹å‘ã¸ç§»å‹•
+            float oneMinusT = 1f - easedT;
+            Vector3 curvePos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * easedT) * controlPosition +
+                (easedT * easedT) * targetPosition;
+
+            float sway = Mathf.Sin(elapsed * swayFrequency + swayPhase) * swayAmplitude * (1f - t);
+            curvePos.x += sway;
+            curvePos.y += Mathf.Cos(elapsed * swayFrequency * 0.8f + swayPhase) * swayAmplitude * 0.5f * (1f - t);
+
+            transform.position = curvePos;
+
+            Vector3 velocity = curvePos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 360f * Time.deltaTime);
+            }
+            previousPosition = curvePos;
+
+            // å‡ºå§‹ã‚ã§æœ¬æ¥ã®ã‚¹ã‚±ãƒ¼ãƒ«ã¾ã§æ‹¡å¤§
+            float scaleT = Mathf.Clamp01(t / 0.25f);
+            transform.localScale = Vector3.Lerp(startScale, m_originalScale, Easing.EaseOutSine(scaleT));
+
+            yield return null;
+        }
+
+        transform.position = targetPosition;
+        transform.localScale = m_originalScale;
+        m_emergeMoveFlag = false;
+        m_emergeCoroutine = null;
+
+        if (destroyOnArrivalFlag)
+        {
+            // ä¸Šé™åˆ°é”æ¸ˆã¿ã®å ´åˆã¯å¸¸é§ç¾¤ã‚Œã®æ–¹ã¸é€²ã‚“ã å¾Œã«ãƒ•ã‚§ãƒ¼ãƒ‰ï¼†ç¸®å°ã—ã¦æ¶ˆæ»…
+            float fadeDuration = Mathf.Max(0.05f, fadeOutDuration);
+            StartMaterialBlend(0f, 1f, fadeDuration);
+
+            Vector3 continueDir = (targetPosition - controlPosition);
+            if (continueDir.sqrMagnitude <= 0.0001f)
+            {
+                continueDir = Vector3.up;
+            }
+            continueDir.Normalize();
+
+            float fadeElapsed = 0f;
+            Vector3 fadeStartScale = transform.localScale;
+            while (fadeElapsed < fadeDuration)
+            {
+                if (m_isDying || m_disperseFlag)
+                {
+                    yield break;
+                }
+
+                fadeElapsed += Time.deltaTime;
+                float ft = Mathf.Clamp01(fadeElapsed / fadeDuration);
+                transform.position += continueDir * (1.2f * Time.deltaTime);
+                transform.localScale = Vector3.Lerp(fadeStartScale, Vector3.zero, Easing.EaseInSine(ft));
+                yield return null;
+            }
+
+            onArrivedCallback?.Invoke(this);
+            Destroy(gameObject);
+            yield break;
+        }
+
+        // å¸¸é§ã‚¹ãƒ­ãƒƒãƒˆã¸åˆæµ
+        m_initialPosition = targetPosition;
+        m_turnToPlayerFlag = true;
+        onArrivedCallback?.Invoke(this);
+    }
+
+    // ã‚¯ãƒªã‚¢æ™‚ã«æ•£ã‚Šæ•£ã‚Šã«ãªã£ã¦å¾Œæ–¹ï¼ˆãƒ‰ã‚¢3ã¤å´ï¼‰ã‚„ç”»é¢å¤–ã¸é€€æ•£ã—ãªãŒã‚‰æ¶ˆæ»…ã™ã‚‹
+    public void StartDisperse(
+        Vector3 targetPosition,
+        float startDelay,
+        float moveDuration,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onFinishedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            onFinishedCallback?.Invoke(this);
+            return;
+        }
+
+        m_disperseFlag = true;
+        m_isChargingFlag = false;
+        m_emergeMoveFlag = false;
+
+        if (m_chargeCoroutine != null)
+        {
+            StopCoroutine(m_chargeCoroutine);
+            m_chargeCoroutine = null;
+        }
+
+        if (m_returnCoroutine != null)
+        {
+            StopCoroutine(m_returnCoroutine);
+            m_returnCoroutine = null;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        if (m_animator != null)
+        {
+            m_animator.speed = m_defaultAnimatorSpeed;
+        }
+
+        m_disperseCoroutine = StartCoroutine(DisperseCoroutine(
+            targetPosition,
+            startDelay,
+            moveDuration,
+            fadeOutDuration,
+            onFinishedCallback));
+    }
+
+    private IEnumerator DisperseCoroutine(
+        Vector3 targetPosition,
+        float startDelay,
+        float moveDuration,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onFinishedCallback)
+    {
+        if (startDelay > 0f)
+        {
+            yield return new WaitForSeconds(startDelay);
+        }
+
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Vector3 midPoint = Vector3.Lerp(startPosition, targetPosition, 0.5f);
+        midPoint.y += Random.Range(0.4f, 1.5f);
+        midPoint.x += Random.Range(-0.8f, 0.8f);
+
+        float duration = Mathf.Max(0.1f, moveDuration);
+        float fadeDuration = Mathf.Clamp(fadeOutDuration, 0.05f, duration);
+        float fadeStartTime = Mathf.Max(0f, duration - fadeDuration);
+        bool fadeStartedFlag = false;
+
+        float elapsed = 0f;
+        Vector3 previousPosition = startPosition;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float easedT = Easing.EaseInOutSine(t);
+
+            float oneMinusT = 1f - easedT;
+            Vector3 nextPos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * easedT) * midPoint +
+                (easedT * easedT) * targetPosition;
+
+            transform.position = nextPos;
+
+            Vector3 velocity = nextPos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 480f * Time.deltaTime);
+            }
+            previousPosition = nextPos;
+
+            if (!fadeStartedFlag && elapsed >= fadeStartTime)
+            {
+                fadeStartedFlag = true;
+                StartMaterialBlend(0f, 1f, fadeDuration);
+            }
+
+            if (fadeStartedFlag)
+            {
+                float ft = Mathf.Clamp01((elapsed - fadeStartTime) / fadeDuration);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, Easing.EaseInSine(ft));
+            }
+
+            yield return null;
+        }
+
+        transform.localScale = Vector3.zero;
+        m_disperseCoroutine = null;
+
+        onFinishedCallback?.Invoke(this);
+        Destroy(gameObject);
+    }
+
+    public void SetInitialPosition(Vector3 initialPosition)
+    {
+        m_initialPosition = initialPosition;
+    }
+
+    public bool GetEmergeMoveFlag()
+    {
+        return m_emergeMoveFlag;
+    }
+
+    public bool GetDisperseFlag()
+    {
+        return m_disperseFlag;
     }
 
     public void SetTarget(Transform target)
@@ -531,7 +861,7 @@ public class SwarmGhost : MonoBehaviour
 
         m_isDying = true;
 
-        // ˆÚ“®’†‚â‹AŠÒ’†‚ÌƒRƒ‹[ƒ`ƒ“‚ğ’â~
+        // ç§»å‹•ä¸­ã‚„å¸°é‚„ä¸­ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³ã‚’åœæ­¢
         if (m_chargeCoroutine != null)
         {
             StopCoroutine(m_chargeCoroutine);
@@ -544,14 +874,14 @@ public class SwarmGhost : MonoBehaviour
             m_returnCoroutine = null;
         }
 
-        // Animator‚Ì‘¬“x‚ğ–ß‚µ‚Ä‚©‚ç€–SƒAƒjƒ[ƒVƒ‡ƒ“‚ğÄ¶
+        // Animatorã®é€Ÿåº¦ã‚’æˆ»ã—ã¦ã‹ã‚‰æ­»äº¡ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’å†ç”Ÿ
         if (m_animator != null)
         {
             m_animator.speed = m_defaultAnimatorSpeed;
             m_animator.SetTrigger("bDead");
         }
 
-        // k¬ƒRƒ‹[ƒ`ƒ“‚ğŠJn
+        // ç¸®å°ã‚³ãƒ«ãƒ¼ãƒãƒ³ã‚’é–‹å§‹
         if (m_shrinkCoroutine != null)
         {
             StopCoroutine(m_shrinkCoroutine);
@@ -559,14 +889,14 @@ public class SwarmGhost : MonoBehaviour
 
         m_shrinkCoroutine = StartCoroutine(ShrinkCoroutine());
 
-        // ƒp[ƒeƒBƒNƒ‹‚ğÄ¶
+        // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚’å†ç”Ÿ
         PlayDeathEffect(transform.position);
 
-        // Œ³‚Ìƒ}ƒeƒŠƒAƒ‹‚©‚ç“§–¾ƒ}ƒeƒŠƒAƒ‹‚ÉØ‚è‘Ö‚¦‚é
+        // å…ƒã®ãƒãƒ†ãƒªã‚¢ãƒ«ã‹ã‚‰é€æ˜ãƒãƒ†ãƒªã‚¢ãƒ«ã«åˆ‡ã‚Šæ›¿ãˆã‚‹
         StartCoroutine(SwitchMaterialBlendCoroutine(0, 1));
     }
 
-    // k¬‚µ‚ÄÁ–Å‚·‚é
+    // ç¸®å°ã—ã¦æ¶ˆæ»…ã™ã‚‹
     private IEnumerator ShrinkCoroutine()
     {
         Vector3 originalScale = transform.localScale;
@@ -607,7 +937,7 @@ public class SwarmGhost : MonoBehaviour
         Destroy(gameObject);
     }
 
-    // ƒp[ƒeƒBƒNƒ‹‚ğÄ¶‚·‚é
+    // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚’å†ç”Ÿã™ã‚‹
     private void PlayDeathEffect(Vector3 position)
     {
         if (m_deathParticle == null)
@@ -621,7 +951,7 @@ public class SwarmGhost : MonoBehaviour
             Quaternion.identity
         );
 
-        // ƒp[ƒeƒBƒNƒ‹‚ÌƒTƒCƒY‚ğ”¼•ª‚É‚·‚é
+        // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®ã‚µã‚¤ã‚ºã‚’åŠåˆ†ã«ã™ã‚‹
         m_spawnedDeathParticle.transform.localScale *= 0.5f;
     }
 

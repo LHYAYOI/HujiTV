@@ -4,46 +4,96 @@ using UnityEngine;
 
 public class SwarmGhostManager : EnemyBase
 {
-    [Header("ŒQ‚ê‚¨‰»‚¯‚ÌˆêŒÂ‘ÌƒŠƒXƒg")]
+    [Header("ç¾¤ã‚ŒãŠåŒ–ã‘ã®ä¸€å€‹ä½“ãƒªã‚¹ãƒˆ")]
     [SerializeField] private List<SwarmGhost> m_swarmGhostPrefabs;
 
-    [Header("oŒ»ˆÊ’uƒŠƒXƒg")]
+    [Header("å‡ºç¾ä½ç½®ãƒªã‚¹ãƒˆ")]
     [SerializeField] private List<Transform> m_spawnPositions;
 
-    [Header("oŒ»ŠÔŠui•bj")]
+    [Header("å‡ºç¾é–“éš”ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_spawnInterval = 0.1f;
 
-    [Header("ŒQ‚ê‚¨‰»‚¯‚Ì“ËŒ‚ŠÔŠui•bj")]
+    [Header("ç¾¤ã‚ŒãŠåŒ–ã‘ã®çªæ’ƒé–“éš”ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_attackInterval = 5.0f;
 
     [Header("Targetable")]
     [SerializeField] private TargetableObject m_targetableObject;
 
-    [Header("ŒQ‚ê‚¨‰»‚¯‚ÌÅ‘å‘Ì—Í")]
+    [Header("ç¾¤ã‚ŒãŠåŒ–ã‘ã®æœ€å¤§ä½“åŠ›")]
     [SerializeField] private int m_maxHealth = 2;
 
+    [Header("ç…§æº–è¡¨ç¤ºã‚’è¨±å¯ã™ã‚‹ã‹ï¼ˆä»•æ§˜å¤‰æ›´å¾Œã¯falseï¼‰")]
+    [SerializeField] private bool m_allowTargetableFlag = false;
 
-    private List<SwarmGhost> m_activeSwarmGhostList = new List<SwarmGhost>(); // Œ»İoŒ»‚µ‚Ä‚¢‚éŒQ‚ê‚¨‰»‚¯
+    [Header("å¸¸é§ç¾¤ã‚ŒãŠåŒ–ã‘ã®ä¸Šé™æ•°ï¼ˆ0ä»¥ä¸‹ã§å‡ºç¾ä½ç½®æ•°ã‚’ä½¿ç”¨ï¼‰")]
+    [SerializeField] private int m_maxResidentCount = 38;
 
-    private List<Transform> m_activeSpawnPositions = new List<Transform>(); // Œ»İoŒ»‚µ‚Ä‚¢‚éŒQ‚ê‚¨‰»‚¯‚ÌˆÊ’u
+    [Header("åˆæœŸå¸¸é§ã•ã›ã‚‹æ•°ï¼ˆ0ã§é–‹å§‹æ™‚0ä½“ãƒ»å¼•ãå‡ºã—ã‹ã‚‰æ¹§ãå‡ºã—ï¼‰")]
+    [SerializeField] private int m_initialResidentCount = 0;
 
-    private List<Transform> m_availableSpawnPositions = new List<Transform>();  // ‚Ü‚¾oŒ»‚Ég—p‚µ‚Ä‚¢‚È‚¢ˆÊ’u
+    [Header("æ¹§ãå‡ºã—å…ƒã®Transformï¼ˆå³ä¸Šæ®µãƒ»å³ä¸‹æ®µï¼‰")]
+    [SerializeField] private Transform m_rightUpperEmergePoint;
+    [SerializeField] private Transform m_rightLowerEmergePoint;
 
-    private bool m_isSpawningFlag = false;  // oŒ»ˆ—‚ªd•¡‚µ‚ÄÀs‚³‚ê‚é‚Ì‚ğ–h‚®
+    [Header("æ¹§ãå‡ºã—æ¼”å‡ºè¨­å®š")]
+    [SerializeField] private float m_emergeInterval = 0.25f;
+    [SerializeField] private float m_emergeMoveDuration = 1.6f;
+    [SerializeField] private float m_emergeFadeOutDuration = 0.45f;
+    [SerializeField] private Vector3 m_emergeUpperTargetLocalOffset = new Vector3(-0.3f, 2.2f, 0.2f);
+    [SerializeField] private Vector3 m_emergeTargetRandomRange = new Vector3(1.6f, 0.7f, 0.6f);
+    [SerializeField] private float m_emergeArcHeight = 0.7f;
+    [SerializeField] private int m_maxConcurrentEmergingCount = 16;
 
-    private float m_attackTimer = 0.0f; // ŒQ‚ê‚¨‰»‚¯‚ğ“ËŒ‚‚³‚¹‚éƒ^ƒCƒ}[
+    [Header("ã‚¯ãƒªã‚¢æ™‚ã®é€€æ•£æ¼”å‡ºè¨­å®š")]
+    [SerializeField] private float m_disperseTotalStaggerDuration = 1.4f;
+    [SerializeField] private float m_disperseMoveDuration = 1.6f;
+    [SerializeField] private float m_disperseFadeOutDuration = 0.5f;
+    [SerializeField] private float m_disperseBackDistance = 10.0f;
+    [SerializeField] private float m_disperseSideSpread = 6.5f;
+    [SerializeField] private float m_disperseUpMin = 0.5f;
+    [SerializeField] private float m_disperseUpMax = 4.5f;
+    [SerializeField] private float m_battleFinishDelayOnDisperse = 1.8f;
 
-    private bool m_isActiveFlag = false; // ŒQ‚ê‚¨‰»‚¯‚ªƒAƒNƒeƒBƒu‚©‚Ç‚¤‚©
 
-    private bool m_isAttackingFlag = false; // ŒQ‚ê‚¨‰»‚¯‚ª“ËŒ‚’†‚©‚Ç‚¤‚©
+    private List<SwarmGhost> m_activeSwarmGhostList = new List<SwarmGhost>(); // ç¾åœ¨å‡ºç¾ã—ã¦ã„ã‚‹ç¾¤ã‚ŒãŠåŒ–ã‘
 
-    private bool m_hasFirstGhostReachedTargetFlag = false; // Å‰‚ÌŒQ‚ê‚¨‰»‚¯‚ªƒ^[ƒQƒbƒg‚É“’B‚µ‚½‚©
+    private List<Transform> m_activeSpawnPositions = new List<Transform>(); // ç¾åœ¨å‡ºç¾ã—ã¦ã„ã‚‹ç¾¤ã‚ŒãŠåŒ–ã‘ã®ä½ç½®
+
+    private List<Transform> m_availableSpawnPositions = new List<Transform>();  // ã¾ã å‡ºç¾ã«ä½¿ç”¨ã—ã¦ã„ãªã„ä½ç½®
+
+    private List<SwarmGhost> m_emergingSwarmGhostList = new List<SwarmGhost>(); // å³ã‚¿ãƒ³ã‚¹ã‹ã‚‰æ¹§ãå‡ºã—ç§»å‹•ä¸­ã®ç¾¤ã‚ŒãŠåŒ–ã‘
+
+    private List<Transform> m_reservedSpawnPositions = new List<Transform>(); // å¸¸é§åˆæµäºˆå®šã§äºˆç´„æ¸ˆã¿ã®å‡ºç¾ä½ç½®
+
+    private bool m_isSpawningFlag = false;  // å‡ºç¾å‡¦ç†ãŒé‡è¤‡ã—ã¦å®Ÿè¡Œã•ã‚Œã‚‹ã®ã‚’é˜²ã
+
+    private float m_attackTimer = 0.0f; // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’çªæ’ƒã•ã›ã‚‹ã‚¿ã‚¤ãƒãƒ¼
+
+    private bool m_isActiveFlag = false; // ç¾¤ã‚ŒãŠåŒ–ã‘ãŒã‚¢ã‚¯ãƒ†ã‚£ãƒ–ã‹ã©ã†ã‹
+
+    private bool m_isAttackingFlag = false; // ç¾¤ã‚ŒãŠåŒ–ã‘ãŒçªæ’ƒä¸­ã‹ã©ã†ã‹
+
+    private bool m_hasFirstGhostReachedTargetFlag = false; // æœ€åˆã®ç¾¤ã‚ŒãŠåŒ–ã‘ãŒã‚¿ãƒ¼ã‚²ãƒƒãƒˆã«åˆ°é”ã—ãŸã‹
+
+    private bool m_emergeActiveFlag = false; // å³ã‚¿ãƒ³ã‚¹ã‹ã‚‰ã®ç¶™ç¶šæ¹§ãå‡ºã—æœ‰åŠ¹ãƒ•ãƒ©ã‚°
+
+    private bool m_rightUpperEmergeOpenFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µã‹ã‚‰æ¹§ãå‡ºã—å¯èƒ½ã‹
+
+    private bool m_rightLowerEmergeOpenFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µã‹ã‚‰æ¹§ãå‡ºã—å¯èƒ½ã‹
+
+    private float m_emergeTimer = 0.0f; // æ¹§ãå‡ºã—é–“éš”ã‚¿ã‚¤ãƒãƒ¼
+
+    private int m_emergeSourceToggleIndex = 0; // ä¸Šä¸‹äº¤äº’ã«æ¹§ãå‡ºã•ã›ã‚‹ãŸã‚ã®ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹
+
+    private bool m_dispersingFlag = false; // é€€æ•£æ¼”å‡ºä¸­ãƒ•ãƒ©ã‚°
+
+    private bool m_initialResidentSpawnedFlag = false; // åˆæœŸå¸¸é§ç”Ÿæˆæ¸ˆã¿ãƒ•ãƒ©ã‚°
 
     private void Start()
     {
         m_currentHealth = m_maxHealth;
 
-        m_targetableObject.SetTargetable(false);
+        SetTargetableSafe(false);
     }
 
     public override void Initialize()
@@ -60,34 +110,497 @@ public class SwarmGhostManager : EnemyBase
 
     private void Update()
     {
-        if(m_isActiveFlag)
+        if (m_isActiveFlag && !m_dispersingFlag)
         {
             UpdateAttackTimer();
-        }  
+        }
 
+        if (m_emergeActiveFlag && !m_dispersingFlag)
+        {
+            UpdateContinuousEmerge();
+        }
+    }
+
+    private void SetTargetableSafe(bool targetableFlag)
+    {
+        if (m_targetableObject == null)
+        {
+            return;
+        }
+
+        m_targetableObject.SetTargetable(m_allowTargetableFlag && targetableFlag);
+    }
+
+    private int GetEffectiveMaxResidentCount()
+    {
+        if (m_spawnPositions == null || m_spawnPositions.Count == 0)
+        {
+            return 0;
+        }
+
+        if (m_maxResidentCount <= 0)
+        {
+            return m_spawnPositions.Count;
+        }
+
+        return Mathf.Min(m_maxResidentCount, m_spawnPositions.Count);
+    }
+
+    private List<SwarmGhost> CollectValidPrefabs()
+    {
+        List<SwarmGhost> availablePrefabs = new List<SwarmGhost>();
+        if (m_swarmGhostPrefabs == null)
+        {
+            return availablePrefabs;
+        }
+
+        for (int i = 0; i < m_swarmGhostPrefabs.Count; i++)
+        {
+            if (m_swarmGhostPrefabs[i] != null)
+            {
+                availablePrefabs.Add(m_swarmGhostPrefabs[i]);
+            }
+        }
+
+        return availablePrefabs;
+    }
+
+    // åˆæœŸçŠ¶æ…‹ã¨ã—ã¦å¥¥ï¼ˆé»„è‰²ã‚¨ãƒªã‚¢ï¼‰ã«å¸¸é§ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’é…ç½®ã™ã‚‹
+    public void SpawnInitialResidentGhosts()
+    {
+        if (m_initialResidentSpawnedFlag || m_dispersingFlag)
+        {
+            return;
+        }
+
+        m_initialResidentSpawnedFlag = true;
+        SetTargetableSafe(false);
+
+        int maxCount = GetEffectiveMaxResidentCount();
+        if (maxCount <= 0)
+        {
+            return;
+        }
+
+        List<SwarmGhost> availablePrefabs = CollectValidPrefabs();
+        if (availablePrefabs.Count == 0)
+        {
+            return;
+        }
+
+        int targetCount = Mathf.Clamp(m_initialResidentCount, 0, maxCount);
+        if (targetCount <= 0)
+        {
+            return;
+        }
+
+        List<Transform> candidates = new List<Transform>();
+        for (int i = 0; i < m_spawnPositions.Count; i++)
+        {
+            Transform pos = m_spawnPositions[i];
+            if (pos == null || m_activeSpawnPositions.Contains(pos) || m_reservedSpawnPositions.Contains(pos) || candidates.Contains(pos))
+            {
+                continue;
+            }
+            candidates.Add(pos);
+        }
+
+        while (m_activeSwarmGhostList.Count < targetCount && candidates.Count > 0)
+        {
+            int posIndex = Random.Range(0, candidates.Count);
+            Transform spawnPosition = candidates[posIndex];
+            candidates.RemoveAt(posIndex);
+
+            int prefabIndex = Random.Range(0, availablePrefabs.Count);
+            SwarmGhost swarmGhost = Instantiate(
+                availablePrefabs[prefabIndex],
+                spawnPosition.position,
+                spawnPosition.rotation,
+                transform
+            );
+
+            swarmGhost.SetSwarmGhostManager(this);
+            swarmGhost.SetInitialPosition(spawnPosition.position);
+            swarmGhost.StartMaterialBlend();
+
+            m_activeSwarmGhostList.Add(swarmGhost);
+            m_activeSpawnPositions.Add(spawnPosition);
+        }
+    }
+
+    // å¸¸é§ç¾¤ã‚ŒãŠåŒ–ã‘ã®æ”»æ’ƒï¼ˆçªæ’ƒï¼‰ãƒ«ãƒ¼ãƒ—ã‚’é–‹å§‹ã™ã‚‹
+    public void StartResidentAttacks()
+    {
+        if (m_dispersingFlag)
+        {
+            return;
+        }
+
+        m_attackTimer = 0.0f;
+        m_isActiveFlag = true;
+        SetTargetableSafe(false);
+    }
+
+    // æ¹§ãå‡ºã—å…ƒTransformã‚’è¨­å®šã™ã‚‹ï¼ˆInspectoræœªè¨­å®šæ™‚ã®ãƒ•ã‚©ãƒ¼ãƒ«ãƒãƒƒã‚¯ï¼‰
+    public void SetRightEmergePoints(Transform upperPoint, Transform lowerPoint)
+    {
+        if (m_rightUpperEmergePoint == null && upperPoint != null)
+        {
+            m_rightUpperEmergePoint = upperPoint;
+        }
+
+        if (m_rightLowerEmergePoint == null && lowerPoint != null)
+        {
+            m_rightLowerEmergePoint = lowerPoint;
+        }
+    }
+
+    // å³ã®ã‚¿ãƒ³ã‚¹ã‹ã‚‰ã®ç¶™ç¶šæ¹§ãå‡ºã—ã‚’é–‹å§‹ã™ã‚‹
+    public void StartContinuousEmerge(bool rightUpperOpenFlag, bool rightLowerOpenFlag)
+    {
+        if (m_dispersingFlag)
+        {
+            return;
+        }
+
+        m_rightUpperEmergeOpenFlag = rightUpperOpenFlag;
+        m_rightLowerEmergeOpenFlag = rightLowerOpenFlag;
+        m_emergeActiveFlag = true;
+        m_emergeTimer = m_emergeInterval;
+    }
+
+    // å³ã®ã‚¿ãƒ³ã‚¹ã®å„å¼•ãå‡ºã—é–‹é–‰çŠ¶æ…‹ã‚’æ¹§ãå‡ºã—å‡¦ç†ã«åæ˜ ã™ã‚‹
+    public void UpdateEmergeDrawerStates(bool rightUpperOpenFlag, bool rightLowerOpenFlag)
+    {
+        m_rightUpperEmergeOpenFlag = rightUpperOpenFlag;
+        m_rightLowerEmergeOpenFlag = rightLowerOpenFlag;
+    }
+
+    // ç¶™ç¶šæ¹§ãå‡ºã—ã‚’åœæ­¢ã™ã‚‹
+    public void StopContinuousEmerge()
+    {
+        m_emergeActiveFlag = false;
+        m_rightUpperEmergeOpenFlag = false;
+        m_rightLowerEmergeOpenFlag = false;
+    }
+
+    private void UpdateContinuousEmerge()
+    {
+        // ç ´æ£„æ¸ˆã¿å‚ç…§ã‚’æƒé™¤
+        for (int i = m_emergingSwarmGhostList.Count - 1; i >= 0; i--)
+        {
+            if (m_emergingSwarmGhostList[i] == null)
+            {
+                m_emergingSwarmGhostList.RemoveAt(i);
+            }
+        }
+
+        Transform emergeOrigin = SelectActiveEmergeOrigin();
+        if (emergeOrigin == null)
+        {
+            return;
+        }
+
+        if (m_emergingSwarmGhostList.Count >= m_maxConcurrentEmergingCount)
+        {
+            return;
+        }
+
+        m_emergeTimer += Time.deltaTime;
+        float interval = Mathf.Max(0.05f, m_emergeInterval);
+        if (m_emergeTimer < interval)
+        {
+            return;
+        }
+
+        m_emergeTimer = 0.0f;
+        SpawnEmergingSwarmGhost(emergeOrigin);
+    }
+
+    private Transform SelectActiveEmergeOrigin()
+    {
+        bool upperAvailableFlag = m_rightUpperEmergeOpenFlag && m_rightUpperEmergePoint != null;
+        bool lowerAvailableFlag = m_rightLowerEmergeOpenFlag && m_rightLowerEmergePoint != null;
+
+        if (upperAvailableFlag && lowerAvailableFlag)
+        {
+            m_emergeSourceToggleIndex = (m_emergeSourceToggleIndex + 1) % 2;
+            return m_emergeSourceToggleIndex == 0 ? m_rightUpperEmergePoint : m_rightLowerEmergePoint;
+        }
+
+        if (upperAvailableFlag)
+        {
+            return m_rightUpperEmergePoint;
+        }
+
+        if (lowerAvailableFlag)
+        {
+            return m_rightLowerEmergePoint;
+        }
+
+        return null;
+    }
+
+    private Transform TryReserveFreeResidentPosition()
+    {
+        int maxCount = GetEffectiveMaxResidentCount();
+        if (m_activeSwarmGhostList.Count + m_reservedSpawnPositions.Count >= maxCount)
+        {
+            return null;
+        }
+
+        List<Transform> freePositions = new List<Transform>();
+        for (int i = 0; i < m_spawnPositions.Count; i++)
+        {
+            Transform pos = m_spawnPositions[i];
+            if (pos == null || m_activeSpawnPositions.Contains(pos) || m_reservedSpawnPositions.Contains(pos))
+            {
+                continue;
+            }
+            freePositions.Add(pos);
+        }
+
+        if (freePositions.Count == 0)
+        {
+            return null;
+        }
+
+        Transform chosen = freePositions[Random.Range(0, freePositions.Count)];
+        m_reservedSpawnPositions.Add(chosen);
+        return chosen;
+    }
+
+    private void SpawnEmergingSwarmGhost(Transform emergeOrigin)
+    {
+        List<SwarmGhost> availablePrefabs = CollectValidPrefabs();
+        if (availablePrefabs.Count == 0)
+        {
+            return;
+        }
+
+        int prefabIndex = Random.Range(0, availablePrefabs.Count);
+        Vector3 spawnPos = emergeOrigin.position + new Vector3(
+            Random.Range(-0.15f, 0.15f),
+            Random.Range(0.0f, 0.12f),
+            Random.Range(-0.15f, 0.15f));
+
+        SwarmGhost emergingGhost = Instantiate(
+            availablePrefabs[prefabIndex],
+            spawnPos,
+            emergeOrigin.rotation,
+            transform
+        );
+
+        emergingGhost.SetSwarmGhostManager(this);
+        m_emergingSwarmGhostList.Add(emergingGhost);
+
+        Transform reservedSlot = TryReserveFreeResidentPosition();
+        if (reservedSlot != null)
+        {
+            // å¸¸é§ä¸Šé™æœªæº€: ç©ºãå¸¸é§ã‚¹ãƒ­ãƒƒãƒˆã¸å‘ã‹ã£ã¦åˆæµã™ã‚‹
+            Vector3 targetPos = reservedSlot.position;
+            Vector3 controlPos = Vector3.Lerp(spawnPos, targetPos, 0.5f) + Vector3.up * m_emergeArcHeight;
+
+            emergingGhost.StartEmergeMove(
+                spawnPos,
+                controlPos,
+                targetPos,
+                m_emergeMoveDuration,
+                false,
+                m_emergeFadeOutDuration,
+                ghost =>
+                {
+                    m_emergingSwarmGhostList.Remove(ghost);
+                    m_reservedSpawnPositions.Remove(reservedSlot);
+
+                    if (m_dispersingFlag || ghost == null)
+                    {
+                        return;
+                    }
+
+                    m_activeSwarmGhostList.Add(ghost);
+                    m_activeSpawnPositions.Add(reservedSlot);
+                });
+        }
+        else
+        {
+            // å¸¸é§ä¸Šé™åˆ°é”æ¸ˆã¿: å¸¸é§ã™ã‚‹ç¾¤ã‚Œãƒ»ç”»é¢ä¸Šéƒ¨æ–¹å‘ã¸é€²ã‚“ã å¾Œã«æ¶ˆæ»…ã™ã‚‹
+            Vector3 localOffset = m_emergeUpperTargetLocalOffset + new Vector3(
+                Random.Range(-m_emergeTargetRandomRange.x, m_emergeTargetRandomRange.x),
+                Random.Range(-m_emergeTargetRandomRange.y, m_emergeTargetRandomRange.y),
+                Random.Range(-m_emergeTargetRandomRange.z, m_emergeTargetRandomRange.z));
+            Vector3 targetPos = transform.TransformPoint(localOffset);
+            Vector3 controlPos = Vector3.Lerp(spawnPos, targetPos, 0.45f) + Vector3.up * m_emergeArcHeight;
+
+            emergingGhost.StartEmergeMove(
+                spawnPos,
+                controlPos,
+                targetPos,
+                m_emergeMoveDuration,
+                true,
+                m_emergeFadeOutDuration,
+                ghost =>
+                {
+                    m_emergingSwarmGhostList.Remove(ghost);
+                });
+        }
+    }
+
+    // ã‚¯ãƒªã‚¢æ™‚ã«ã™ã¹ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å°‘ã—ãšã¤æ•£ã‚Šæ•£ã‚Šã«é€€æ•£ã•ã›ã‚‹
+    public IEnumerator DisperseAllSwarmGhostsCoroutine(System.Action onPathClearedCallback = null)
+    {
+        if (m_dispersingFlag)
+        {
+            onPathClearedCallback?.Invoke();
+            yield break;
+        }
+
+        m_dispersingFlag = true;
+        m_isActiveFlag = false;
+        m_isAttackingFlag = false;
+        StopContinuousEmerge();
+        SetTargetableSafe(false);
+
+        List<SwarmGhost> allGhosts = new List<SwarmGhost>();
+        for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
+        {
+            if (m_activeSwarmGhostList[i] != null && !allGhosts.Contains(m_activeSwarmGhostList[i]))
+            {
+                allGhosts.Add(m_activeSwarmGhostList[i]);
+            }
+        }
+
+        for (int i = 0; i < m_emergingSwarmGhostList.Count; i++)
+        {
+            if (m_emergingSwarmGhostList[i] != null && !allGhosts.Contains(m_emergingSwarmGhostList[i]))
+            {
+                allGhosts.Add(m_emergingSwarmGhostList[i]);
+            }
+        }
+
+        m_activeSwarmGhostList.Clear();
+        m_activeSpawnPositions.Clear();
+        m_availableSpawnPositions.Clear();
+        m_emergingSwarmGhostList.Clear();
+        m_reservedSpawnPositions.Clear();
+
+        if (allGhosts.Count == 0)
+        {
+            onPathClearedCallback?.Invoke();
+            yield break;
+        }
+
+        // å°‘ã—ãšã¤æ•£ã‚Šæ•£ã‚Šã«é€€æ•£ã™ã‚‹ã‚ˆã†é †ç•ªã‚’ã‚·ãƒ£ãƒƒãƒ•ãƒ«
+        for (int i = allGhosts.Count - 1; i > 0; i--)
+        {
+            int swapIndex = Random.Range(0, i + 1);
+            SwarmGhost temp = allGhosts[i];
+            allGhosts[i] = allGhosts[swapIndex];
+            allGhosts[swapIndex] = temp;
+        }
+
+        int remainingCount = allGhosts.Count;
+        float staggerStep = (allGhosts.Count > 1)
+            ? m_disperseTotalStaggerDuration / (allGhosts.Count - 1)
+            : 0f;
+
+        for (int i = 0; i < allGhosts.Count; i++)
+        {
+            SwarmGhost ghost = allGhosts[i];
+            float delay = i * staggerStep + Random.Range(0f, 0.08f);
+            Vector3 disperseTarget = CalculateDisperseTargetPosition(ghost.transform.position, i, allGhosts.Count);
+            float moveDuration = m_disperseMoveDuration * Random.Range(0.85f, 1.2f);
+
+            ghost.StartDisperse(
+                disperseTarget,
+                delay,
+                moveDuration,
+                m_disperseFadeOutDuration,
+                _ => { remainingCount--; });
+        }
+
+        if (m_battleFinishDelayOnDisperse > 0f)
+        {
+            float waited = 0f;
+            while (waited < m_battleFinishDelayOnDisperse && remainingCount > 0)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+        }
+        else
+        {
+            while (remainingCount > 0)
+            {
+                yield return null;
+            }
+        }
+
+        onPathClearedCallback?.Invoke();
+    }
+
+    private Vector3 CalculateDisperseTargetPosition(Vector3 currentWorldPos, int index, int totalCount)
+    {
+        // SwarmGhostManager ã®ãƒ­ãƒ¼ã‚«ãƒ« +Z æ–¹å‘ãŒã‚¹ãƒ†ãƒ¼ã‚¸å¥¥ï¼ˆ3ã¤ã®ãƒ‰ã‚¢ãŒã‚ã‚‹æ–¹å‘ï¼‰
+        Vector3 localPos = transform.InverseTransformPoint(currentWorldPos);
+
+        // ç´„6å‰²ã¯å¾Œæ–¹ã®ãƒ‰ã‚¢æ–¹å‘ã¸æ•£ã‚Šã€ç´„4å‰²ã¯å·¦å³ãƒ»ä¸Šæ–¹ã®ç”»é¢å¤–ã¸æ•£ã‚Šæ•£ã‚Šã«æŠœã‘ã‚‹
+        bool backDoorBiasFlag = (index % 5) < 3;
+
+        float localX;
+        float localY;
+        float localZ;
+
+        if (backDoorBiasFlag)
+        {
+            localX = localPos.x + Random.Range(-m_disperseSideSpread * 0.55f, m_disperseSideSpread * 0.55f);
+            localY = localPos.y + Random.Range(m_disperseUpMin * 0.4f, m_disperseUpMax * 0.65f);
+            localZ = localPos.z + m_disperseBackDistance * Random.Range(0.8f, 1.35f);
+        }
+        else
+        {
+            float sideSign = (localPos.x >= 0f) ? 1f : -1f;
+            if (Mathf.Abs(localPos.x) < 0.25f)
+            {
+                sideSign = (Random.value < 0.5f) ? -1f : 1f;
+            }
+
+            localX = localPos.x + sideSign * Random.Range(m_disperseSideSpread * 0.6f, m_disperseSideSpread * 1.2f);
+            localY = localPos.y + Random.Range(m_disperseUpMin, m_disperseUpMax);
+            localZ = localPos.z + m_disperseBackDistance * Random.Range(0.25f, 0.85f);
+        }
+
+        return transform.TransformPoint(new Vector3(localX, localY, localZ));
     }
 
     private void UpdateAttackTimer()
     {
-        // ŒQ‚ê‚¨‰»‚¯‚ğ“ËŒ‚‚³‚¹‚éƒ^ƒCƒ}[‚ğXV
+        if (m_activeSwarmGhostList.Count == 0)
+        {
+            m_attackTimer = 0.0f;
+            m_isAttackingFlag = false;
+            return;
+        }
+
+        // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’çªæ’ƒã•ã›ã‚‹ã‚¿ã‚¤ãƒãƒ¼ã‚’æ›´æ–°
         m_attackTimer += Time.deltaTime;
 
         if (m_attackTimer >= m_attackInterval)
         {
             if (!m_isAttackingFlag)
             {
-                // “’Bƒtƒ‰ƒO‚ğƒŠƒZƒbƒg
+                // åˆ°é”ãƒ•ãƒ©ã‚°ã‚’ãƒªã‚»ãƒƒãƒˆ
                 m_hasFirstGhostReachedTargetFlag = false;
 
                 m_isAttackingFlag = true;
 
-                m_targetableObject.SetTargetable(false);
+                SetTargetableSafe(false);
 
                 AttackAllSwarmGhosts();
             }
         }
 
-        // ŒQ‚ê‚¨‰»‚¯‚Ì“ËŒ‚‚ªI—¹‚µ‚½‚çƒtƒ‰ƒO‚ğƒŠƒZƒbƒg
+        // ç¾¤ã‚ŒãŠåŒ–ã‘ã®çªæ’ƒãŒçµ‚äº†ã—ãŸã‚‰ãƒ•ãƒ©ã‚°ã‚’ãƒªã‚»ãƒƒãƒˆ
         if (m_isAttackingFlag)
         {
             bool allFinished = true;
@@ -102,32 +615,32 @@ public class SwarmGhostManager : EnemyBase
             }
             if (allFinished)
             {
-                m_targetableObject.SetTargetable(true);
+                SetTargetableSafe(true);
                 m_isAttackingFlag = false;
-                m_attackTimer = 0.0f; // ƒ^ƒCƒ}[‚ğƒŠƒZƒbƒg
+                m_attackTimer = 0.0f; // ã‚¿ã‚¤ãƒãƒ¼ã‚’ãƒªã‚»ãƒƒãƒˆ
             }
         }
     }
 
-    // ‘S‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğ“ËŒ‚‚³‚¹‚é
+    // å…¨ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’çªæ’ƒã•ã›ã‚‹
     private void AttackAllSwarmGhosts()
     {
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {
             SwarmGhost swarmGhost = m_activeSwarmGhostList[i];
-            if (swarmGhost != null)
+            if (swarmGhost != null && !swarmGhost.GetEmergeMoveFlag() && !swarmGhost.GetDisperseFlag())
             {
                 swarmGhost.StartCharge();
             }
         }
     }
 
-    // ŒQ‚ê‚¨‰»‚¯‚ğŠÔ·‚ÅoŒ»‚³‚¹‚é
+    // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’æ™‚é–“å·®ã§å‡ºç¾ã•ã›ã‚‹
     public IEnumerator SpawnAllSwarmGhostCoroutine()
     {
-        m_targetableObject.SetTargetable(true);
+        SetTargetableSafe(true);
 
-        // ‘Ì—Í‚ğÅ‘å’l‚Éİ’è
+        // ä½“åŠ›ã‚’æœ€å¤§å€¤ã«è¨­å®š
         SetCurrentHealth(m_maxHealth);
 
         if (m_isSpawningFlag)
@@ -137,7 +650,7 @@ public class SwarmGhostManager : EnemyBase
 
         m_isSpawningFlag = true;
 
-        // ƒvƒŒƒnƒu‚âoŒ»ˆÊ’u‚ªİ’è‚³‚ê‚Ä‚¢‚È‚¢ê‡‚ÍI—¹
+        // ãƒ—ãƒ¬ãƒãƒ–ã‚„å‡ºç¾ä½ç½®ãŒè¨­å®šã•ã‚Œã¦ã„ãªã„å ´åˆã¯çµ‚äº†
         if (m_swarmGhostPrefabs == null ||
             m_swarmGhostPrefabs.Count == 0 ||
             m_spawnPositions == null ||
@@ -147,7 +660,7 @@ public class SwarmGhostManager : EnemyBase
             yield break;
         }
 
-        // null‚Å‚Í‚È‚¢ƒvƒŒƒnƒu‚¾‚¯‚ğŒó•â‚É‚·‚é
+        // nullã§ã¯ãªã„ãƒ—ãƒ¬ãƒãƒ–ã ã‘ã‚’å€™è£œã«ã™ã‚‹
         List<SwarmGhost> availablePrefabs = new List<SwarmGhost>();
 
         for (int i = 0; i < m_swarmGhostPrefabs.Count; i++)
@@ -164,7 +677,7 @@ public class SwarmGhostManager : EnemyBase
             yield break;
         }
 
-        // oŒ»Œó•â‚ğ‰Šú‰»
+        // å‡ºç¾å€™è£œã‚’åˆæœŸåŒ–
         m_availableSpawnPositions.Clear();
 
         for (int i = 0; i < m_spawnPositions.Count; i++)
@@ -176,31 +689,31 @@ public class SwarmGhostManager : EnemyBase
                 continue;
             }
 
-            // ‚·‚Å‚É‚¨‰»‚¯‚ª‚¢‚éˆÊ’u‚ÍŒó•â‚É‚µ‚È‚¢
+            // ã™ã§ã«ãŠåŒ–ã‘ãŒã„ã‚‹ä½ç½®ã¯å€™è£œã«ã—ãªã„
             if (m_activeSpawnPositions.Contains(spawnPosition))
             {
                 continue;
             }
 
-            // “¯‚¶ˆÊ’u‚ªd•¡‚µ‚Ä“o˜^‚³‚ê‚é‚Ì‚ğ–h‚®
+            // åŒã˜ä½ç½®ãŒé‡è¤‡ã—ã¦ç™»éŒ²ã•ã‚Œã‚‹ã®ã‚’é˜²ã
             if (!m_availableSpawnPositions.Contains(spawnPosition))
             {
                 m_availableSpawnPositions.Add(spawnPosition);
             }
         }
 
-        // oŒ»Œó•â‚ª‚È‚­‚È‚é‚Ü‚ÅŒJ‚è•Ô‚·
+        // å‡ºç¾å€™è£œãŒãªããªã‚‹ã¾ã§ç¹°ã‚Šè¿”ã™
         while (m_availableSpawnPositions.Count > 0)
         {
-            // ƒ‰ƒ“ƒ_ƒ€‚É‚¨‰»‚¯‚ÌƒvƒŒƒnƒu‚ğ‘I‘ğ
+            // ãƒ©ãƒ³ãƒ€ãƒ ã«ãŠåŒ–ã‘ã®ãƒ—ãƒ¬ãƒãƒ–ã‚’é¸æŠ
             int randomPrefabIndex = Random.Range(0, availablePrefabs.Count);
 
-            // ƒ‰ƒ“ƒ_ƒ€‚ÉoŒ»ˆÊ’u‚ğ‘I‘ğ
+            // ãƒ©ãƒ³ãƒ€ãƒ ã«å‡ºç¾ä½ç½®ã‚’é¸æŠ
             int randomPositionIndex = Random.Range(0, m_availableSpawnPositions.Count);
 
             Transform spawnPosition = m_availableSpawnPositions[randomPositionIndex];
 
-            // g—p‚µ‚½ˆÊ’u‚ğŒó•âƒŠƒXƒg‚©‚çíœ
+            // ä½¿ç”¨ã—ãŸä½ç½®ã‚’å€™è£œãƒªã‚¹ãƒˆã‹ã‚‰å‰Šé™¤
             m_availableSpawnPositions.RemoveAt(randomPositionIndex);
 
             if (spawnPosition == null)
@@ -208,7 +721,7 @@ public class SwarmGhostManager : EnemyBase
                 continue;
             }
 
-            // ‚¨‰»‚¯‚ğqƒIƒuƒWƒFƒNƒg‚Æ‚µ‚Ä¶¬
+            // ãŠåŒ–ã‘ã‚’å­ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆã¨ã—ã¦ç”Ÿæˆ
             SwarmGhost swarmGhost = Instantiate(
                 availablePrefabs[randomPrefabIndex],
                 spawnPosition.position,
@@ -216,17 +729,17 @@ public class SwarmGhostManager : EnemyBase
                 transform
             );
 
-            // Manager‚ğİ’è
+            // Managerã‚’è¨­å®š
             swarmGhost.SetSwarmGhostManager(this);
 
-            // ‚¨‰»‚¯‚ÆoŒ»ˆÊ’u‚ğ“¯‚¶ƒCƒ“ƒfƒbƒNƒX‚Å“o˜^
+            // ãŠåŒ–ã‘ã¨å‡ºç¾ä½ç½®ã‚’åŒã˜ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã§ç™»éŒ²
             m_activeSwarmGhostList.Add(swarmGhost);
             m_activeSpawnPositions.Add(spawnPosition);
 
-            // ƒ}ƒeƒŠƒAƒ‹ƒuƒŒƒ“ƒhŠJn
+            // ãƒãƒ†ãƒªã‚¢ãƒ«ãƒ–ãƒ¬ãƒ³ãƒ‰é–‹å§‹
             swarmGhost.StartMaterialBlend();
 
-            // Ÿ‚Ì‚¨‰»‚¯‚ªoŒ»‚·‚é‚Ü‚Å‘Ò‹@
+            // æ¬¡ã®ãŠåŒ–ã‘ãŒå‡ºç¾ã™ã‚‹ã¾ã§å¾…æ©Ÿ
             if (m_availableSpawnPositions.Count > 0)
             {
                 yield return new WaitForSeconds(m_spawnInterval);
@@ -238,29 +751,29 @@ public class SwarmGhostManager : EnemyBase
         m_isActiveFlag = true;
     }
 
-    // ŒQ‚ê‚¨‰»‚¯‚ªƒ^[ƒQƒbƒg‚É“’B‚µ‚½‚Æ‚«
+    // ç¾¤ã‚ŒãŠåŒ–ã‘ãŒã‚¿ãƒ¼ã‚²ãƒƒãƒˆã«åˆ°é”ã—ãŸã¨ã
     public void OnSwarmGhostReachedTarget()
     {
-        // ‚·‚Å‚É•Ê‚Ì‚¨‰»‚¯‚ª“’B‚µ‚Ä‚¢‚½‚ç‰½‚à‚µ‚È‚¢
+        // ã™ã§ã«åˆ¥ã®ãŠåŒ–ã‘ãŒåˆ°é”ã—ã¦ã„ãŸã‚‰ä½•ã‚‚ã—ãªã„
         if (!m_isAttackingFlag || m_hasFirstGhostReachedTargetFlag)
         {
             return;
         }
 
-        // Å‰‚Ì1‘Ì‚¾‚¯Às‚·‚é
+        // æœ€åˆã®1ä½“ã ã‘å®Ÿè¡Œã™ã‚‹
         m_hasFirstGhostReachedTargetFlag = true;
 
-        // UŒ‚
+        // æ”»æ’ƒ
         ExecuteAttack();
     }
 
-    // UŒ‚ˆ—
+    // æ”»æ’ƒå‡¦ç†
     private void ExecuteAttack()
     {
         PlayerController.Instance.TakeDamage(GetEnemyData().m_attack);
     }
 
-    // ƒ‰ƒ“ƒ_ƒ€‚É”¼•ª‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ‚·‚é
+    // ãƒ©ãƒ³ãƒ€ãƒ ã«åŠåˆ†ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤ã™ã‚‹
     public void RemoveRandomHalfSwarmGhosts()
     {
         int countToRemove = m_activeSwarmGhostList.Count / 2;
@@ -272,42 +785,42 @@ public class SwarmGhostManager : EnemyBase
                 break;
             }
 
-            // ƒ‰ƒ“ƒ_ƒ€‚Éíœ‚·‚é‚¨‰»‚¯‚ğ‘I‘ğ
+            // ãƒ©ãƒ³ãƒ€ãƒ ã«å‰Šé™¤ã™ã‚‹ãŠåŒ–ã‘ã‚’é¸æŠ
             int randomIndex = Random.Range(
                 0,
                 m_activeSwarmGhostList.Count
             );
 
-            // ‚¨‰»‚¯‚Æ‘Î‰‚·‚éˆÊ’u‚ğíœ
+            // ãŠåŒ–ã‘ã¨å¯¾å¿œã™ã‚‹ä½ç½®ã‚’å‰Šé™¤
             RemoveSwarmGhostAt(randomIndex);
         }
     }
 
-    // w’è‚µ‚½ƒCƒ“ƒfƒbƒNƒX‚Ì‚¨‰»‚¯‚ÆoŒ»ˆÊ’u‚ğíœ‚·‚é
+    // æŒ‡å®šã—ãŸã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã®ãŠåŒ–ã‘ã¨å‡ºç¾ä½ç½®ã‚’å‰Šé™¤ã™ã‚‹
     private void RemoveSwarmGhostAt(int index)
     {
         SwarmGhost swarmGhost = m_activeSwarmGhostList[index];
 
         Transform spawnPosition = m_activeSpawnPositions[index];
 
-        // ‚¨‰»‚¯‚ğíœ
+        // ãŠåŒ–ã‘ã‚’å‰Šé™¤
         if (swarmGhost != null)
         {
             swarmGhost.Die();
         }
 
-        // ‚¨‰»‚¯‚ª‚¢‚½ˆÊ’u‚ğŒó•âƒŠƒXƒg‚©‚çíœ
+        // ãŠåŒ–ã‘ãŒã„ãŸä½ç½®ã‚’å€™è£œãƒªã‚¹ãƒˆã‹ã‚‰å‰Šé™¤
         if (spawnPosition != null)
         {
             m_availableSpawnPositions.Remove(spawnPosition);
         }
 
-        // ‚¨‰»‚¯‚ÆˆÊ’u‚ğ“¯‚¶ƒCƒ“ƒfƒbƒNƒX‚Åíœ
+        // ãŠåŒ–ã‘ã¨ä½ç½®ã‚’åŒã˜ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ã§å‰Šé™¤
         m_activeSwarmGhostList.RemoveAt(index);
         m_activeSpawnPositions.RemoveAt(index);
     }
 
-    // ‚·‚×‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ‚·‚é
+    // ã™ã¹ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤ã™ã‚‹
     public void RemoveAllSwarmGhosts()
     {
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
@@ -320,21 +833,27 @@ public class SwarmGhostManager : EnemyBase
             }
         }
 
-        // ‚¨‰»‚¯‚ÆoŒ»ˆÊ’u‚ÌŠÇ—ƒŠƒXƒg‚ğƒNƒŠƒA
+        // ãŠåŒ–ã‘ã¨å‡ºç¾ä½ç½®ã®ç®¡ç†ãƒªã‚¹ãƒˆã‚’ã‚¯ãƒªã‚¢
         m_activeSwarmGhostList.Clear();
         m_activeSpawnPositions.Clear();
         m_availableSpawnPositions.Clear();
 
         m_isActiveFlag = false;
 
-        m_targetableObject.SetTargetable(false);
+        SetTargetableSafe(false);
     }
 
-    // ‘S‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğ”ñƒAƒNƒeƒBƒu‚É‚·‚é
+    // å…¨ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’éã‚¢ã‚¯ãƒ†ã‚£ãƒ–ã«ã™ã‚‹
     public void DeactivateAllSwarmGhosts()
     {
-        m_targetableObject.SetTargetable(false);
+        SetTargetableSafe(false);
         m_isActiveFlag = false;
+        StopContinuousEmerge();
+    }
+
+    public int GetResidentCount()
+    {
+        return m_activeSwarmGhostList.Count;
     }
 
     public void SetCurrentHealth(int health)
@@ -354,9 +873,14 @@ public class SwarmGhostManager : EnemyBase
 
     public void OnSwarmGhostHit(HitData hitData)
     {
+        if (!m_allowTargetableFlag)
+        {
+            return;
+        }
+
         if (m_isAttackingFlag)
         {
-            // “ËŒ‚’†‚Í–³“G
+            // çªæ’ƒä¸­ã¯ç„¡æ•µ
             return;
         }
 
@@ -369,12 +893,12 @@ public class SwarmGhostManager : EnemyBase
 
                 if (m_currentHealth == 1)
                 {
-                    // ‘Ì—Í‚ª1‚É‚È‚Á‚½‚çƒ‰ƒ“ƒ_ƒ€‚É”¼•ª‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ
+                    // ä½“åŠ›ãŒ1ã«ãªã£ãŸã‚‰ãƒ©ãƒ³ãƒ€ãƒ ã«åŠåˆ†ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤
                     RemoveRandomHalfSwarmGhosts();
                 }
                 else if (m_currentHealth <= 0)
                 {
-                    // ‘Ì—Í‚ª0‚É‚È‚Á‚½‚ç‚·‚×‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ
+                    // ä½“åŠ›ãŒ0ã«ãªã£ãŸã‚‰ã™ã¹ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤
                     RemoveAllSwarmGhosts();
                 }
             }
@@ -387,7 +911,7 @@ public class SwarmGhostManager : EnemyBase
     //    {
     //        if(m_isAttackingFlag) 
     //        {
-    //            // “ËŒ‚’†‚Í–³“G
+    //            // çªæ’ƒä¸­ã¯ç„¡æ•µ
     //            return;
     //        }
 
@@ -395,12 +919,12 @@ public class SwarmGhostManager : EnemyBase
 
     //        if (m_currentHealth == 1)
     //        {
-    //            // ‘Ì—Í‚ª1‚É‚È‚Á‚½‚çƒ‰ƒ“ƒ_ƒ€‚É”¼•ª‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ
+    //            // ä½“åŠ›ãŒ1ã«ãªã£ãŸã‚‰ãƒ©ãƒ³ãƒ€ãƒ ã«åŠåˆ†ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤
     //            RemoveRandomHalfSwarmGhosts();
     //        }
     //        else if (m_currentHealth <= 0)
     //        {
-    //            // ‘Ì—Í‚ª0‚É‚È‚Á‚½‚ç‚·‚×‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ
+    //            // ä½“åŠ›ãŒ0ã«ãªã£ãŸã‚‰ã™ã¹ã¦ã®ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å‰Šé™¤
     //            RemoveAllSwarmGhosts();
     //        }
     //    }
