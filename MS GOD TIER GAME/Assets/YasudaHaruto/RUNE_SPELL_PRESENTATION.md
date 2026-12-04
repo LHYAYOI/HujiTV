@@ -8,7 +8,7 @@
 
 - PCは `BookNetworkServer.Instance.CastAimChanged` を購読する。引数は登録済みの `PLAYER_SLOT` と `float`。左端が0、中央が0.5、右端が1。タブレットはドラッグ中に最新の位置を最大30回/秒で送り、発射パケットにも最終値を含める。
 - 新しい端末から発射を受けると、PCは最終位置の `CastAimChanged`、選択終了の `CastSelectionChanged`、既存の `CastMagicReceived` の順で通知する。上画面側は発射処理まで選択したターゲットを保持する。既存の左右中央の方向は従来の発射処理・チュートリアル用。
-- 上画面では照準中のプレイヤーごとに選択中のターゲットを保持する。有効なターゲットへの選択が切り替わった時に、照準を送ったプレイヤーの `slot` で `BookNetworkServer.Instance.NotifyTargetSelected(slot)` を1回呼ぶ。ターゲットが同じ間は繰り返し呼ばない。指定スロットのタブレットだけが BookHapticSettings の「方向選択」で振動する。戻り値は送信キューに入ったかを示す。PCとタブレットには同じ版を使う。
+- 上画面の TargetSelector が、照準位置で実際にロックオン先が変わった時に `BookNetworkServer.Instance.NotifyTargetSelected(slot)` を1回呼ぶ。サーバーは照準を送っているプレイヤーのスロットだけに通知する。発射・取消・切断でその照準を終了する。Android版では通知を受けた端末の BookHapticSettings の「方向選択」で振動する。PCとタブレットには同じ版を使う。
 
 ## Play Modeでの検証
 

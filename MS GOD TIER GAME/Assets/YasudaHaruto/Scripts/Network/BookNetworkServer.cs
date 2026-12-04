@@ -26,12 +26,13 @@ public class BookNetworkServer : MonoBehaviour
         remove => Owner.m_aimChanged -= value;
     }
     private System.Action<PLAYER_SLOT, float> m_aimChanged;
+    private PLAYER_SLOT m_targetFeedbackSlot;
 
     // Call once when the selected target changes, for the tablet that is aiming.
     public bool NotifyTargetSelected(PLAYER_SLOT slot)
     {
         if (Owner != this) return Owner.NotifyTargetSelected(slot);
-        if (!m_isGameStarted) return false;
+        if (!m_isGameStarted || slot == PLAYER_SLOT.NONE || slot != m_targetFeedbackSlot) return false;
         foreach (var pair in m_playerSlots)
         {
             if (pair.Value != slot || !IsConnectionAlive(pair.Key)) continue;
@@ -106,6 +107,8 @@ public class BookNetworkServer : MonoBehaviour
 
     private void SetCastSelection(PLAYER_SLOT slot, bool active)
     {
+        if (!active && m_targetFeedbackSlot == slot)
+            m_targetFeedbackSlot = PLAYER_SLOT.NONE;
         bool changed = active ? m_castSelectingPlayers.Add(slot) : m_castSelectingPlayers.Remove(slot);
         if (changed)
             m_castSelectionChanged?.Invoke(slot, active);
@@ -118,7 +121,7 @@ public class BookNetworkServer : MonoBehaviour
             !m_playerSlots.TryGetValue(connection, out PLAYER_SLOT slot))
             return;
         byte active = reader.ReadByte();
-        if (!BookRoles.IsSpell(slot) || active > 1)
+        if (active > 1)
             return;
         SetCastSelection(slot, active == 1);
     }
@@ -418,10 +421,14 @@ public class BookNetworkServer : MonoBehaviour
 
             case BOOK_MESSAGE_TYPE.CAST_AIM:
                 if (m_isGameStarted && reader.Length - reader.GetBytesRead() == sizeof(float) &&
-                    m_playerSlots.TryGetValue(connection, out var aimSlot) && BookRoles.IsSpell(aimSlot))
+                    m_playerSlots.TryGetValue(connection, out var aimSlot) && m_castSelectingPlayers.Contains(aimSlot))
                 {
                     float aim = reader.ReadFloat();
-                    if (aim >= 0f && aim <= 1f) m_aimChanged?.Invoke(aimSlot, aim);
+                    if (aim >= 0f && aim <= 1f)
+                    {
+                        m_targetFeedbackSlot = aimSlot;
+                        m_aimChanged?.Invoke(aimSlot, aim);
+                    }
                 }
                 break;
             case BOOK_MESSAGE_TYPE.CAST_SELECTION:
@@ -504,12 +511,15 @@ public class BookNetworkServer : MonoBehaviour
 
         // CastMagic‚ÌŽóM‚ð’Ê’m‚·‚é
         Debug.Log($"CastMagicŽóM : {playerSlot} / SkillId={skillId} / Direction={direction}");
-        if (!BookRoles.IsSpell(playerSlot)) return;
         if (remainingBytes > 2)
         {
             float aim = reader.ReadFloat();
             if (!(aim >= 0f && aim <= 1f)) return;
-            if (direction != MAGIC_CAST_DIRECTION.NONE) m_aimChanged?.Invoke(playerSlot, aim);
+            if (direction != MAGIC_CAST_DIRECTION.NONE)
+            {
+                m_targetFeedbackSlot = m_castSelectingPlayers.Contains(playerSlot) ? playerSlot : PLAYER_SLOT.NONE;
+                m_aimChanged?.Invoke(playerSlot, aim);
+            }
         }
         SetCastSelection(playerSlot, false);
         m_castMagicReceived?.Invoke(playerSlot, skillId, direction);

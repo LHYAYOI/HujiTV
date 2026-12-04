@@ -67,13 +67,13 @@ namespace YasudaHaruto.BookValidation
 
             bool training = networkClient != null && networkClient.LessonStep != 0;
             var lesson = training ? Tutorial.RideLesson.Load() : null;
-            var rolePages = m_pageDatabase.GetRolePages(networkClient != null ? networkClient.PlayerSlot : BookRoles.SpellSlot);
+            var initialPages = m_pageDatabase.GetInitialPages();
             PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
-                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), rolePages))
+                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), initialPages))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;

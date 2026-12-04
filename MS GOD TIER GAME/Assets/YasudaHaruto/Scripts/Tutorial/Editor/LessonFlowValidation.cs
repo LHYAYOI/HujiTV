@@ -188,6 +188,7 @@ namespace YasudaHaruto.Tutorial.Editor
                     case LESSON_STEP.BALL_CAST:
                     case LESSON_STEP.IMMUNE:
                     case LESSON_STEP.FIRE_CAST:
+                        if (!Send(BOOK_MESSAGE_TYPE.CAST_SELECTION, 1)) return;
                         if (m_driver.BeginSend(m_pipeline, m_connection, out var aim) != 0) return;
                         aim.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_AIM);
                         aim.WriteFloat(.375f);

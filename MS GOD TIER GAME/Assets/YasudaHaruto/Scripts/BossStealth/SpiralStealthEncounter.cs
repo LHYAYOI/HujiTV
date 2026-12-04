@@ -139,7 +139,7 @@ namespace YasudaHaruto
 
         private void OnCast(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION directionReceived)
         {
-            if (!IsRunning || !BookRoles.IsSpell(slot)) return;
+            if (!IsRunning) return;
             if (id == lightSpell.MagicId) SetLit(true);
             if (id == extinguishSpell.MagicId) SetLit(false);
         }
