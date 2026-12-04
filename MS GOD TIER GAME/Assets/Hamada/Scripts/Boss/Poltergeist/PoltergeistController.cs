@@ -75,6 +75,11 @@ public class PoltergeistController : EnemyBase
 
     private void Update()
     {
+        if(Input.GetKeyDown(KeyCode.Space))
+        {
+            ChangeState("Stun");
+        }
+
         UpdateTargetVelocityTracking();
     }
 
@@ -343,14 +348,7 @@ public class PoltergeistController : EnemyBase
 
         StunStateCollidersActivateFlag(false);
 
-        if (m_attackedCount >= 2)
-        {
-            ChangeState("Death");
-        }
-        else 
-        {
-            ChangeState("Attacked");
-        }
+        ChangeState("Attacked");
     }
 
     public void SelectStateCollidersActivateFlag(bool flag) 
@@ -605,6 +603,44 @@ public class PoltergeistController : EnemyBase
             }
 
             part.SetPanting(isPanting, isPanting);
+        }
+    }
+
+    //被弾時の額縁回転・足バタバタ演出を開始する
+    public void StartHitReaction(float duration)
+    {
+        if (m_wholeBody == null)
+        {
+            m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        }
+
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part == null)
+            {
+                continue;
+            }
+
+            part.StartHitReaction(duration);
+        }
+    }
+
+    //被弾演出を終了して通常の浮遊に戻す
+    public void StopHitReaction(bool useTransition = false)
+    {
+        if (m_wholeBody == null)
+        {
+            return;
+        }
+
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part == null)
+            {
+                continue;
+            }
+
+            part.StopHitReaction(useTransition);
         }
     }
 

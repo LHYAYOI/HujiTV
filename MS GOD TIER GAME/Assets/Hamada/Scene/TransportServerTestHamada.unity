@@ -531,6 +531,21 @@ MonoBehaviour:
   m_pantNodAngleX: 5
   m_pantPhaseOffset: 0
   m_transitionDuration: 0.35
+  m_spinPivot: {fileID: 0}
+  m_headSpinDegrees: 720
+  m_handSpinDegrees: 1080
+  m_hitDecelPower: 5
+  m_hitWobbleAngle: 14
+  m_hitKnockbackX: 0.45
+  m_hitKnockbackY: 0.35
+  m_hitKnockbackZ: 0.6
+  m_legPedalFrequency: 5.5
+  m_legPedalAmplitudeX: 0.12
+  m_legPedalAmplitudeY: 0.28
+  m_legPedalAmplitudeZ: 0.25
+  m_legPedalAngleX: 16
+  m_legPedalAngleZ: 18
+  m_hitToNoiseTransitionDuration: 0.4
 --- !u!1 &445313434
 GameObject:
   m_ObjectHideFlags: 0
@@ -710,7 +725,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!65 &568092639
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -944,6 +959,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
       propertyPath: m_Name
       value: rasenkaidan
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -1281,6 +1300,21 @@ MonoBehaviour:
   m_pantNodAngleX: 5
   m_pantPhaseOffset: 0
   m_transitionDuration: 0.35
+  m_spinPivot: {fileID: 0}
+  m_headSpinDegrees: 720
+  m_handSpinDegrees: 1080
+  m_hitDecelPower: 5
+  m_hitWobbleAngle: 14
+  m_hitKnockbackX: 0.45
+  m_hitKnockbackY: 0.35
+  m_hitKnockbackZ: 0.6
+  m_legPedalFrequency: 5.5
+  m_legPedalAmplitudeX: 0.12
+  m_legPedalAmplitudeY: 0.28
+  m_legPedalAmplitudeZ: 0.25
+  m_legPedalAngleX: 16
+  m_legPedalAngleZ: 18
+  m_hitToNoiseTransitionDuration: 0.4
 --- !u!114 &818427791
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1447,7 +1481,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &956464052
 Transform:
   m_ObjectHideFlags: 0
@@ -1603,7 +1637,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!65 &1035992087
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -1826,7 +1860,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!65 &1078199874
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -2155,6 +2189,21 @@ MonoBehaviour:
   m_pantNodAngleX: 5
   m_pantPhaseOffset: 0
   m_transitionDuration: 0.35
+  m_spinPivot: {fileID: 0}
+  m_headSpinDegrees: 720
+  m_handSpinDegrees: 1080
+  m_hitDecelPower: 5
+  m_hitWobbleAngle: 14
+  m_hitKnockbackX: 0.45
+  m_hitKnockbackY: 0.35
+  m_hitKnockbackZ: 0.6
+  m_legPedalFrequency: 5.5
+  m_legPedalAmplitudeX: 0.12
+  m_legPedalAmplitudeY: 0.28
+  m_legPedalAmplitudeZ: 0.25
+  m_legPedalAngleX: 16
+  m_legPedalAngleZ: 18
+  m_hitToNoiseTransitionDuration: 0.4
 --- !u!114 &1298178214
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2911,6 +2960,21 @@ MonoBehaviour:
   m_pantNodAngleX: 5
   m_pantPhaseOffset: 0
   m_transitionDuration: 0.35
+  m_spinPivot: {fileID: 0}
+  m_headSpinDegrees: 720
+  m_handSpinDegrees: 1080
+  m_hitDecelPower: 5
+  m_hitWobbleAngle: 14
+  m_hitKnockbackX: 0.45
+  m_hitKnockbackY: 0.35
+  m_hitKnockbackZ: 0.6
+  m_legPedalFrequency: 5.5
+  m_legPedalAmplitudeX: 0.12
+  m_legPedalAmplitudeY: 0.28
+  m_legPedalAmplitudeZ: 0.25
+  m_legPedalAngleX: 16
+  m_legPedalAngleZ: 18
+  m_hitToNoiseTransitionDuration: 0.4
 --- !u!114 &1729466392
 MonoBehaviour:
   m_ObjectHideFlags: 0
