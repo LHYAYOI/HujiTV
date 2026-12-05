@@ -122,6 +122,21 @@ public class PoltergeistController : EnemyBase
         m_stateMachine.ChangeState(stateName);
     }
 
+    public void SetAnimationTrigger(string triggerName)
+    {
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part != null)
+            {
+                Animator animator = part.GetAnimator();
+                if (animator != null)
+                {
+                    animator.SetTrigger(triggerName);
+                }
+            }
+        }
+    }
+
     public void AddAttackedCount() 
     {
         m_attackedCount++;

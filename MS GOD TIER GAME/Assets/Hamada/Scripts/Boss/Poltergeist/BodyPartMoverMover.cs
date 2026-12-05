@@ -18,6 +18,7 @@ public class BodyPartMover : MonoBehaviour
         Leg
     }
 
+    [SerializeField] Animator m_animator;
     [SerializeField] Transform m_parent;
     [SerializeField] Transform m_anchor;
 
@@ -474,5 +475,10 @@ public class BodyPartMover : MonoBehaviour
     public Vector3 GetAnchorStartPosition() 
     {
         return m_startAnchorPosition;
+    }
+
+    public Animator GetAnimator()
+    {
+        return m_animator;
     }
 }
