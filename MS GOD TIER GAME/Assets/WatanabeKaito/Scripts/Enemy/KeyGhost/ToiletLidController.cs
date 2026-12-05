@@ -1,41 +1,43 @@
+using System.Collections;
 using UnityEngine;
 
 public class ToiletLidController : MonoBehaviour
 {
-    [Header("‚Ó‚½‚ÌŠJ‚­Šp“x")]
+    [Header("ãµãŸã®é–‹ãè§’åº¦")]
     [SerializeField] private float m_openAngle = 70.0f;
 
-    private Quaternion m_closedRotation;    // •Â‚¶‚½‚Æ‚«‚Ì‰ñ“]
-    private Quaternion m_startRotation;     // ‰ñ“]ŠJn‚ÌŠp“x
-    private Quaternion m_targetRotation;    // ‰ñ“]I—¹‚ÌŠp“x
+    private Quaternion m_closedRotation;    // é–‰ã˜ãŸã¨ãã®å›è»¢
+    private Quaternion m_startRotation;     // å›è»¢é–‹å§‹æ™‚ã®è§’åº¦
+    private Quaternion m_targetRotation;    // å›è»¢çµ‚äº†æ™‚ã®è§’åº¦
+    private Coroutine m_closeCoroutine;
 
     private void Awake()
     {
-        // ‰Šú‰ñ“]‚ğ•Â‚¶‚½ó‘Ô‚Æ‚µ‚Ä•Û‘¶
+        // åˆæœŸå›è»¢ã‚’é–‰ã˜ãŸçŠ¶æ…‹ã¨ã—ã¦ä¿å­˜
         m_closedRotation = transform.localRotation;
     }
 
-    // ‚Ó‚½‚ğŠJ‚­€”õ
+    // ãµãŸã‚’é–‹ãæº–å‚™
     public void StartOpening()
     {
-        // Œ»İ‚ÌŠp“x‚ğŠJnˆÊ’u‚É‚·‚é
+        // ç¾åœ¨ã®è§’åº¦ã‚’é–‹å§‹ä½ç½®ã«ã™ã‚‹
         m_startRotation = transform.localRotation;
 
-        // ŠJ‚¢‚½‚Æ‚«‚ÌŠp“x‚ğİ’è
+        // é–‹ã„ãŸã¨ãã®è§’åº¦ã‚’è¨­å®š
         m_targetRotation = m_closedRotation * Quaternion.Euler(m_openAngle, 0f, 0f);
     }
 
-    // ‚Ó‚½‚ğ•Â‚¶‚é€”õ
+    // ãµãŸã‚’é–‰ã˜ã‚‹æº–å‚™
     public void StartClosing()
     {
-        // Œ»İ‚ÌŠp“x‚ğŠJnˆÊ’u‚É‚·‚é
+        // ç¾åœ¨ã®è§’åº¦ã‚’é–‹å§‹ä½ç½®ã«ã™ã‚‹
         m_startRotation = transform.localRotation;
 
-        // •Â‚¶‚½‚Æ‚«‚ÌŠp“x‚ğİ’è
+        // é–‰ã˜ãŸã¨ãã®è§’åº¦ã‚’è¨­å®š
         m_targetRotation = m_closedRotation;
     }
 
-    // ƒC[ƒWƒ“ƒO‚ğ“K—p‚µ‚Ä‰ñ“]
+    // ã‚¤ãƒ¼ã‚¸ãƒ³ã‚°ã‚’é©ç”¨ã—ã¦å›è»¢
     public void UpdateRotation(float easeT)
     {
         transform.localRotation = Quaternion.Slerp(
@@ -43,5 +45,40 @@ public class ToiletLidController : MonoBehaviour
             m_targetRotation,
             easeT
         );
+    }
+
+    // åˆ‡ã‚Šé›¢ã—å¾Œã«ä»»æ„ã§æ»‘ã‚‰ã‹ã«é–‰ã˜ã‚‹
+    public void CloseSmoothly(float duration)
+    {
+        if (m_closeCoroutine != null)
+        {
+            StopCoroutine(m_closeCoroutine);
+        }
+
+        StartClosing();
+
+        if (duration <= 0f)
+        {
+            UpdateRotation(1f);
+            m_closeCoroutine = null;
+            return;
+        }
+
+        m_closeCoroutine = StartCoroutine(CloseSmoothlyCoroutine(duration));
+    }
+
+    private IEnumerator CloseSmoothlyCoroutine(float duration)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            UpdateRotation(Easing.EaseOutSine(t));
+            yield return null;
+        }
+
+        UpdateRotation(1f);
+        m_closeCoroutine = null;
     }
 }
