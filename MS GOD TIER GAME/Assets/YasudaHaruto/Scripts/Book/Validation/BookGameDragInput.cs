@@ -75,10 +75,7 @@ namespace YasudaHaruto.BookValidation
 
         private void Update()
         {
-            bool show = m_runeController != null && !m_runeController.CastsInPlace &&
-                (m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE ||
-                 m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_START ||
-                 m_runeController.State == RUNE_TRACE_STATE.CHARGING);
+            bool show = m_runeController != null && m_runeController.IsAwaitingCast;
             if (!show)
             {
                 if (m_castOverlay != null)
@@ -187,19 +184,12 @@ namespace YasudaHaruto.BookValidation
                 return;
             }
 
-            // クールダウン中もルーン領域の入力をページめくりに渡さない
+            // 未完成の画の端から始まるタッチだけを確保する。それ以外は OnBeginDrag でページをめくれる。
+            if (m_inputController.State != BOOK_INPUT_STATE.NORMAL || !m_runeController.BeginStroke(runePosition))
+                return;
             m_gesture = GESTURE.RUNE;
             m_pointerId = eventData.pointerId;
-            m_runeStarted = false;
-
-            if (!m_runeController.CanBeginStroke || m_inputController.State != BOOK_INPUT_STATE.NORMAL)
-            {// ルーン入力が開始できない場合は無効
-                return;
-            }
-
-            // ルーン入力を開始する
             m_inputController.BeginRuneTrace();
-            m_runeController.BeginStroke(runePosition);
             m_runeStarted = true;
         }
 
@@ -305,9 +295,10 @@ namespace YasudaHaruto.BookValidation
             {// ルーン入力中の場合はルーンの座標を更新して入力を終了
 
                 // ルーン入力中の座標を更新
-                UpdateRune(eventData.position);
-
-                m_runeController.EndStroke();
+                if (m_areaDetector.TryGetRunePosition(eventData.position, out Vector2 releasePosition))
+                    m_runeController.EndStroke(releasePosition);
+                else
+                    m_runeController.EndStroke();
 
                 // ルーン入力を終了
                 m_inputController.EndRuneTrace();

@@ -84,6 +84,7 @@ public class BookNetworkClient : MonoBehaviour
 
     public event Action<BOOK_CONNECTION_STATE> OnConnectionStateChanged;
     public event System.Action<uint, byte> ObstacleReceived;
+    public event System.Action<float> TemporaryInkReceived;
 
 
 
@@ -509,6 +510,13 @@ public class BookNetworkClient : MonoBehaviour
                 // Legacy types 1 and 2 used one and two slots respectively.
                 if (obstacleId == 1 || obstacleId == 2)
                     ObstacleReceived?.Invoke(eventId, obstacleId);
+                break;
+            case BOOK_MESSAGE_TYPE.TEMPORARY_INK:
+                if (reader.Length - reader.GetBytesRead() == 4)
+                {
+                    float seconds = reader.ReadFloat();
+                    if (seconds > 0f && !float.IsInfinity(seconds)) TemporaryInkReceived?.Invoke(seconds);
+                }
                 break;
             case BOOK_MESSAGE_TYPE.APPLY_DIRT:
                 if (reader.Length - reader.GetBytesRead() != 5)

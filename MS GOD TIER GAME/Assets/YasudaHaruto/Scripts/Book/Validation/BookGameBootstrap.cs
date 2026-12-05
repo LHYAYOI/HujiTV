@@ -73,7 +73,8 @@ namespace YasudaHaruto.BookValidation
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
-                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), initialPages))
+                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), initialPages,
+                separateCatalogs: m_showPageTabs && !training))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;
@@ -90,6 +91,7 @@ namespace YasudaHaruto.BookValidation
             {
                 gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
                     m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
+                gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
                 m_networkClient.ObstacleReceived += m_obstacleController.Receive;
                 m_networkClient.GameSessionChanged += ReloadBookForNewSession;
                 m_networkClient.OnConnectionStateChanged += OnConnectionStateChanged;

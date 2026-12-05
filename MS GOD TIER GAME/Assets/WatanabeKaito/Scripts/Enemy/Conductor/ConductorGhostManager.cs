@@ -14,6 +14,8 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
 
     private bool m_battleStartFlag = false; // 戦闘開始フラグ
 
+    public bool WasDefeated => m_battleEndFlag;
+
     private bool m_isUpperFlag = false;
 
     private bool m_battleEndFlag = false; // 戦闘終了フラグ

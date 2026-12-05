@@ -364,6 +364,20 @@ public class BookNetworkServer : MonoBehaviour
         }
     }
 
+    // One reliable visual-only notification per registered book.
+    public void SendTemporaryInk(float seconds)
+    {
+        if (Owner != this) { Owner.SendTemporaryInk(seconds); return; }
+        if (m_isRestartingGame || !m_driver.IsCreated) return;
+        foreach (var pair in m_playerSlots)
+        {
+            if (!pair.Key.IsCreated || m_driver.BeginSend(m_reliablePipeline, pair.Key, out DataStreamWriter writer) != 0) continue;
+            writer.WriteByte((byte)BOOK_MESSAGE_TYPE.TEMPORARY_INK);
+            writer.WriteFloat(seconds);
+            m_driver.EndSend(writer);
+        }
+    }
+
     private uint m_obstacleEvent;
 
     // Compatibility for previous callers: old Rub=1, old Ink=2.

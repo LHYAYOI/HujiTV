@@ -6,12 +6,13 @@ namespace YasudaHaruto
     public sealed class BedroomDoorSpellGate : MonoBehaviour
     {
         [SerializeField, Min(1f)] private float m_stopDistance = 4f;
+        [SerializeField, Min(0.1f)] private float m_departureSeconds = 0.55f;
         private DoorAutoOpen m_door;
         private CartController m_cart;
         private GimmickSplineStop m_stop;
         private TargetableObject m_target;
         private bool m_waiting;
-        private float m_departureSpeed;
+        private bool m_checkedStart;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
@@ -57,18 +58,23 @@ namespace YasudaHaruto
         private void LateUpdate()
         {
             if (m_waiting)
-            {
-                if (m_door.IsOpen)
-                {
-                    m_cart.SetSpeed(Mathf.SmoothStep(0f, m_departureSpeed, m_door.Progress));
-                    if (m_door.Progress >= 1f)
-                        gameObject.SetActive(false);
-                }
                 return;
-            }
 
             Vector3 offset = transform.position - m_cart.transform.position;
             offset.y = 0f;
+            // StageSpline が開始位置を適用した後に判定する。廊下の始点は扉の停止範囲内にある。
+            // そこで開始した場合は出口を開き、寝室側から接近するカートだけを停止させる。
+            if (!m_checkedStart)
+            {
+                m_checkedStart = true;
+                if (offset.sqrMagnitude <= m_stopDistance * m_stopDistance)
+                {
+                    m_door.enabled = true;
+                    m_door.Open();
+                    gameObject.SetActive(false);
+                    return;
+                }
+            }
             if (offset.sqrMagnitude > m_stopDistance * m_stopDistance || m_cart.Speed <= 0f)
                 return;
 
@@ -95,9 +101,12 @@ namespace YasudaHaruto
             m_door.Open();
             m_door.enabled = true;
             m_stop.Move();
-            m_departureSpeed = m_cart.Speed;
             m_cart.SetSpeed(0f);
             m_cart.enabled = true;
+            // 命中を合図に乗車視点へ戻し、扉のアニメーションと並行して通常走行速度まで加速する。
+            CameraManager.Instance?.SwitchCamera("FPSCamera");
+            m_cart.AccelerateCart(m_departureSeconds);
+            gameObject.SetActive(false);
         }
     }
 }

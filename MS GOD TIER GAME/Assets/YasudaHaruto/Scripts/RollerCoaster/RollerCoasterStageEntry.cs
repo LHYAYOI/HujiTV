@@ -19,6 +19,40 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField, Min(.1f)] private float m_exitSpeed = 2.4f;
         private SplineContainer m_exitTunnel;
         private RollerCoasterExitMouth m_exitMouth;
+        private Light m_transferSun;
+        private Quaternion m_originalSunRotation;
+
+        // 出口区間は元コースと方角が異なる。板に触れたフレームで主光も同じだけ回し、
+        // 停車中は光を動かさず、残りの板を通過する距離を使って元の向きへ戻す。
+        private IEnumerator MatchExitLighting(CartController cart, Quaternion transferRotation)
+        {
+            var sun = RenderSettings.sun;
+            if (sun == null || !sun.isActiveAndEnabled)
+                yield break;
+
+            m_transferSun = sun;
+            m_originalSunRotation = sun.transform.rotation;
+            var matchedRotation = transferRotation * m_originalSunRotation;
+            float startDistance = cart.SplineOffset;
+            const float blendDistance = 20f;
+            while (m_transferSun != null && cart.SplineOffset < startDistance + blendDistance)
+            {
+                float progress = Mathf.Clamp01((cart.SplineOffset - startDistance) / blendDistance);
+                sun.transform.rotation = Quaternion.Slerp(matchedRotation, m_originalSunRotation,
+                    Mathf.SmoothStep(0f, 1f, progress));
+                yield return null;
+            }
+            RestoreSun();
+        }
+
+        private void RestoreSun()
+        {
+            if (m_transferSun != null)
+                m_transferSun.transform.rotation = m_originalSunRotation;
+            m_transferSun = null;
+        }
+
+        private void OnDisable() => RestoreSun();
 
         private void Awake()
         {
@@ -96,6 +130,8 @@ namespace YasudaHaruto.RollerCoaster
                 yield return null;
             boards.UseExitBoards(copies);
             m_ride.TransferStageRide(transfer);
+
+            StartCoroutine(MatchExitLighting(cart, transfer.rotation));
 
             // 破片・落下・着地後の再発進は、引き続き元の走行時計で更新する。
             while (story.LandingRecovery < 1f)

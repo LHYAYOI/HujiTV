@@ -44,6 +44,16 @@ public class RuneTraceRealtimeEvaluator
 
     public float CurrentProgress => m_pathLength > 0f ? Mathf.Clamp01(m_currentDistance / m_pathLength) : 0f;
 
+    // Use current progress so backing away from the endpoint does not qualify.
+    public bool IsNearEndOnRelease(Vector2 position, out float distance)
+    {
+        const float minimumProgress = 0.85f;
+        distance = Vector2.Distance(position, m_referencePoints[m_referencePoints.Count - 1]);
+        return CurrentProgress >= minimumProgress && !m_hasFailed
+            && distance <= m_endTolerance + m_distanceTolerance;
+    }
+
+
     public bool IsCompleted => m_isCompleted;
 
     public bool HasFailed => m_hasFailed;

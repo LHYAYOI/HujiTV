@@ -28,6 +28,36 @@ namespace YasudaHaruto.BookValidation
 
         [SerializeField] private BookInventorySettings m_inventorySettings;
         private BookInventory m_inventory;
+        private BookInventory m_otherCatalog;
+        internal bool HasOtherCatalog => m_otherCatalog != null;
+        internal bool CanSwitchCatalog => HasOtherCatalog && CanSelectTab && !BookView.IsClosed;
+
+        // Both inventories stay on the same client. Switching only replaces the rendered spreads,
+        // retaining page instances (and their state) while the other catalog is open.
+        internal void SwitchCatalog()
+        {
+            if (!CanSwitchCatalog)
+                return;
+            var next = m_otherCatalog;
+            m_editing = true;
+            EndCurrentInteraction();
+            m_captureCandidate = next.Pages;
+            if (!BookView.TryApplyInventory(next.BuildVisualPages(next.Pages), 1, false, success =>
+            {
+                if (success)
+                {
+                    m_otherCatalog = m_inventory;
+                    m_inventory = next;
+                }
+                m_captureCandidate = null;
+                m_editing = false;
+            }))
+            {
+                m_captureCandidate = null;
+                m_editing = false;
+                ActivateSpread(BookView.CurrentSpread);
+            }
+        }
         private IReadOnlyList<PageInstance> m_captureCandidate;
 
 
@@ -112,7 +142,8 @@ namespace YasudaHaruto.BookValidation
             m_bookController.GetCurrentRuneImage(m_currentPage.Data.Interaction.RuneImageIndex);
 
 
-        public bool Initialize(PageFactory pageFactory, Func<bool> canEdit = null, PageData[] sessionPages = null)
+        public bool Initialize(PageFactory pageFactory, Func<bool> canEdit = null, PageData[] sessionPages = null,
+            bool separateCatalogs = false)
         {
             if (m_initialized)
             {
@@ -131,6 +162,17 @@ namespace YasudaHaruto.BookValidation
 
             try
             {
+                m_otherCatalog = null;
+                if (separateCatalogs)
+                {
+                    var spells = Array.FindAll(initialPages, page => page != null && page.PageType == PAGE_TYPE.MAGIC);
+                    var guides = Array.FindAll(initialPages, page => page != null && page.PageType == PAGE_TYPE.GUIDE);
+                    if (spells.Length > 0 && guides.Length > 0)
+                    {
+                        m_otherCatalog = new BookInventory(pageFactory, guides, m_firstFixedPage, m_lastFixedPage, MaxPageCount);
+                        initialPages = spells;
+                    }
+                }
                 m_inventory = new BookInventory(pageFactory, initialPages,
                     m_firstFixedPage, m_lastFixedPage, MaxPageCount);
             }
@@ -230,7 +272,7 @@ namespace YasudaHaruto.BookValidation
                 return PAGE_ADD_RESULT.INVALID;
             if (!m_initialized)
                 return PAGE_ADD_RESULT.BUSY;
-            if (m_inventory.Contains(data.PageId))
+            if (m_inventory.Contains(data.PageId) || (m_otherCatalog?.Contains(data.PageId) ?? false))
                 return PAGE_ADD_RESULT.INVALID;
             if (m_editing || m_turningToTab || !m_bookController.IsReady || (m_canEdit != null && !m_canEdit()))
                 return PAGE_ADD_RESULT.BUSY;

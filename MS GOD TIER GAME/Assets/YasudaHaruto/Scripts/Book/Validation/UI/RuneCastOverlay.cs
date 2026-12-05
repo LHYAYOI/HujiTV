@@ -18,6 +18,18 @@ namespace YasudaHaruto.BookValidation
         private float m_radiusRatio, m_shadeOpacity;
         private int? m_pointer;
         private float m_aim;
+        private readonly Image[] m_arrows = new Image[3];
+        private Sprite[] m_frames;
+        private int m_selected = -1;
+        private float m_selectedAt;
+
+        // 判定には静止時の寸法を使う。強調表示の拡大で判定範囲が揺れないようにする。
+        private static Vector2 ArrowCenter(Rect book, int index) =>
+            book.min + Vector2.Scale(book.size, new Vector2(.22f + index * .28f, index == 1 ? .87f : .81f));
+
+        private static float ArrowAngle(int index) => (1 - index) * 35f;
+        private static float ArrowHeight(Rect book, bool selected = false) =>
+            Mathf.Min(book.height * .36f, book.width * .345f) * (selected ? 1.25f : 1.12f);
 
         public Vector2 Center => m_book() is Rect book ? book.min + Vector2.Scale(book.size, m_origin) : Vector2.zero;
         public float Radius => (m_book()?.height ?? 0f) * m_radiusRatio;
@@ -47,6 +59,18 @@ namespace YasudaHaruto.BookValidation
             m_shadeGraphic.canvasRenderer.cullTransparentMesh = false;
             m_shadeGraphic.SetShade(0f);
 
+            m_frames = Resources.LoadAll<Sprite>("RuneSpell/DirectionFrames");
+            Array.Sort(m_frames, (a, b) => string.CompareOrdinal(a.name, b.name));
+            for (int i = 0; i < m_arrows.Length; i++)
+            {
+                var arrow = new GameObject(((MAGIC_CAST_DIRECTION)i).ToString(), typeof(RectTransform)).AddComponent<Image>();
+                arrow.rectTransform.SetParent(transform, false);
+                arrow.raycastTarget = false;
+                arrow.preserveAspect = true;
+                arrow.gameObject.SetActive(false);
+                m_arrows[i] = arrow;
+            }
+
             Shader shader = Resources.Load<Shader>("RuneSpell/RuneCastComposite");
             if (shader != null)
             {
@@ -68,6 +92,7 @@ namespace YasudaHaruto.BookValidation
             float progress = effect != null && effect.IsVisible ? effect.GatherProgress : 1f;
             float fade = Mathf.SmoothStep(0f, 1f, (progress - 0.12f) / 0.65f);
             m_shadeGraphic.SetShade(m_shadeOpacity * fade);
+            RefreshArrows(book, fade);
             if (m_shadeMaterial == null)
                 return;
 
@@ -75,10 +100,57 @@ namespace YasudaHaruto.BookValidation
             Rect bounds = shadeRect.rect;
             if (bounds.width <= 0f || bounds.height <= 0f)
                 return;
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(shadeRect, book.center, null, out Vector2 center);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(shadeRect, Center, null, out Vector2 center);
             m_shadeMaterial.SetVector("_Vignette", new Vector4(
                 (center.x - bounds.xMin) / bounds.width, (center.y - bounds.yMin) / bounds.height,
-                book.width * 0.53f / bounds.width, book.height * 0.60f / bounds.height));
+                book.height * 0.25f / bounds.width, book.height * 0.25f / bounds.height));
+        }
+
+        private bool HasArrow(int index) => m_controller.UsesThreeDirections ||
+            (m_controller.CastsInPlace && index == (int)MAGIC_CAST_DIRECTION.CENTER);
+
+        private void RefreshArrows(Rect book, float fade)
+        {
+            for (int i = 0; i < m_arrows.Length; i++)
+            {
+                var arrow = m_arrows[i];
+                bool visible = HasArrow(i) && m_frames.Length > 0 && fade > 0f;
+                arrow.gameObject.SetActive(visible);
+                if (!visible) continue;
+                bool selected = i == m_selected;
+                int frame = selected ? Mathf.FloorToInt((Time.unscaledTime - m_selectedAt) * 24f) % m_frames.Length : 0;
+                arrow.sprite = m_frames[frame];
+                arrow.color = selected ? new Color(1f, .9f, .28f, fade) : new Color(1f, 1f, 1f, .8f * fade);
+                var rect = arrow.rectTransform;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, ArrowCenter(book, i), null, out var local);
+                rect.anchoredPosition = local;
+                float height = ArrowHeight(book, selected);
+                rect.sizeDelta = new Vector2(height * arrow.sprite.rect.width / arrow.sprite.rect.height, height);
+                rect.localRotation = Quaternion.Euler(0f, 0f, ArrowAngle(i));
+            }
+        }
+
+        private void SelectAt(Rect book, Vector2 rune)
+        {
+            int hit = -1;
+            float nearest = float.PositiveInfinity;
+            if (m_frames.Length > 0)
+            {
+                float height = ArrowHeight(book);
+                // 連番画像の透明な余白を除いた矢印と、移動中のルーンの円が重なるかを調べる。
+                Vector2 half = new Vector2(height * .21f, height * .35f);
+                for (int i = 0; i < m_arrows.Length; i++)
+                {
+                    if (!HasArrow(i)) continue;
+                    Vector2 offset = Quaternion.Euler(0f, 0f, -ArrowAngle(i)) * (rune - ArrowCenter(book, i));
+                    Vector2 outside = Vector2.Max(Vector2.zero, new Vector2(Mathf.Abs(offset.x), Mathf.Abs(offset.y)) - half);
+                    if (outside.sqrMagnitude > Radius * Radius || offset.sqrMagnitude >= nearest) continue;
+                    hit = i;
+                    nearest = offset.sqrMagnitude;
+                }
+            }
+            if (hit != m_selected) m_selectedAt = Time.unscaledTime;
+            m_selected = hit;
         }
 
         public void OnPointerDown(PointerEventData data)
@@ -95,8 +167,9 @@ namespace YasudaHaruto.BookValidation
             if (!(m_book() is Rect book) || book.width <= 0f || book.height <= 0f) return;
             Vector2 center = book.min + Vector2.Scale(book.size, m_origin);
             Vector2 position = pointer + m_grabOffset;
-            position.x = m_controller.UsesThreeDirections ? Mathf.Clamp(position.x, book.xMin, book.xMax) : center.x;
+            position.x = (m_controller.UsesThreeDirections || m_controller.CastsInPlace) ? Mathf.Clamp(position.x, book.xMin, book.xMax) : center.x;
             position.y = Mathf.Clamp(position.y, book.yMin, book.yMax);
+            SelectAt(book, position);
             float aim = Mathf.InverseLerp(book.xMin, book.xMax, position.x);
             m_view?.SetSpellDrag(position - center);
             if (force || !Mathf.Approximately(aim, m_aim))
@@ -113,11 +186,14 @@ namespace YasudaHaruto.BookValidation
         {
             if (m_pointer != data.pointerId) return;
             Move(data.position, false);
+            if ((m_controller.UsesThreeDirections || m_controller.CastsInPlace) && m_selected < 0)
+            {
+                Cancel(animateReturn: true);
+                return;
+            }
+            var direction = m_controller.UsesThreeDirections ? (MAGIC_CAST_DIRECTION)m_selected : MAGIC_CAST_DIRECTION.CENTER;
             m_pointer = null;
-            // 既存の発射先にも互換の方向を渡す。PCが取得する照準値は丸めない。
-            var direction = m_aim < 1f / 3f ? MAGIC_CAST_DIRECTION.LEFT :
-                m_aim > 2f / 3f ? MAGIC_CAST_DIRECTION.RIGHT : MAGIC_CAST_DIRECTION.CENTER;
-            m_controller.ConfirmCast(m_controller.UsesThreeDirections ? direction : MAGIC_CAST_DIRECTION.CENTER);
+            m_controller.ConfirmCast(direction);
             Hide();
         }
 
@@ -126,15 +202,21 @@ namespace YasudaHaruto.BookValidation
             if (!focused) Cancel();
         }
 
-        private void Cancel()
+        private void Cancel(bool animateReturn = false)
         {
             if (!m_pointer.HasValue) return;
             m_pointer = null;
+            m_selected = -1;
+            m_controller.SetAimPosition(.5f);
             m_controller.CancelCastGesture();
-            m_view?.CancelSpellDrag();
+            m_view?.CancelSpellDrag(animateReturn);
         }
 
-        private void OnDisable() => Cancel();
+        private void OnDisable()
+        {
+            Cancel();
+            m_selected = -1;
+        }
 
         private void OnDestroy()
         {

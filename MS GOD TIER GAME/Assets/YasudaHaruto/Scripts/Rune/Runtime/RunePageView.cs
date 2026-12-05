@@ -59,7 +59,7 @@ public class RunePageView : MonoBehaviour, IRuneTraceView, IRuneTraceFeedbackVie
 
     public void SetSpellDrag(Vector2 offset) => m_spellEffect?.SetDrag(offset);
 
-    public void CancelSpellDrag() => m_spellEffect?.CancelDrag();
+    public void CancelSpellDrag(bool animateReturn = false) => m_spellEffect?.CancelDrag(animateReturn);
 
     public void LaunchCast(MAGIC_CAST_DIRECTION direction) => m_spellEffect?.Launch(direction);
 

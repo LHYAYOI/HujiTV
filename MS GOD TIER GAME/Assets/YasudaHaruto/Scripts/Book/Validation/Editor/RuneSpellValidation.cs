@@ -270,8 +270,8 @@ namespace YasudaHaruto.BookValidation.Editor
                         var surface = s_overlay.GetComponentInChildren<RuneCastGuideGraphic>();
                         Require(surface && surface.color.a > 0.5f && surface.raycastTarget &&
                             surface.material.IsKeywordEnabled("RUNE_VIGNETTE") &&
-                            s_overlay.GetComponentsInChildren<Image>().Length == 0,
-                            "Aim dims the background without direction arrows");
+                            s_overlay.GetComponentsInChildren<Image>().Length == 3,
+                            "Spotlight and three directional arrows are visible");
                         var book = UnityEngine.Object.FindFirstObjectByType<BookGameDragInput>().GetBookScreenRect().Value;
                         float aim = -1f;
                         int aimUpdates = 0;
@@ -305,19 +305,47 @@ namespace YasudaHaruto.BookValidation.Editor
                         finally { s_controller.AimPositionChanged -= OnAim; }
                         break;
                     case 8:
+                        s_overlay.OnPointerUp(Pointer(s_pointer));
+                        Require(!s_effect.IsReady && Vector2.Distance(s_effect.Center, s_pointer) < .1f,
+                            "Return begins at release position");
+                        s_effect.Advance(.1f);
+                        float distanceHome = Vector2.Distance(s_effect.Center, s_home);
+                        Require(distanceHome > .1f && distanceHome < Vector2.Distance(s_pointer, s_home) &&
+                            !s_controller.TryBeginCast(), "Rune moves toward home before it can be grabbed again");
+                        s_effect.Advance(.2f);
+                        Require(s_castCount == 0 && s_effect.IsReady && Vector2.Distance(s_effect.Center, s_home) < .1f,
+                            "Releasing outside every arrow returns the completed rune for another attempt");
+                        s_overlay.OnPointerDown(Pointer(s_home));
+                        var left = s_overlay.GetComponentsInChildren<Image>()[0];
+                        s_pointer = left.rectTransform.position;
+                        s_overlay.OnDrag(Pointer(s_pointer));
+                        s_effect.Advance(.2f);
                         Capture("04-aim");
                         break;
                     case 9:
                         s_overlay.OnPointerUp(Pointer(s_pointer));
                         Require(s_effect.IsFlying && s_castCount == 1 && s_lastDirection == MAGIC_CAST_DIRECTION.LEFT &&
                             Vector2.Distance((Vector2)Get(s_effect, "m_launchStart"), s_pointer) < .1f,
-                            "Release fires once in the X direction from the dragged rune");
+                            "Release over the left arrow fires once from the dragged rune");
                         Require(!s_overlay.gameObject.activeSelf, "Input surface closes on release");
                         Capture("05-flight");
                         break;
                     case 10:
                         s_effect.Advance(s_settings.FlightDuration);
                         Require(!s_effect.IsVisible, "Flight clears the visual at the end");
+                        for (int index = 1; index <= 2; index++)
+                        {
+                            Complete();
+                            s_controller.EndStroke();
+                            s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + .01f);
+                            s_overlay.gameObject.SetActive(true);
+                            s_overlay.OnPointerDown(Pointer(s_home));
+                            var target = s_overlay.GetComponentsInChildren<Image>(true)[index].rectTransform.position;
+                            s_overlay.OnPointerUp(Pointer(target));
+                            Require(s_lastDirection == (MAGIC_CAST_DIRECTION)index && s_castCount == index + 1,
+                                "Final release position selects " + (MAGIC_CAST_DIRECTION)index);
+                            s_effect.Advance(s_settings.FlightDuration);
+                        }
                         Complete();
                         s_controller.EndStroke();
                         s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + 0.01f);
@@ -382,32 +410,51 @@ namespace YasudaHaruto.BookValidation.Editor
 
         private static void CheckInstantCast()
         {
-            var magic = ScriptableObject.CreateInstance<MagicData>();
+            Rect book = UnityEngine.Object.FindFirstObjectByType<BookGameDragInput>().GetBookScreenRect().Value;
+            var magic = AssetDatabase.LoadAssetAtPath<MagicData>("Assets/YasudaHaruto/Data/Magic/LightMagic.asset");
+            Require(magic && magic.CastType == MAGIC_CAST_TYPE.INSTANT, "Light uses instant activation");
+            var original = (Func<MagicData>)Get(s_view, "m_spellMagic");
+            var field = typeof(RunePageView).GetField("m_spellMagic", BindingFlags.Instance | BindingFlags.NonPublic);
             try
             {
-                var serialized = new SerializedObject(magic);
-                serialized.FindProperty("m_castType").intValue = (int)MAGIC_CAST_TYPE.INSTANT;
-                serialized.ApplyModifiedPropertiesWithoutUndo();
-                Require(magic.CastType == MAGIC_CAST_TYPE.INSTANT, "MagicData exposes the configured cast type");
-                s_effect.Play(s_rune.TraceData.Strokes, new Rect(0f, 0f, 100f, 100f),
-                    () => new Rect(0f, 0f, Screen.width, Screen.height), () => new Vector2(0.5f, 0.39f),
-                    s_settings, Color.white, 2f, 45f, magic);
-                s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + 0.01f);
-                Vector2 home = s_effect.Center;
-                s_effect.SetDrag(Vector2.up * 200f);
-                s_effect.Advance(0.2f);
-                Require(Get(s_effect, "m_preview") == null && (s_effect.Center - home).sqrMagnitude < 0.01f,
-                    "Instant cast keeps the rune in place without a bullet preview");
-                s_effect.Launch(MAGIC_CAST_DIRECTION.CENTER);
-                s_view.BeginTrace(s_rune);
-                Require(s_effect.IsActivating && !s_effect.IsFlying, "Instant activation survives the trace reset without flying");
-                s_effect.Advance(0.1f);
-                Require((s_effect.Center - home).sqrMagnitude < 0.01f, "Instant activation stays at its origin");
-                s_effect.Advance(0.2f);
-                Require(!s_effect.IsVisible, "Instant activation finishes and hides");
+                field.SetValue(s_view, (Func<MagicData>)(() => magic));
+                int before = s_castCount;
+                Complete(MAGIC_AIM_TYPE.IN_PLACE);
+                s_controller.EndStroke();
+                Require(s_castCount == before, "Finishing the rune does not activate the light");
+                s_effect.Advance(s_settings.FloatDuration + s_settings.GatherDuration + .01f);
+                s_overlay.gameObject.SetActive(true);
+                s_overlay.SendMessage("LateUpdate");
+                var arrows = s_overlay.GetComponentsInChildren<Image>();
+                Require(arrows.Length == 1 && arrows[0].name == MAGIC_CAST_DIRECTION.CENTER.ToString(),
+                    "Only the upper confirmation arrow is visible");
+                Vector2 home = s_overlay.Center;
+                Vector2 side = book.min + Vector2.Scale(book.size, new Vector2(.22f, .81f));
+                s_overlay.OnPointerDown(Pointer(home));
+                s_effect.Advance(.2f);
+                var preview = ((RuneBulletPreview)Get(s_effect, "m_preview"));
+                Require(preview && preview.gameObject.activeSelf && !((RuneLineGraphic)Get(s_effect, "m_trace")).enabled,
+                    "Touching the instant rune shows its bullet before dragging");
+                s_overlay.OnDrag(Pointer(side));
+                s_effect.Advance(.1f);
+                Require(Vector2.Distance(s_effect.Center, side) < .1f, "Instant rune follows the finger");
+                s_overlay.OnPointerUp(Pointer(side));
+                s_effect.Advance(.3f);
+                Require(s_castCount == before && s_effect.IsReady, "Side release returns the instant rune without casting");
+                Vector2 top = book.min + Vector2.Scale(book.size, new Vector2(.5f, .87f));
+                s_overlay.OnPointerDown(Pointer(home));
+                s_overlay.OnDrag(Pointer(top));
+                s_effect.Advance(.1f);
+                Require(s_castCount == before, "Holding over the upper arrow waits for release");
+                s_overlay.OnPointerUp(Pointer(top));
+                s_overlay.OnPointerUp(Pointer(top));
+                Require(s_castCount == before + 1 && s_lastDirection == MAGIC_CAST_DIRECTION.NONE &&
+                    s_effect.IsActivating && Vector2.Distance(s_effect.Center, top) < .1f,
+                    "Upper release activates once without firing a directional projectile");
             }
-            finally { UnityEngine.Object.Destroy(magic); }
+            finally { field.SetValue(s_view, original); }
         }
+
 
         private static void Finish()
         {

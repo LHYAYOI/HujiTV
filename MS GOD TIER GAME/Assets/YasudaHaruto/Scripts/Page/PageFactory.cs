@@ -73,7 +73,9 @@ public class PageFactory
                     return null;
                 }
 
-                return new RuneTraceInteraction(data.RuneData, m_runeTraceController, m_inputController, castCommand, action.MagicData.AimType);
+                // Instant spells use the upper arrow as confirmation without selecting a world target.
+                var aim = action.MagicData.CastType == MAGIC_CAST_TYPE.INSTANT ? MAGIC_AIM_TYPE.IN_PLACE : action.MagicData.AimType;
+                return new RuneTraceInteraction(data.RuneData, m_runeTraceController, m_inputController, castCommand, aim);
 
             case PAGE_INTERACTION_TYPE.NONE:
             default:

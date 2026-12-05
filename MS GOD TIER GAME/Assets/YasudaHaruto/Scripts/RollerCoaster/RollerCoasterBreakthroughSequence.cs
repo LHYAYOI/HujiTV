@@ -223,6 +223,7 @@ namespace YasudaHaruto.RollerCoaster
 #if UNITY_EDITOR
         public void Configure(Barrier[] barriers, float extension)
         {
+            m_exitBoards = null;
             m_barriers = barriers;
             m_straightExtension = extension;
             m_intactPositions = null;

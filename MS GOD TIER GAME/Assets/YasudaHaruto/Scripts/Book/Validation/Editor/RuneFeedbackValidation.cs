@@ -82,19 +82,19 @@ namespace YasudaHaruto.BookValidation.Editor
                 controller.EndStroke();
                 Require(fake.Failures == 1 && controller.CanBeginStroke,
                     "Release resets attempt without replaying failure");
-                controller.BeginStroke(new Vector2(0.8f, 0.8f));
-                Require(fake.Failures == 2, "Invalid start shows failure");
+                Require(!controller.BeginStroke(new Vector2(0.8f, 0.8f)) && fake.Failures == 1,
+                    "A touch away from endpoints stays available for page turning");
                 controller.EndStroke();
                 controller.BeginStroke(start);
                 controller.AddPoint(new Vector2(0.2f, 0.5f));
                 controller.EndStroke();
-                Require(fake.Failures == 3, "Early release shows failure");
+                Require(fake.Failures == 2, "Early release shows failure");
                 controller.Cancel();
                 Require(controller.State == RUNE_TRACE_STATE.INACTIVE, "Cancel ends tracing");
                 controller.BeginTrace(rune, MAGIC_AIM_TYPE.NONE);
                 controller.BeginStroke(start);
                 controller.AddPoint(end);
-                Require(controller.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE && fake.Failures == 3,
+                Require(controller.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE && fake.Failures == 2,
                     "Accurate completed rune waits for a cast gesture");
                 Require(fake.Completions == 1, "Completion effect fires on full rune completion only");
                 int repeatCasts = 0;
@@ -113,6 +113,23 @@ namespace YasudaHaruto.BookValidation.Editor
                     }
                 }
                 controller.Cancel();
+                foreach (bool reverse in new[] { false, true })
+                {
+                    Vector2 first = reverse ? end : start;
+                    Vector2 last = reverse ? start : end;
+                    controller.BeginTrace(rune);
+                    controller.BeginStroke(first);
+                    controller.EndStroke(Vector2.Lerp(first, last, .55f));
+                    Require(controller.CanBeginStroke && !controller.IsAwaitingCast, "Half a stroke cannot complete on release");
+                    controller.BeginStroke(first);
+                    Vector2 nearEnd = Vector2.Lerp(first, last, .93f);
+                    controller.AddPoint(nearEnd);
+                    Require(controller.State == RUNE_TRACE_STATE.DRAWING, "Near-end grace waits for release");
+                    controller.EndStroke(nearEnd);
+                    Require(controller.State == RUNE_TRACE_STATE.WAITING_CAST_START,
+                        "Near-end release completes the rune in either direction");
+                    controller.Cancel();
+                }
                 CheckGraphics(rune);
                 CheckCastGuide(rune, start, end);
                 CheckCompletionTiming(start, end);
@@ -126,23 +143,25 @@ namespace YasudaHaruto.BookValidation.Editor
 
         private static void CheckCompletionTiming(Vector2 start, Vector2 end)
         {
+            Vector2 top = new Vector2(end.x, .9f);
             RuneData rune = ScriptableObject.CreateInstance<RuneData>();
             rune.TraceData.SetStrokes(new List<RuneStrokeData>
             {
                 new RuneStrokeData(new[] { start, end }),
-                new RuneStrokeData(new[] { start, end })
+                new RuneStrokeData(new[] { top, end })
             });
             var fake = new TraceView();
             var controller = new RuneTraceController(fake);
             try
             {
                 controller.BeginTrace(rune);
-                controller.BeginStroke(start);
-                controller.AddPoint(end);
+                controller.BeginStroke(end);
+                controller.AddPoint(top);
                 Require(fake.Completions == 0, "Completing one stroke does not finish a multi-stroke rune");
                 controller.EndStroke();
-                controller.BeginStroke(start);
-                controller.AddPoint(end);
+                Require(!controller.BeginStroke(top), "Completed stroke cannot be counted twice");
+                controller.BeginStroke(end);
+                controller.AddPoint(start);
                 Require(fake.Completions == 1 && controller.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE,
                     "Last stroke triggers completion effect before finger release");
                 controller.AddPoint(end);
@@ -201,10 +220,12 @@ namespace YasudaHaruto.BookValidation.Editor
                     data.position = new Vector2(i * 400f, overlay.Center.y);
                     overlay.OnDrag(data);
                     Require(Mathf.Approximately(aim, i * .5f), "Normalized coordinate at left, center or right edge");
+                    data.position = new Vector2(800f * (.22f + i * .28f), 600f * (i == 1 ? .87f : .81f));
+                    overlay.OnDrag(data);
                     overlay.OnPointerUp(data);
                     overlay.OnPointerUp(data);
                     Require(casts == i + 1 && (int)lastDirection == i && controller.CanBeginStroke,
-                        "Horizontal aim releases exactly once: " + i);
+                        "Releasing on the selected arrow casts exactly once: " + i);
                 }
                 controller.BeginTrace(rune);
                 controller.BeginStroke(start);
@@ -219,8 +240,8 @@ namespace YasudaHaruto.BookValidation.Editor
                 overlay.gameObject.SetActive(true);
                 overlay.OnPointerDown(data);
                 overlay.OnPointerUp(data);
-                Require(controller.CanBeginStroke && fake.Failures == 0 && casts == 4,
-                    "Touch and release at center casts once");
+                Require(controller.State == RUNE_TRACE_STATE.WAITING_CAST_START && fake.Failures == 0 && casts == 3,
+                    "Releasing at the rune origin allows another attempt");
                 controller.Cancel();
                 Require(!controller.IsAwaitingCast, "Cancel clears aim wait");
             }
