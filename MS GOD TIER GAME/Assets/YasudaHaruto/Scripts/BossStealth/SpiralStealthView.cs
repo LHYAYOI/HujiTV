@@ -11,7 +11,7 @@ namespace YasudaHaruto
         private bool fog;
         private FogMode mode;
         private Color color;
-        private float density, shakeUntil;
+        private float fogStart, fogEnd, shakeUntil;
         private bool initialized;
 
         public void Begin()
@@ -19,11 +19,13 @@ namespace YasudaHaruto
             fog = RenderSettings.fog;
             mode = RenderSettings.fogMode;
             color = RenderSettings.fogColor;
-            density = RenderSettings.fogDensity;
+            fogStart = RenderSettings.fogStartDistance;
+            fogEnd = RenderSettings.fogEndDistance;
             RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(.012f, .012f, .022f);
-            RenderSettings.fogDensity = .087f;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(.008f, .008f, .012f);
+            RenderSettings.fogStartDistance = 5f;
+            RenderSettings.fogEndDistance = 21f;
             view = new GameObject("Staircase rider camera").AddComponent<CinemachineCamera>();
             view.transform.SetParent(transform, true);
             view.Priority = 1000;
@@ -32,6 +34,11 @@ namespace YasudaHaruto
             view.Lens = lens;
             initialized = true;
         }
+
+        public void SetFarFog(float distanceWeight) =>
+            // 手前5mは透明に保ち、吹き抜けの奥だけ、数秒かけて霧の厚みを変える。
+            RenderSettings.fogEndDistance = Mathf.MoveTowards(RenderSettings.fogEndDistance,
+                Mathf.Lerp(21f, 14f, distanceWeight), Time.deltaTime * 1.5f);
 
         private const float ShakeSeconds = 1.15f;
         private const float DustEmissionSeconds = 2.5f;
@@ -138,9 +145,11 @@ namespace YasudaHaruto
         {
             Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
             Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * .85f;
-            Vector3 gaze = Vector3.ProjectOnPlane(focus - position, Vector3.up).normalized
-                + Vector3.ProjectOnPlane(rider.forward, Vector3.up) * .08f;
-            gaze.y = Mathf.Clamp((focus.y - position.y) / Mathf.Max(1f, Vector3.ProjectOnPlane(focus - position, Vector3.up).magnitude), -1.15f, 1.2f) * lookWeight;
+            Vector3 towardBoss = Vector3.ProjectOnPlane(focus - position, Vector3.up).normalized;
+            Vector3 tangent = Vector3.ProjectOnPlane(rider.forward, Vector3.up).normalized;
+            Vector3 gaze = Vector3.Lerp(tangent + inward * .25f, towardBoss + tangent * .08f, lookWeight);
+            gaze.y = Mathf.Lerp(-.24f, Mathf.Clamp((focus.y - position.y) /
+                Mathf.Max(1f, Vector3.ProjectOnPlane(focus - position, Vector3.up).magnitude), -1.15f, 1.2f), lookWeight);
             float shake = Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds);
             view.transform.position = position + shake * (rider.right * (.18f * Mathf.Sin(Time.time * 43f)) + Vector3.up * (.12f * Mathf.Sin(Time.time * 32f)));
             var rotation = Quaternion.LookRotation(gaze) * Quaternion.Euler(0f, 0f, shake * 3.5f * Mathf.Sin(Time.time * 22f));
@@ -155,7 +164,8 @@ namespace YasudaHaruto
             RenderSettings.fog = fog;
             RenderSettings.fogMode = mode;
             RenderSettings.fogColor = color;
-            RenderSettings.fogDensity = density;
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
         }
     }
 }

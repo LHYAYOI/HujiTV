@@ -18,5 +18,7 @@ public enum MAGIC_TYPE
     THROW_BALL,
     THROW_MAKURA,
     WATER,
-    EXTINGUISH,
+    DARK,
+    TAKE,
+    TOOTH,
 }

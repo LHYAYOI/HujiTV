@@ -214,12 +214,13 @@ public class RuneTraceController
     public void EndStroke(Vector2 releasePosition)
     {
         AddPoint(releasePosition);
-        if (m_state == RUNE_TRACE_STATE.DRAWING && m_currentStroke.Count > 1)
+        if (m_state == RUNE_TRACE_STATE.DRAWING)
         {
             float closestEnd = float.PositiveInfinity;
             foreach (var candidate in m_candidates)
             {
-                if (candidate.evaluator.IsNearEndOnRelease(releasePosition, out float distance) && distance < closestEnd)
+                if ((m_currentStroke.Count > 1 || candidate.evaluator.IsTap) &&
+                    candidate.evaluator.IsNearEndOnRelease(releasePosition, out float distance) && distance < closestEnd)
                 {
                     (m_strokeIndex, m_evaluator) = candidate;
                     closestEnd = distance;

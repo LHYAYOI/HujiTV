@@ -30,6 +30,7 @@ namespace YasudaHaruto
         private Vector3 previousPosition;
         private float approachLength;
         private SpiralPortraitPatrol m_patrol;
+        private SpiralStealthLighting m_lighting;
 
         private void Start()
         {
@@ -41,6 +42,12 @@ namespace YasudaHaruto
         {
             if (server) server.CastMagicReceived -= OnCast;
             server = null;
+            if (m_lighting) m_lighting.enabled = false;
+        }
+
+        private void OnEnable()
+        {
+            if (IsRunning && m_lighting) m_lighting.enabled = true;
         }
 
         private void LateUpdate()
@@ -73,17 +80,24 @@ namespace YasudaHaruto
                 StartCoroutine(HandOff());
                 return;
             }
-            if (m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, lantern.enabled, Time.deltaTime))
-                OnDiscovered();
-            view.Aim(cart.transform, portrait.transform.position, m_patrol.LookWeight, false);
-        }
-
-        private void OnDiscovered()
-        {
-            portrait.StartRampage();
-            if (server) server.SendTemporaryInk(inkSeconds);
-            view.Shake(fallingDust);
-            if (damageScreen) damageScreen.DoDamageScreen();
+            bool wasIntroduction = m_patrol.IsIntroduction;
+            var reaction = m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, lantern.enabled, Time.deltaTime);
+            if (reaction != SpiralPortraitPatrol.Reaction.NONE)
+            {
+                portrait.StartRampage();
+                view.Shake(fallingDust);
+                if (reaction == SpiralPortraitPatrol.Reaction.DISCOVERED)
+                {
+                    if (server) server.SendTemporaryInk(inkSeconds);
+                    m_lighting.ShowDamage();
+                }
+            }
+            if (wasIntroduction && !m_patrol.IsIntroduction) SetLit(lantern.enabled);
+            m_lighting.UpdateFeedback(lantern.enabled, m_patrol.WarningWeight, Time.deltaTime);
+            view.SetFarFog(m_patrol.FarFogWeight);
+            Vector3 focus = portrait.transform.position;
+            focus.y = m_patrol.PatrolAltitude(cart.transform.position.y + 1.45f);
+            view.Aim(cart.transform, focus, m_patrol.LookWeight, false);
         }
 
         [ContextMenu("Play Mode / 階段上から開始")]
@@ -102,6 +116,8 @@ namespace YasudaHaruto
             m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * 1.45f);
             view = gameObject.AddComponent<SpiralStealthView>();
             view.Begin();
+            m_lighting = gameObject.AddComponent<SpiralStealthLighting>();
+            m_lighting.Begin(damageScreen);
             view.Aim(cart.transform, portrait.transform.position, m_patrol.LookWeight, true);
             SetLit(true);
         }
@@ -111,6 +127,8 @@ namespace YasudaHaruto
             IsRunning = false;
             IsCleared = true;
             cart.SetSpeed(0f);
+            lantern.enabled = false;
+            m_lighting.enabled = false;
             Vector3 focus = portrait.transform.position;
             focus.y = cart.transform.position.y + 1.5f;
             portrait.gameObject.SetActive(false);
@@ -142,7 +160,8 @@ namespace YasudaHaruto
         private void SetLit(bool lit)
         {
             lantern.enabled = lit;
-            cart.SetSpeed(lit ? rideSpeed : 0f);
+            // 導入中も呪文で明暗を切り替えられる。退避開始時に最後の灯りの状態で発進する。
+            cart.SetSpeed(lit && !m_patrol.IsIntroduction ? rideSpeed : 0f);
         }
     }
 }

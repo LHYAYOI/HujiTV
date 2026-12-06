@@ -8,6 +8,10 @@ namespace YasudaHaruto
 
         [SerializeField] private Transform leftEye, rightEye;
         [SerializeField] private Material eyeGlint;
+        [SerializeField, Min(0f), Tooltip("浮遊の中心から上下それぞれに動く距離（m）")]
+        private float m_hoverAmplitude = .5f;
+        [SerializeField, Min(.1f), Tooltip("上下に一往復する時間（秒）")]
+        private float m_hoverPeriod = 2.4f;
         private Transform leftGlint, rightGlint;
         private Quaternion leftRest, rightRest;
         private Vector3 shaftCenter;
@@ -71,7 +75,8 @@ namespace YasudaHaruto
             if (facing.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(facing);
             float t = Time.time;
             float anger = Mathf.Clamp01((angryUntil - t) * 3f);
-            transform.position = center + Vector3.up * (.18f * Mathf.Sin(t * 2f) + anger * .4f * Mathf.Abs(Mathf.Sin(t * 12f)))
+            float hover = m_hoverAmplitude * Mathf.Sin(t * (2f * Mathf.PI / m_hoverPeriod));
+            transform.position = center + Vector3.up * (hover + anger * .4f * Mathf.Abs(Mathf.Sin(t * 12f)))
                 + transform.right * (.08f * Mathf.Sin(t) + anger * .28f * Mathf.Sin(t * 15f));
             transform.Rotate(0f, 0f, anger * 10f * Mathf.Sin(t * 13f));
             leftEye.rotation = Quaternion.AngleAxis(scan * 28f, transform.up) * leftEye.parent.rotation * leftRest;
