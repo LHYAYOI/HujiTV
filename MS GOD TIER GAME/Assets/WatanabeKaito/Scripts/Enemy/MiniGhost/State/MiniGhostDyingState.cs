@@ -4,27 +4,27 @@ using UnityEngine;
 
 public class MiniGhostDyingState : MiniGhostState
 {
-    [Header("k¬‚É‚©‚©‚éŠÔi•bj")]
+    [Header("ç¸®å°ã«ã‹ã‹ã‚‹æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_shrinkDuration = 2.0f;
 
-    [Header("k¬‚©‚çƒp[ƒeƒBƒNƒ‹‚ªÄ¶‚³‚ê‚é‚Ü‚Å‚ÌŠÔi•bj")]
+    [Header("ç¸®å°ã‹ã‚‰ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ãŒå†ç”Ÿã•ã‚Œã‚‹ã¾ã§ã®æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_particleDelay = 1.0f;
 
-    [Header("ƒp[ƒeƒBƒNƒ‹‚ÌÄ¶ŠÔi•bj")]
+    [Header("ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®å†ç”Ÿæ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_particleDuration = 1.0f;
 
-    [Header("ƒp[ƒeƒBƒNƒ‹")]
+    [Header("ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«")]
     [SerializeField] private GameObject m_deathParticle;
 
-    [Header("ƒp[ƒeƒBƒNƒ‹‚ÌÄ¶ˆÊ’u‚ÌƒIƒtƒZƒbƒg")]
+    [Header("ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®å†ç”Ÿä½ç½®ã®ã‚ªãƒ•ã‚»ãƒƒãƒˆ")]
     [SerializeField] private Transform m_particleOffsetTransform;
 
-    private GameObject m_spawnedDeathParticle;  // ¶¬‚³‚ê‚½ƒp[ƒeƒBƒNƒ‹‚ÌQÆ
+    private GameObject m_spawnedDeathParticle;  // ç”Ÿæˆã•ã‚ŒãŸãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®å‚ç…§
 
-    private Animator m_animator;    // AnimatorƒRƒ“ƒ|[ƒlƒ“ƒg
-    private Coroutine m_shrinkCoroutine;    // Às’†‚Ìk¬ƒRƒ‹[ƒ`ƒ“
+    private Animator m_animator;    // Animatorã‚³ãƒ³ãƒãƒ¼ãƒãƒ³ãƒˆ
+    private Coroutine m_shrinkCoroutine;    // å®Ÿè¡Œä¸­ã®ç¸®å°ã‚³ãƒ«ãƒ¼ãƒãƒ³
 
-    private bool m_isParticlePlayed = false; // ƒp[ƒeƒBƒNƒ‹Ä¶Ï‚İƒtƒ‰ƒO
+    private bool m_isParticlePlayed = false; // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«å†ç”Ÿæ¸ˆã¿ãƒ•ãƒ©ã‚°
 
     public override void InitializeState(MiniGhostEnemy owner)
     {
@@ -36,7 +36,7 @@ public class MiniGhostDyingState : MiniGhostState
     {
         m_owner.GetTargetableObject().SetTargetable(false);
 
-        if (m_animator != null)
+        if (m_animator != null && !m_owner.SkipDeadAnimationOnDyingFlag)
         {
             m_animator.SetBool("bDead", true);
         }
@@ -48,7 +48,7 @@ public class MiniGhostDyingState : MiniGhostState
 
         m_shrinkCoroutine = StartCoroutine(ShrinkCoroutine());
 
-        // Œ³‚Ìƒ}ƒeƒŠƒAƒ‹‚©‚ç“§–¾ƒ}ƒeƒŠƒAƒ‹‚ÉØ‚è‘Ö‚¦‚é
+        // å…ƒã®ãƒãƒ†ãƒªã‚¢ãƒ«ã‹ã‚‰é€æ˜ãƒãƒ†ãƒªã‚¢ãƒ«ã«åˆ‡ã‚Šæ›¿ãˆã‚‹
         StartCoroutine(m_owner.SwitchMaterialBlendCoroutine(0, 1));
     }
 
@@ -62,7 +62,7 @@ public class MiniGhostDyingState : MiniGhostState
     }
 
 
-    // k¬‚ÌƒRƒ‹[ƒ`ƒ“
+    // ç¸®å°ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³
     private IEnumerator ShrinkCoroutine()
     {
         Vector3 originalScale = m_owner.transform.localScale;
@@ -71,6 +71,7 @@ public class MiniGhostDyingState : MiniGhostState
         if (m_shrinkDuration <= 0f)
         {
             m_owner.transform.localScale = Vector3.zero;
+            m_owner.NotifyDyingFinished();
             Destroy(m_owner.gameObject);
             yield break;
         }
@@ -86,7 +87,10 @@ public class MiniGhostDyingState : MiniGhostState
             {
                 if (elapsed >= m_particleDelay)
                 {
-                    PlayDeathEffect(m_particleOffsetTransform.position);
+                    Vector3 particlePosition = m_particleOffsetTransform != null
+                        ? m_particleOffsetTransform.position
+                        : m_owner.transform.position;
+                    PlayDeathEffect(particlePosition);
                     m_isParticlePlayed = true;
                 }
             }
@@ -96,15 +100,16 @@ public class MiniGhostDyingState : MiniGhostState
 
         
 
-        yield return new WaitForSeconds(m_particleDuration); // ƒp[ƒeƒBƒNƒ‹‚ÌÄ¶ŠÔ‚ğ‘Ò‚Â
+        yield return new WaitForSeconds(m_particleDuration); // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã®å†ç”Ÿæ™‚é–“ã‚’å¾…ã¤
 
         m_owner.transform.localScale = Vector3.zero;
 
         Destroy(m_spawnedDeathParticle);
+        m_owner.NotifyDyingFinished();
         Destroy(m_owner.gameObject);
     }
 
-    // ƒp[ƒeƒBƒNƒ‹‚ğÄ¶‚·‚é
+    // ãƒ‘ãƒ¼ãƒ†ã‚£ã‚¯ãƒ«ã‚’å†ç”Ÿã™ã‚‹
     private void PlayDeathEffect(Vector3 position)
     {
         m_spawnedDeathParticle = Instantiate(m_deathParticle, position, Quaternion.identity);
