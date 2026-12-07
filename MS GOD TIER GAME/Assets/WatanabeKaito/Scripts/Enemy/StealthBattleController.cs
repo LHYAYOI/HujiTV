@@ -1,7 +1,7 @@
 //-----------------------------------------------
-// MiniGhostStealthBattleController.cs
+// StealthBattleController.cs
 // 制作日：2026/12/06
-// 概要：ミニお化けのステルス戦闘（黒ビネット・一拍後照準・時間切れ前進バレ→投擲→ドロン消滅）を制御するクラス
+// 概要：ステルス戦闘（黒ビネット・カメラズーム・一拍後照準・時間切れ前進バレ反撃）を制御する共通クラス
 //-----------------------------------------------
 using System;
 using System.Collections;
@@ -12,17 +12,17 @@ using UnityEngine;
 using UnityEngine.Events;
 using YasudaHaruto;
 
-public enum MINI_GHOST_STEALTH_STATE_TYPE // ミニお化けステルス戦闘の状態タイプ
+public enum STEALTH_BATTLE_STATE_TYPE // ステルス戦闘の状態タイプ
 {
     NONE,                 // 未開始
     SPAWNED,              // スポーン済み・ステルス待機中
     STEALTH_BATTLE,       // ステルス停止・照準猶予中
     MOVING_TO_DETECTED,   // 時間切れ後にバレ位置へ移動中
-    DETECTED_RETALIATION, // バレ停止・投擲とドロン消滅中
+    DETECTED_RETALIATION, // バレ停止・反撃と消滅中
     COMPLETED             // 完了済み
 }
 
-public class MiniGhostStealthBattleController : MonoBehaviour
+public class StealthBattleController : MonoBehaviour
 {
     [Serializable]
     public class StealthGhostSpawnConfig // ステルス戦闘用のオバケ生成・待機設定
@@ -135,7 +135,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
     private readonly List<MiniGhostEnemy> m_ghosts = new List<MiniGhostEnemy>();
     private readonly List<Vector3> m_lastPositions = new List<Vector3>();
 
-    private MINI_GHOST_STEALTH_STATE_TYPE m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.NONE;
+    private STEALTH_BATTLE_STATE_TYPE m_stateType = STEALTH_BATTLE_STATE_TYPE.NONE;
     private Coroutine m_activeCoroutine;
     private Coroutine m_cameraResetCoroutine;
     private Coroutine m_vignetteCoroutine;
@@ -147,7 +147,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
     private GameObject m_detectedLookTargetObject;
     private bool m_trackingDetectedLookTargetFlag;
 
-    public MINI_GHOST_STEALTH_STATE_TYPE StateType => m_stateType;
+    public STEALTH_BATTLE_STATE_TYPE StateType => m_stateType;
 
     private void Awake()
     {
@@ -225,14 +225,14 @@ public class MiniGhostStealthBattleController : MonoBehaviour
     // オバケを出現させ、図2位置で左右フヨフヨ待機させる
     public void SpawnGhosts()
     {
-        if (m_stateType != MINI_GHOST_STEALTH_STATE_TYPE.NONE)
+        if (m_stateType != STEALTH_BATTLE_STATE_TYPE.NONE)
         {
             return;
         }
 
         if (m_enemyManager == null || m_activeEnemyManager == null)
         {
-            Debug.LogWarning("[MiniGhostStealthBattleController] EnemySpawnManager / ActiveEnemyManager が未設定です。", this);
+            Debug.LogWarning("[StealthBattleController] EnemySpawnManager / ActiveEnemyManager が未設定です。", this);
             return;
         }
 
@@ -300,18 +300,18 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         }
 
         m_allSpawnedFlag = m_ghosts.Count == m_spawnConfigs.Count;
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.SPAWNED;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.SPAWNED;
     }
 
     // 図2ステルス停止点到達時（HitReceiverController.m_onHit 向け）
     public void OnStealthStopReached(HitData hitData)
     {
-        if (m_stateType == MINI_GHOST_STEALTH_STATE_TYPE.NONE)
+        if (m_stateType == STEALTH_BATTLE_STATE_TYPE.NONE)
         {
             SpawnGhosts();
         }
 
-        if (m_stateType != MINI_GHOST_STEALTH_STATE_TYPE.SPAWNED)
+        if (m_stateType != STEALTH_BATTLE_STATE_TYPE.SPAWNED)
         {
             return;
         }
@@ -319,7 +319,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         PruneDefeatedGhosts(out Vector3 _);
         if (m_ghosts.Count == 0)
         {
-            m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.COMPLETED;
+            m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
             if (m_returnToFpsCameraOnDefeatAllFlag)
             {
                 ReturnCameraToFrontSmoothly();
@@ -330,7 +330,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
             return;
         }
 
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.STEALTH_BATTLE;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.STEALTH_BATTLE;
         if (!StartStealthCameraZoomIn())
         {
             ShowStealthVignette();
@@ -348,7 +348,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
     public void OnDetectedStopReached(HitData hitData)
     {
         // 制限時間内に全員倒していた場合はバレ停止点を通過する
-        if (m_stateType != MINI_GHOST_STEALTH_STATE_TYPE.MOVING_TO_DETECTED)
+        if (m_stateType != STEALTH_BATTLE_STATE_TYPE.MOVING_TO_DETECTED)
         {
             return;
         }
@@ -356,12 +356,12 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         PruneDefeatedGhosts(out Vector3 _);
         if (m_ghosts.Count == 0)
         {
-            m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.COMPLETED;
+            m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
             m_onEncounterCompleted?.Invoke();
             return;
         }
 
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.DETECTED_RETALIATION;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.DETECTED_RETALIATION;
 
         // 反撃・消滅中に1体ずつ消えて注視中心が左右にブレないよう、停止時点の残存オバケ中心で固定する
         LockDetectedLookTargetPosition();
@@ -443,7 +443,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         {
             HideStealthVignette();
         }
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.COMPLETED;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
         if (m_returnToFpsCameraOnDefeatAllFlag)
@@ -470,7 +470,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         {
             HideStealthVignette();
         }
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.MOVING_TO_DETECTED;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.MOVING_TO_DETECTED;
         m_activeCoroutine = null;
 
         if (m_lookAtGhostsOnDetectedFlag)
@@ -524,7 +524,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
 
         m_ghosts.Clear();
         m_lastPositions.Clear();
-        m_stateType = MINI_GHOST_STEALTH_STATE_TYPE.COMPLETED;
+        m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
         StopLookingAtSurvivingGhosts();
@@ -562,7 +562,25 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         return removedAnyFlag;
     }
 
-    private void ShowStealthVignette()
+    // 外部のステルス戦闘コントローラーからも共通利用するビネット＋ズーム開始処理
+    public void BeginStealthPresentation()
+    {
+        if (!StartStealthCameraZoomIn())
+        {
+            ShowStealthVignette();
+        }
+    }
+
+    // 外部のステルス戦闘コントローラーからも共通利用するビネット＋ズーム終了処理
+    public void EndStealthPresentation()
+    {
+        if (!StartStealthCameraZoomOut())
+        {
+            HideStealthVignette();
+        }
+    }
+
+    public void ShowStealthVignette()
     {
         if (m_stealthEdgeFx == null)
         {
@@ -573,7 +591,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         StartStealthVignetteFade(m_stealthVignetteWeight, m_stealthVignetteFadeInDuration);
     }
 
-    private void HideStealthVignette()
+    public void HideStealthVignette()
     {
         if (m_stealthEdgeFx == null)
         {
@@ -884,7 +902,7 @@ public class MiniGhostStealthBattleController : MonoBehaviour
         ReturnCameraToFrontSmoothly();
     }
 
-    private void ReturnCameraToFrontSmoothly()
+    public void ReturnCameraToFrontSmoothly()
     {
         m_trackingDetectedLookTargetFlag = false;
 
