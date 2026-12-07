@@ -12,6 +12,8 @@ namespace YasudaHaruto
         [SerializeField] private SplineContainer descent;
         [SerializeField] private SplineController2 approach;
         [SerializeField] private Light lantern;
+        [SerializeField] private Shader shaftFogShader;
+        [SerializeField] private Mesh stairWallSeam;
         [SerializeField] private SpiralPortrait portrait;
         [SerializeField] private MagicData lightSpell, extinguishSpell;
         [SerializeField] private AudioSource warning;
@@ -31,6 +33,7 @@ namespace YasudaHaruto
         private float approachLength;
         private SpiralPortraitPatrol m_patrol;
         private SpiralStealthLighting m_lighting;
+        private bool m_lit;
 
         private void Start()
         {
@@ -42,12 +45,16 @@ namespace YasudaHaruto
         {
             if (server) server.CastMagicReceived -= OnCast;
             server = null;
-            if (m_lighting) m_lighting.enabled = false;
+            if (IsRunning && view) PauseStairEffects();
         }
 
-        private void OnEnable()
+        private void PauseStairEffects()
         {
-            if (IsRunning && m_lighting) m_lighting.enabled = true;
+            if (!view.enabled) return;
+            lantern.enabled = false;
+            portrait.gameObject.SetActive(false);
+            m_lighting.enabled = false;
+            view.enabled = false;
         }
 
         private void LateUpdate()
@@ -73,6 +80,19 @@ namespace YasudaHaruto
                     Mathf.Abs(cart.SplineOffset - approachLength) < 1f) Enter();
                 return;
             }
+            if (cart.CurrentSpline != descent)
+            {
+                PauseStairEffects();
+                return;
+            }
+            if (!view.enabled)
+            {
+                previousPosition = cart.transform.position;
+                portrait.gameObject.SetActive(true);
+                view.enabled = true;
+                m_lighting.enabled = true;
+                SetLit(m_lit);
+            }
             DistanceTravelled += Vector3.Distance(previousPosition, cart.transform.position);
             previousPosition = cart.transform.position;
             if (DistanceTravelled >= travelDistance)
@@ -81,7 +101,7 @@ namespace YasudaHaruto
                 return;
             }
             bool wasIntroduction = m_patrol.IsIntroduction;
-            var reaction = m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, lantern.enabled, Time.deltaTime);
+            var reaction = m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, m_lit, Time.deltaTime);
             if (reaction != SpiralPortraitPatrol.Reaction.NONE)
             {
                 portrait.StartRampage();
@@ -92,12 +112,11 @@ namespace YasudaHaruto
                     m_lighting.ShowDamage();
                 }
             }
-            if (wasIntroduction && !m_patrol.IsIntroduction) SetLit(lantern.enabled);
-            m_lighting.UpdateFeedback(lantern.enabled, m_patrol.WarningWeight, Time.deltaTime);
-            view.SetFarFog(m_patrol.FarFogWeight);
-            Vector3 focus = portrait.transform.position;
+            if (wasIntroduction && !m_patrol.IsIntroduction) SetLit(m_lit);
+            m_lighting.UpdateFeedback(m_lit, m_patrol.WarningWeight, Time.deltaTime);
+            Vector3 focus = portrait.ShaftCenter;
             focus.y = m_patrol.PatrolAltitude(cart.transform.position.y + 1.45f);
-            view.Aim(cart.transform, focus, m_patrol.LookWeight, false);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.IsIntroduction, false);
         }
 
         [ContextMenu("Play Mode / 階段上から開始")]
@@ -106,7 +125,7 @@ namespace YasudaHaruto
         private void BeginDescent(float startOffset)
         {
             if (!Application.isPlaying || IsRunning || IsCleared) return;
-            SpiralStairRoute.Extend(descent, startOffset + travelDistance);
+            SpiralStairRoute.Extend(descent, startOffset + travelDistance, stairWallSeam);
             cart.SetSpline(descent, startOffset, false, true);
             previousPosition = cart.transform.position;
             IsRunning = true;
@@ -115,10 +134,12 @@ namespace YasudaHaruto
                 m_patrol = portrait.gameObject.AddComponent<SpiralPortraitPatrol>();
             m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * 1.45f);
             view = gameObject.AddComponent<SpiralStealthView>();
-            view.Begin();
+            view.Begin(shaftFogShader);
             m_lighting = gameObject.AddComponent<SpiralStealthLighting>();
-            m_lighting.Begin(damageScreen);
-            view.Aim(cart.transform, portrait.transform.position, m_patrol.LookWeight, true);
+            m_lighting.Begin(damageScreen, lantern);
+            var focus = portrait.ShaftCenter;
+            focus.y = m_patrol.PatrolAltitude(previousPosition.y + 1.45f);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.IsIntroduction, true);
             SetLit(true);
         }
 
@@ -152,14 +173,14 @@ namespace YasudaHaruto
 
         private void OnCast(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION directionReceived)
         {
-            if (!IsRunning) return;
+            if (!IsRunning || cart.CurrentSpline != descent) return;
             if (id == lightSpell.MagicId) SetLit(true);
             else if (id == extinguishSpell.MagicId) SetLit(false);
         }
 
         private void SetLit(bool lit)
         {
-            lantern.enabled = lit;
+            m_lit = lit;
             // 導入中も呪文で明暗を切り替えられる。退避開始時に最後の灯りの状態で発進する。
             cart.SetSpeed(lit && !m_patrol.IsIntroduction ? rideSpeed : 0f);
         }

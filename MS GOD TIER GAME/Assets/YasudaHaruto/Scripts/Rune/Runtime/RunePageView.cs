@@ -179,7 +179,7 @@ public class RunePageView : MonoBehaviour, IRuneTraceView, IRuneTraceFeedbackVie
         m_lastCurrentStroke.AddRange(points);
         m_displayStrokes.Clear();
         m_displayStrokes.AddRange(m_completedStrokes);
-        if (points.Count >= 2)
+        if (points.Count > 0)
         {
             m_displayStrokes.Add(new RuneStrokeData(points));
         }
@@ -191,7 +191,7 @@ public class RunePageView : MonoBehaviour, IRuneTraceView, IRuneTraceFeedbackVie
 
     public void EndStroke()
     {
-        if (m_lastCurrentStroke.Count >= 2)
+        if (m_lastCurrentStroke.Count > 0)
         {
             m_completedStrokes.Add(new RuneStrokeData(m_lastCurrentStroke));
         }

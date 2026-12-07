@@ -12,15 +12,18 @@ namespace YasudaHaruto
         private Color m_originalColor;
         private float m_originalWeight;
         private float m_damagePulse;
+        private Light m_lantern;
+        private float m_fullIntensity, m_lampLevel;
+        private const float LampFadeSeconds = .65f;
 
-        public void Begin(ScreenEffectManager damageScreen)
+        public void Begin(ScreenEffectManager damageScreen, Light lantern)
         {
+            m_lantern = lantern;
+            m_fullIntensity = lantern.intensity;
+            m_lampLevel = 1f;
+            lantern.enabled = true;
             // ダメージ演出と同じ縁の模様を使い、後半戦へ渡す前に元の設定へ戻す。
-            if (damageScreen && damageScreen.TryGetComponent(out m_edge))
-            {
-                m_originalColor = m_edge.Grunge.color;
-                m_originalWeight = m_edge.GrungeWeight;
-            }
+            if (damageScreen && damageScreen.TryGetComponent(out m_edge)) SaveEdge();
 
             var overlay = new GameObject("Stealth lamp shade", typeof(RectTransform), typeof(Canvas));
             overlay.transform.SetParent(transform, false);
@@ -40,7 +43,11 @@ namespace YasudaHaruto
         public void UpdateFeedback(bool lit, float proximity, float dt)
         {
             // 物理ライトの届かない壁でも消灯が伝わるよう、乗車画面全体を短くフェードする。
-            float alpha = Mathf.MoveTowards(m_shade.color.a, lit ? 0f : .37f, dt * 1.3f);
+            m_lampLevel = Mathf.MoveTowards(m_lampLevel, lit ? 1f : 0f, dt / LampFadeSeconds);
+            float brightness = Mathf.SmoothStep(0f, 1f, m_lampLevel);
+            m_lantern.intensity = m_fullIntensity * brightness;
+            m_lantern.enabled = m_lampLevel > 0f;
+            float alpha = .37f * (1f - brightness);
             m_shade.color = new Color(0f, 0f, 0f, alpha);
             if (!m_edge) return;
             m_edge.Grunge.color = new Color(.50f, .50f, .50f, 1f);
@@ -50,7 +57,14 @@ namespace YasudaHaruto
 
         private void OnEnable()
         {
+            if (m_edge) SaveEdge();
             if (m_shade) m_shade.enabled = true;
+        }
+
+        private void SaveEdge()
+        {
+            m_originalColor = m_edge.Grunge.color;
+            m_originalWeight = m_edge.GrungeWeight;
         }
 
         private void OnDisable()

@@ -13,9 +13,35 @@ namespace YasudaHaruto
         private Color color;
         private float fogStart, fogEnd, shakeUntil;
         private bool initialized;
+        private float gazeSlope;
+        private float introLean;
+        private float introClock, introTracking;
+        private bool portraitEnteredView;
+        private MeshFilter shaftFog;
+        private Material fogMaterial;
 
-        public void Begin()
+        public void Begin(Shader shaftFogShader)
         {
+            view = new GameObject("Staircase rider camera").AddComponent<CinemachineCamera>();
+            view.transform.SetParent(transform, true);
+            view.Priority = 1000;
+            var lens = view.Lens;
+            lens.FieldOfView = 65f;
+            view.Lens = lens;
+            CreateShaftFog(shaftFogShader);
+            initialized = true;
+            ApplyStairFog();
+        }
+
+        private void OnEnable()
+        {
+            if (initialized) ApplyStairFog();
+        }
+
+        private void ApplyStairFog()
+        {
+            view.enabled = true;
+            shaftFog.gameObject.SetActive(true);
             fog = RenderSettings.fog;
             mode = RenderSettings.fogMode;
             color = RenderSettings.fogColor;
@@ -26,19 +52,42 @@ namespace YasudaHaruto
             RenderSettings.fogColor = new Color(.008f, .008f, .012f);
             RenderSettings.fogStartDistance = 5f;
             RenderSettings.fogEndDistance = 21f;
-            view = new GameObject("Staircase rider camera").AddComponent<CinemachineCamera>();
-            view.transform.SetParent(transform, true);
-            view.Priority = 1000;
-            var lens = view.Lens;
-            lens.FieldOfView = 65f;
-            view.Lens = lens;
-            initialized = true;
         }
 
-        public void SetFarFog(float distanceWeight) =>
-            // 手前5mは透明に保ち、吹き抜けの奥だけ、数秒かけて霧の厚みを変える。
-            RenderSettings.fogEndDistance = Mathf.MoveTowards(RenderSettings.fogEndDistance,
-                Mathf.Lerp(21f, 14f, distanceWeight), Time.deltaTime * 1.5f);
+        private void CreateShaftFog(Shader shader)
+        {
+            // 吹き抜けを横切る霧を一つのメッシュにまとめ、深いほど多くの層越しに見る。
+            const int layers = 40;
+            const float radius = 12f;
+            var vertices = new Vector3[layers * 4];
+            var colors = new Color32[vertices.Length];
+            var indices = new int[layers * 6];
+            for (int i = 0; i < layers; i++)
+            {
+                float depth = (float)i / (layers - 1);
+                float y = -Mathf.Lerp(2.5f, 9f, depth);
+                int v = i * 4;
+                vertices[v] = new Vector3(-radius, y, -radius);
+                vertices[v + 1] = new Vector3(radius, y, -radius);
+                vertices[v + 2] = new Vector3(radius, y, radius);
+                vertices[v + 3] = new Vector3(-radius, y, radius);
+                var tint = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(255f * depth * .32f));
+                for (int j = 0; j < 4; j++) colors[v + j] = tint;
+                int k = i * 6;
+                indices[k] = indices[k + 3] = v;
+                indices[k + 1] = v + 1;
+                indices[k + 2] = indices[k + 4] = v + 2;
+                indices[k + 5] = v + 3;
+            }
+            shaftFog = new GameObject("Fog below staircase").AddComponent<MeshFilter>();
+            shaftFog.transform.SetParent(transform, true);
+            shaftFog.sharedMesh = new Mesh { name = "Shaft fog", vertices = vertices, colors32 = colors, triangles = indices };
+            var renderer = shaftFog.gameObject.AddComponent<MeshRenderer>();
+            fogMaterial = new Material(shader);
+            renderer.sharedMaterial = fogMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+        }
 
         private const float ShakeSeconds = 1.15f;
         private const float DustEmissionSeconds = 2.5f;
@@ -141,31 +190,52 @@ namespace YasudaHaruto
             source.y = Mathf.Max(source.y, view.transform.position.y + 2.8f);
             return source;
         }
-        public void Aim(Transform rider, Vector3 focus, float lookWeight, bool snap)
+        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, bool introduction, bool snap)
         {
             Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
-            Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * .85f;
-            Vector3 towardBoss = Vector3.ProjectOnPlane(focus - position, Vector3.up).normalized;
-            Vector3 tangent = Vector3.ProjectOnPlane(rider.forward, Vector3.up).normalized;
-            Vector3 gaze = Vector3.Lerp(tangent + inward * .25f, towardBoss + tangent * .08f, lookWeight);
-            gaze.y = Mathf.Lerp(-.24f, Mathf.Clamp((focus.y - position.y) /
-                Mathf.Max(1f, Vector3.ProjectOnPlane(focus - position, Vector3.up).magnitude), -1.15f, 1.2f), lookWeight);
+            shaftFog.transform.position = new Vector3(focus.x, rider.position.y + 1.45f, focus.z);
+            if (introduction && !snap) introClock += Time.deltaTime;
+            float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, 4.8f, introClock));
+            float lean = introduction ? glance * Mathf.Lerp(.55f, 1f, introTracking) : 0f;
+            introLean = snap ? lean : Mathf.MoveTowards(introLean, lean, Time.deltaTime);
+            Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * (.85f + 1.6f * introLean);
             float shake = Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds);
             view.transform.position = position + shake * (rider.right * (.18f * Mathf.Sin(Time.time * 43f)) + Vector3.up * (.12f * Mathf.Sin(Time.time * 32f)));
-            var rotation = Quaternion.LookRotation(gaze) * Quaternion.Euler(0f, 0f, shake * 3.5f * Mathf.Sin(Time.time * 22f));
-            view.transform.rotation = snap ? rotation : Quaternion.Slerp(view.transform.rotation, rotation, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            Vector3 toCenter = Vector3.ProjectOnPlane(focus - view.transform.position, Vector3.up);
+            float bossSlope = Mathf.Clamp((focus.y - view.transform.position.y) /
+                Mathf.Max(1f, toCenter.magnitude), -1.15f - 1.65f * introLean, 1.2f);
+            float targetSlope = Mathf.Lerp(-.24f, bossSlope, lookWeight);
+            if (introduction)
+            {
+                // 先に吹き抜けを少し見下ろし、霧から画面下に現れた額縁を遅れて追う。
+                Vector3 delta = portraitPosition - view.transform.position;
+                float elevation = Mathf.Atan2(delta.y, Vector3.ProjectOnPlane(delta, Vector3.up).magnitude);
+                float lowerEdge = Mathf.Atan(gazeSlope) - view.Lens.FieldOfView * .5f * Mathf.Deg2Rad;
+                if (glance > 0f && elevation >= lowerEdge && delta.y > -7f) portraitEnteredView = true;
+                if (portraitEnteredView) introTracking = Mathf.MoveTowards(introTracking, 1f, Time.deltaTime / 3f);
+                targetSlope = Mathf.Lerp(-.36f * glance, bossSlope, Mathf.SmoothStep(0f, 1f, introTracking));
+            }
+            gazeSlope = snap ? targetSlope : Mathf.Lerp(gazeSlope, targetSlope, 1f - Mathf.Exp(-5f * Time.deltaTime));
+            view.transform.rotation = Quaternion.LookRotation(toCenter.normalized + Vector3.up * gazeSlope)
+                * Quaternion.Euler(0f, 0f, shake * 3.5f * Mathf.Sin(Time.time * 22f));
         }
 
         private void OnDisable()
         {
             if (!initialized) return;
-            initialized = false;
             view.enabled = false;
+            shaftFog.gameObject.SetActive(false);
             RenderSettings.fog = fog;
             RenderSettings.fogMode = mode;
             RenderSettings.fogColor = color;
             RenderSettings.fogStartDistance = fogStart;
             RenderSettings.fogEndDistance = fogEnd;
+        }
+
+        private void OnDestroy()
+        {
+            if (shaftFog && shaftFog.sharedMesh) Destroy(shaftFog.sharedMesh);
+            if (fogMaterial) Destroy(fogMaterial);
         }
     }
 }

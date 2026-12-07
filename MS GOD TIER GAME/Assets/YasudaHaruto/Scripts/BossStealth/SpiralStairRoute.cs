@@ -8,7 +8,7 @@ namespace YasudaHaruto
     {
         // Yasuda_GameScene の中央階段一周。次区画の先頭ノットは複製に含めない。
         private const int First = 52, Next = 78;
-        public static void Extend(SplineContainer route, float distance)
+        public static void Extend(SplineContainer route, float distance, Mesh wallSeam)
         {
             var center = route.transform.parent.Find("center");
             var bottom = route.transform.parent.Find("under");
@@ -24,11 +24,26 @@ namespace YasudaHaruto
 
             var expanded = new Spline();
             float pitch = original[Next].Position.y - original[First].Position.y;
+            // center は踏み面と八角形の壁を同じメッシュに収録している。壁は第2サブメッシュ。
+            const int wallIndex = 1;
+            Bounds wall = center.GetComponent<MeshFilter>().sharedMesh.GetSubMesh(wallIndex).bounds;
+            var wallMaterial = center.GetComponent<MeshRenderer>().sharedMaterials[wallIndex];
+            float seamHeight = -pitch / center.localScale.y - wall.size.y;
             for (int i = 0; i < Next; i++) expanded.Add(original[i], TangentMode.Broken);
             for (int copy = 1; copy <= repeats; copy++)
             {
                 var segment = Object.Instantiate(center, center.parent);
                 segment.localPosition = center.localPosition + Vector3.up * (pitch * copy);
+                if (seamHeight > 0f && wallSeam)
+                {
+                    var seam = new GameObject("Wall seam");
+                    seam.layer = segment.gameObject.layer;
+                    seam.transform.SetParent(segment, false);
+                    seam.transform.localPosition = Vector3.up * wall.max.y;
+                    seam.transform.localScale = new Vector3(1f, seamHeight, 1f);
+                    seam.AddComponent<MeshFilter>().sharedMesh = wallSeam;
+                    seam.AddComponent<MeshRenderer>().sharedMaterial = wallMaterial;
+                }
                 for (int i = First; i < Next; i++)
                     AppendShifted(expanded, original[i], pitch * copy);
             }

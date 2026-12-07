@@ -9,33 +9,24 @@ namespace YasudaHaruto
         [SerializeField] private Transform leftEye, rightEye;
         [SerializeField] private Material eyeGlint;
         [SerializeField, Min(0f), Tooltip("浮遊の中心から上下それぞれに動く距離（m）")]
-        private float m_hoverAmplitude = .5f;
+        private float m_hoverAmplitude = .28f;
         [SerializeField, Min(.1f), Tooltip("上下に一往復する時間（秒）")]
-        private float m_hoverPeriod = 2.4f;
+        private float m_hoverPeriod = 1.85f;
+        private float m_travelHover;
         private Transform leftGlint, rightGlint;
         private Quaternion leftRest, rightRest;
         private Vector3 shaftCenter;
+        public Vector3 ShaftCenter => shaftCenter;
         private float angryUntil;
+        public const float RampageSeconds = 1.3f;
         private AudioSource voice;
         private AudioLowPassFilter filter;
-
-        private Renderer[] m_renderers;
-        public bool IsVisible { get; private set; } = true;
-
-        public void SetVisible(bool visible)
-        {
-            if (IsVisible == visible) return;
-            IsVisible = visible;
-            foreach (var surface in m_renderers)
-                surface.forceRenderingOff = !visible;
-        }
 
         private void Awake()
         {
             shaftCenter = transform.position;
             leftGlint = CreateGlint();
             rightGlint = CreateGlint();
-            m_renderers = GetComponentsInChildren<Renderer>(true);
             leftRest = leftEye.localRotation;
             rightRest = rightEye.localRotation;
             voice = gameObject.AddComponent<AudioSource>();
@@ -65,9 +56,9 @@ namespace YasudaHaruto
         {
             if (clip) voice.PlayOneShot(clip);
         }
-        public void StartRampage() => angryUntil = Time.time + 1.3f;
+        public void StartRampage() => angryUntil = Time.time + RampageSeconds;
 
-        public void Pose(float altitude, Vector3 rider, float scan)
+        public void Pose(float altitude, Vector3 rider, float scan, bool travelling = false)
         {
             Vector3 center = shaftCenter;
             center.y = altitude;
@@ -75,7 +66,8 @@ namespace YasudaHaruto
             if (facing.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(facing);
             float t = Time.time;
             float anger = Mathf.Clamp01((angryUntil - t) * 3f);
-            float hover = m_hoverAmplitude * Mathf.Sin(t * (2f * Mathf.PI / m_hoverPeriod));
+            m_travelHover = Mathf.MoveTowards(m_travelHover, travelling ? 1f : 0f, Time.deltaTime * 2f);
+            float hover = m_hoverAmplitude * (1f + .5f * m_travelHover) * Mathf.Sin(t * (2f * Mathf.PI / m_hoverPeriod));
             transform.position = center + Vector3.up * (hover + anger * .4f * Mathf.Abs(Mathf.Sin(t * 12f)))
                 + transform.right * (.08f * Mathf.Sin(t) + anger * .28f * Mathf.Sin(t * 15f));
             transform.Rotate(0f, 0f, anger * 10f * Mathf.Sin(t * 13f));

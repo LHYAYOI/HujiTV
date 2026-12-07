@@ -8415,7 +8415,7 @@ Transform:
   m_GameObject: {fileID: 417466447}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -0.2, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -10515,6 +10515,8 @@ MonoBehaviour:
   descent: {fileID: 417466450}
   approach: {fileID: 1119496382}
   lantern: {fileID: 1409717931}
+  shaftFogShader: {fileID: 4800000, guid: 5f2c94fc4fe742018f5399f842573730, type: 3}
+  stairWallSeam: {fileID: 4300000, guid: 2ec7fef18b8dac24a80cb023e8382048, type: 2}
   portrait: {fileID: 1758863177}
   lightSpell: {fileID: 11400000, guid: 38cb0a8d56613874a99e28dc7e7bb5e4, type: 2}
   extinguishSpell: {fileID: 11400000, guid: 0a3d25cb19394d369dfef9f801457276, type: 2}

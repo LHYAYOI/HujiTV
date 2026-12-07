@@ -7,47 +7,45 @@ namespace YasudaHaruto
     {
         [SerializeField, Min(.1f), Tooltip("乗客に対する額縁の上下速度（m/秒）")]
         private float m_verticalSpeed = 1f;
-        [SerializeField, Min(.1f), Tooltip("上下それぞれの折り返し点と乗客の高低差（m）")]
+        [SerializeField, Min(.1f), Tooltip("下方の待機位置と乗客の高低差（m）")]
         private float m_patrolHeight = 12f;
         [SerializeField, Min(0f), Tooltip("折り返し点に留まる安全時間（秒）")]
         private float m_farPause = 8f;
         [SerializeField, Min(.1f), Tooltip("接近音を1回鳴らす高低差（m）")]
         private float m_warningRange = 11f;
+        [SerializeField, Min(.1f), Tooltip("通常巡回で灯りに反応して建物を揺らす高低差（m）")]
+        private float m_rampageRange = 4f;
         [SerializeField, Min(.1f), Tooltip("接近音から額縁を見せ始めるまでの最短時間（秒）")]
         private float m_cueLead = .8f;
-        [SerializeField, Min(.1f), Tooltip("同じ高さで目を2往復させる時間（秒）")]
+        [SerializeField, Min(.1f), Tooltip("その場で目を2往復させる時間（秒）")]
         private float m_searchDuration = 2.4f;
-        [SerializeField, Min(.1f), Tooltip("入口の演出で額縁が降りてくる速さ（m/秒）")]
-        private float m_introSpeed = 3f;
+        [SerializeField, Min(.1f), Tooltip("入口の演出で額縁が上下する速さ（m/秒）")]
+        private float m_introSpeed = .75f;
         [SerializeField, Min(1f), Tooltip("退避時に額縁が黒い霧に隠れる、乗客との高低差（m）")]
         private float m_hideDistance = 7f;
 
-        public enum Reaction { NONE, INTRO_SHAKE, DISCOVERED }
+        public enum Reaction { NONE, INTRO_SHAKE, DISCOVERED, LIGHT_RAMPAGE }
         public bool IsIntroduction { get; private set; }
 
-        private enum Phase { APPROACH, SEARCH, RETREAT, WAIT }
+        private enum Phase { APPROACH, SEARCH, INSPECT_LIGHT, RAMPAGE, RETREAT, WAIT }
         private Phase m_phase;
         private SpiralPortrait m_portrait;
         private AudioClip m_cue;
-        private float m_offset, m_side, m_timer;
-        private bool m_warned, m_detected;
+        private float m_offset, m_holdAltitude, m_timer;
+        private bool m_warned;
+        private Reaction m_lightReaction;
         private float m_timeSinceCue;
-        private float m_hiddenTime;
+        private float m_hiddenTime, m_introApproachTime;
 
         private float HideDistance => Mathf.Min(m_hideDistance, m_patrolHeight);
         // カメラは巡回軌道を追い、額縁自身の小さな浮遊は乗客から見えるように残す。
         public float PatrolAltitude(float riderEyeHeight) => riderEyeHeight + m_offset;
-        // 退避する額縁だけを濃霧で見送る。非表示になったら走路の視界を戻す。
-        public float FarFogWeight => m_phase == Phase.RETREAT && m_portrait.IsVisible
-            ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(HideDistance * .35f, HideDistance, Mathf.Abs(m_offset)))
-            : 0f;
         // 接近音を合図に、同じ高さに届くまで全距離を使って徐々に濃くする。
         public float WarningWeight => m_warned && m_phase != Phase.WAIT
             ? Mathf.SmoothStep(0f, 1f, 1f - Mathf.Abs(m_offset) /
                 (m_phase == Phase.RETREAT ? HideDistance : m_warningRange))
             : 0f;
 
-        // 遠くにいる間は乗客の目線を水平に保ち、警告の後で額縁を追い始める。
         public float LookWeight => Mathf.SmoothStep(0f, 1f,
             Mathf.InverseLerp(m_warningRange, m_warningRange * .5f, Mathf.Abs(m_offset)));
 
@@ -61,10 +59,10 @@ namespace YasudaHaruto
         {
             m_portrait = portrait;
             m_cue = cue;
-            m_offset = m_patrolHeight;
-            m_side = 1f;
+            m_offset = -m_patrolHeight;
             IsIntroduction = true;
             m_hiddenTime = 0f;
+            m_introApproachTime = 0f;
             BeginApproach();
             m_portrait.Pose(rider.y + m_offset, rider, 0f);
         }
@@ -72,13 +70,14 @@ namespace YasudaHaruto
         private void BeginApproach()
         {
             m_phase = Phase.APPROACH;
-            m_portrait.SetVisible(false);
             m_timeSinceCue = 0f;
             m_warned = false;
-            m_detected = false;
+            m_lightReaction = Reaction.NONE;
         }
 
-        /// <returns>入口の威嚇と、通常巡回の発見を区別して一度だけ通知する。</returns>
+        private float ScanEyes() => Mathf.Sin((1f - m_timer / m_searchDuration) * Mathf.PI * 4f);
+
+        /// <returns>入口の威嚇、灯りへの反応、発見を区別して通知する。</returns>
         public Reaction Advance(Vector3 rider, bool lit, float dt)
         {
             var reaction = Reaction.NONE;
@@ -86,18 +85,20 @@ namespace YasudaHaruto
             switch (m_phase)
             {
                 case Phase.APPROACH:
-                    m_offset = Mathf.MoveTowards(m_offset, 0f, (IsIntroduction ? m_introSpeed : m_verticalSpeed) * dt);
+                    float speed = m_verticalSpeed;
+                    if (IsIntroduction)
+                    {
+                        m_introApproachTime += dt;
+                        speed = m_introSpeed * Mathf.SmoothStep(0f, 1f, m_introApproachTime / 3f);
+                    }
+                    m_offset = Mathf.MoveTowards(m_offset, 0f, speed * dt);
                     if (!m_warned && Mathf.Abs(m_offset) <= m_warningRange)
                     {
                         m_warned = true;
                         m_portrait.PlayApproach(m_cue);
                     }
-                    if (m_warned)
-                    {
-                        if (m_timeSinceCue >= m_cueLead) m_portrait.SetVisible(true);
-                        m_timeSinceCue += dt;
-                    }
-                    if (m_offset == 0f && m_timeSinceCue >= m_cueLead && m_portrait.IsVisible)
+                    if (m_warned) m_timeSinceCue += dt;
+                    if (m_offset == 0f && m_timeSinceCue >= m_cueLead)
                     {
                         m_phase = Phase.SEARCH;
                         m_timer = m_searchDuration;
@@ -105,23 +106,29 @@ namespace YasudaHaruto
                     break;
                 case Phase.SEARCH:
                     m_timer = Mathf.Max(0f, m_timer - dt);
-                    scan = IsIntroduction ? 0f : Mathf.Sin((1f - m_timer / m_searchDuration) * Mathf.PI * 4f);
-                    // 目が一往復してから、残りの見回り時間に点灯していれば一度だけ発見する。
-                    if (!m_detected && (IsIntroduction || lit) && m_timer <= m_searchDuration * .5f)
-                    {
-                        reaction = IsIntroduction ? Reaction.INTRO_SHAKE : Reaction.DISCOVERED;
-                        m_detected = true;
-                    }
+                    scan = ScanEyes();
+                    if (!lit && m_timer == 0f) m_phase = Phase.RETREAT;
+                    break;
+                case Phase.INSPECT_LIGHT:
+                    // 点灯中にワゴンが進んでも、額縁は光に反応した場所で見回す。
+                    m_offset = m_holdAltitude - rider.y;
+                    m_timer = Mathf.Max(0f, m_timer - dt);
+                    scan = ScanEyes();
                     if (m_timer == 0f)
                     {
-                        m_side = -m_side;
-                        m_phase = Phase.RETREAT;
+                        reaction = m_lightReaction;
+                        m_phase = Phase.RAMPAGE;
+                        m_timer = SpiralPortrait.RampageSeconds;
                     }
                     break;
+                case Phase.RAMPAGE:
+                    m_offset = m_holdAltitude - rider.y;
+                    m_timer = Mathf.Max(0f, m_timer - dt);
+                    if (m_timer == 0f) m_phase = Phase.RETREAT;
+                    break;
                 case Phase.RETREAT:
-                    float end = m_side * m_patrolHeight;
+                    float end = -m_patrolHeight;
                     m_offset = Mathf.MoveTowards(m_offset, end, (IsIntroduction ? m_introSpeed : m_verticalSpeed) * dt);
-                    if (Mathf.Abs(m_offset) >= HideDistance) m_portrait.SetVisible(false);
                     if (m_offset == end)
                     {
                         m_phase = Phase.WAIT;
@@ -134,13 +141,25 @@ namespace YasudaHaruto
                     break;
             }
 
-            // カメラの向きに関係なく全レンダラー（目の反射を含む）が消えた後、一拍おいて発進する。
-            if (IsIntroduction && (m_phase == Phase.RETREAT || m_phase == Phase.WAIT) && !m_portrait.IsVisible)
+            bool inLightRange = IsIntroduction ? m_phase == Phase.SEARCH :
+                Mathf.Abs(m_offset) <= Mathf.Min(m_warningRange, m_rampageRange);
+            if (lit && m_lightReaction == Reaction.NONE && m_warned && m_timeSinceCue >= m_cueLead && inLightRange &&
+                (m_phase == Phase.APPROACH || m_phase == Phase.SEARCH || m_phase == Phase.RETREAT))
+            {
+                m_lightReaction = IsIntroduction ? Reaction.INTRO_SHAKE :
+                    m_phase == Phase.SEARCH ? Reaction.DISCOVERED : Reaction.LIGHT_RAMPAGE;
+                m_holdAltitude = rider.y + m_offset;
+                m_phase = Phase.INSPECT_LIGHT;
+                m_timer = m_searchDuration;
+                scan = 0f;
+            }
+
+            if (IsIntroduction && (m_phase == Phase.RETREAT || m_phase == Phase.WAIT) && m_offset <= -HideDistance)
             {
                 m_hiddenTime += dt;
                 if (m_hiddenTime >= .35f) IsIntroduction = false;
             }
-            m_portrait.Pose(rider.y + m_offset, rider, scan);
+            m_portrait.Pose(rider.y + m_offset, rider, scan, m_phase == Phase.APPROACH || m_phase == Phase.RETREAT);
             return reaction;
         }
     }

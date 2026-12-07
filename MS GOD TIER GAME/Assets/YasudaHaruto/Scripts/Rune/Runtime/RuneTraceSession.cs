@@ -28,7 +28,7 @@ public class RuneTraceSession
 
         RuneStrokeData stroke = new RuneStrokeData(points);
 
-        if (stroke.Points.Count < 2)
+        if (stroke.Points.Count == 0)
         {
             return;
         }
