@@ -54,11 +54,20 @@ MonoBehaviour:
   m_moveTarget: {fileID: 2466466017933717985}
   m_moveDuration: 1.5
   m_stayDuration: 1
+  m_loopUpDownFlag: 0
   m_viewMarginX: 0.3
   m_viewMarginY: 0.15
   m_minViewDepth: 1
   m_maxViewDepth: 5
   m_lidController: {fileID: 4842780721820421703}
+  m_lidOpenSpeedMultiplier: 1.4
+  m_deathParticlePrefab: {fileID: 8948492735044646950, guid: 55891785c3e479b418892592d8528909, type: 3}
+  m_deathParticleDestroyDelay: 3
+  m_slowCartWhileInViewFlag: 1
+  m_unlockDoorOnDefeatFlag: 0
+  m_keepLidOnDefeatFlag: 1
+  m_closeLidOnDefeatFlag: 1
+  m_closeLidOnDefeatDuration: 0.6
 --- !u!1 &3943758845136047983
 GameObject:
   m_ObjectHideFlags: 0
@@ -71,6 +80,7 @@ GameObject:
   - component: {fileID: 8071369442788470093}
   - component: {fileID: 778596265595238173}
   - component: {fileID: 618491438949887722}
+  - component: {fileID: 1779705821646127944}
   m_Layer: 0
   m_Name: Collider
   m_TagString: Untagged
@@ -160,6 +170,18 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.1
   m_Center: {x: 0, y: 0, z: 0.06}
+--- !u!114 &1779705821646127944
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3943758845136047983}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d38e290ff8a4ec64e80f4dceeb48b744, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KeyGhostHitSender
 --- !u!1 &4612758747096025869
 GameObject:
   m_ObjectHideFlags: 0

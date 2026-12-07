@@ -296,7 +296,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiniGhostEnemy
   m_enemyData: {fileID: 11400000, guid: 365664065c0684f46a34e5dccbe179eb, type: 2}
-  m_moveDirection: -1
+  m_moveDirection: 1
   m_moveSpeed: 1
   m_timeLimit: 15
   m_kickFirePoint: {fileID: 4230615318380201651}
@@ -390,7 +390,7 @@ MonoBehaviour:
   m_shrinkDuration: 2
   m_particleDelay: 1
   m_particleDuration: 1
-  m_deathParticle: {fileID: 8948492735044646950, guid: 807e7b9d0777fd343b9da501fbec7cbb, type: 3}
+  m_deathParticle: {fileID: 8948492735044646950, guid: 55891785c3e479b418892592d8528909, type: 3}
   m_particleOffsetTransform: {fileID: 7455040393925201523}
 --- !u!1 &5747816450418076520
 GameObject:

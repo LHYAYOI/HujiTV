@@ -1,8 +1,8 @@
 //-----------------------------------------------
 // EnemySpawnManager.cs
-// §ì“úF2026/09/30
-// §ìÒF“n•ÓŠJ“l
-// ŠT—vFƒGƒlƒ~[‚ÌƒXƒ|[ƒ“ŠÇ—ƒNƒ‰ƒX
+// åˆ¶ä½œæ—¥ï¼š2026/09/30
+// åˆ¶ä½œè€…ï¼šæ¸¡è¾ºé–‹æ–—
+// æ¦‚è¦ï¼šã‚¨ãƒãƒŸãƒ¼ã®ã‚¹ãƒãƒ¼ãƒ³ç®¡ç†ã‚¯ãƒ©ã‚¹
 //-----------------------------------------------
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,41 +11,52 @@ using UnityEngine.Splines;
 public class EnemySpawnManager : MonoBehaviour
 {
     [System.Serializable]
-    public class EnemySpawnData // ƒGƒlƒ~[‚ÌƒXƒ|[ƒ“ƒf[ƒ^\‘¢
+    public class EnemySpawnData // ã‚¨ãƒãƒŸãƒ¼ã®ã‚¹ãƒãƒ¼ãƒ³ãƒ‡ãƒ¼ã‚¿æ§‹é€ 
     {
-        public EnemyBase m_enemyPrefab; // ƒGƒlƒ~[‚ÌƒvƒŒƒnƒu
-        public SplineContainer m_spline; // ƒXƒvƒ‰ƒCƒ“ƒRƒ“ƒeƒi
-        public Transform m_spawnPosition; // oŒ»ˆÊ’u‚ÌTransform
+        public EnemyBase m_enemyPrefab; // ã‚¨ãƒãƒŸãƒ¼ã®ãƒ—ãƒ¬ãƒãƒ–
+        public SplineContainer m_spline; // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã‚³ãƒ³ãƒ†ãƒŠ
+        public Transform m_spawnPosition; // å‡ºç¾ä½ç½®ã®Transform
     }
 
-    [Header("ƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[ŠÇ—ƒ}ƒl[ƒWƒƒ[")]
-    [SerializeField] private ActiveEnemyManager m_activeEnemyManager; // ƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[‚ğŠÇ—‚·‚éƒ}ƒl[ƒWƒƒ[
+    [Header("ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ç®¡ç†ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼")]
+    [SerializeField] private ActiveEnemyManager m_activeEnemyManager; // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ã‚’ç®¡ç†ã™ã‚‹ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼
 
-    [Header("ƒvƒŒƒCƒ„[‚ÌˆÊ’u")]
-    [SerializeField] private Transform m_playerTransform; // ƒvƒŒƒCƒ„[‚ÌˆÊ’u‚ğæ“¾‚·‚é‚½‚ß‚ÌTransform
+    [Header("ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ä½ç½®")]
+    [SerializeField] private Transform m_playerTransform; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ä½ç½®ã‚’å–å¾—ã™ã‚‹ãŸã‚ã®Transform
 
-    [Header("¶¬ƒf[ƒ^‚ÌƒŠƒXƒg")]
+    [Header("ç”Ÿæˆãƒ‡ãƒ¼ã‚¿ã®ãƒªã‚¹ãƒˆ")]
     [SerializeField] private List<EnemySpawnData> m_spawnDataList = new List<EnemySpawnData>();
 
 
-    // ƒGƒlƒ~[ID‚ÆƒXƒvƒ‰ƒCƒ“ID‚ğw’è‚µ‚ÄƒXƒvƒ‰ƒCƒ“ƒGƒlƒ~[‚ğ¶¬
+    // ã‚¨ãƒãƒŸãƒ¼IDã¨ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³IDã‚’æŒ‡å®šã—ã¦ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã‚¨ãƒãƒŸãƒ¼ã‚’ç”Ÿæˆ
     public void SpawnEnemy(int index)
     {
-        // ƒCƒ“ƒfƒbƒNƒX‚ª”ÍˆÍ“à‚©Šm”F
+        // ã‚¤ãƒ³ãƒ‡ãƒƒã‚¯ã‚¹ãŒç¯„å›²å†…ã‹ç¢ºèª
         if (index < 0 || index >= m_spawnDataList.Count)
         {
             Debug.LogWarning("Invalid spawn index: " + index);
             return;
         }
 
-        // ¶¬‚Æ‰Šú‰»
-        Vector3 spawnPosition = m_spawnDataList[index].m_spawnPosition.position;
-        EnemyBase enemyObj = Instantiate(m_spawnDataList[index].m_enemyPrefab, spawnPosition, m_spawnDataList[index].m_enemyPrefab.transform.rotation);
+        // ç”Ÿæˆã¨åˆæœŸåŒ–
+        Transform spawnTransform = m_spawnDataList[index].m_spawnPosition;
+        Vector3 spawnPosition = spawnTransform.position;
+        KeyGhostSpawnPoint keyGhostSpawnPoint = spawnTransform.GetComponent<KeyGhostSpawnPoint>();
+        Quaternion spawnRotation = (keyGhostSpawnPoint != null && keyGhostSpawnPoint.OverrideRotationFlag)
+            ? keyGhostSpawnPoint.GetSpawnRotation()
+            : m_spawnDataList[index].m_enemyPrefab.transform.rotation;
+
+        EnemyBase enemyObj = Instantiate(m_spawnDataList[index].m_enemyPrefab, spawnPosition, spawnRotation);
         enemyObj.SetPlayerPosition(m_playerTransform);
         enemyObj.SetActiveEnemyManager(m_activeEnemyManager);
 
-        // ƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[ƒŠƒXƒg‚É’Ç‰Á
+        // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ãƒªã‚¹ãƒˆã«è¿½åŠ 
         m_activeEnemyManager.AddActiveEnemy(enemyObj);
+
+        if (enemyObj is KeyGhostManager keyGhost && keyGhostSpawnPoint != null)
+        {
+            keyGhostSpawnPoint.ApplyToKeyGhost(keyGhost);
+        }
 
         if (enemyObj is SplineMoveEnemy splineMoveEnemy)
         {
