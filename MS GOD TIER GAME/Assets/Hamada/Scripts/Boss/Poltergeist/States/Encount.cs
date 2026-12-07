@@ -40,6 +40,14 @@ public class Encount : StateBase
 
         //アニメーション再生
 
+        m_controller.SetAnimationTrigger("Encount");
+
+        m_controller.SetBodyMeshFlag(true);
+
+        yield return new WaitForSeconds(5.0f);
+
+        m_controller.SetBodyMeshFlag(false);
+
         //アニメーション終わったら選択に移行
         m_controller.ChangeState("PreSelect");
     }

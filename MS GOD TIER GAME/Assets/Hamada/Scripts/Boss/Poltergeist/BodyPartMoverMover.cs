@@ -19,6 +19,7 @@ public class BodyPartMover : MonoBehaviour
     }
 
     [SerializeField] Animator m_animator;
+    [SerializeField] GameObject m_bodyMesh;
     [SerializeField] Transform m_parent;
     [SerializeField] Transform m_anchor;
 
@@ -452,6 +453,16 @@ public class BodyPartMover : MonoBehaviour
         m_pantFrequency = Mathf.Max(0.0f, frequency);
     }
 
+    public void SetAnchorPosition(Vector3 position)
+    {
+        m_anchor.localPosition = position;
+    }
+
+    public void SetMeshActiveFlag(bool flag) 
+    {
+        m_bodyMesh.SetActive(flag);
+    }
+
     public MoveMode GetMoveMode()
     {
         return m_moveMode;
@@ -460,11 +471,6 @@ public class BodyPartMover : MonoBehaviour
     public float GetPantRate()
     {
         return m_pantRate;
-    }
-
-    public void SetAnchorPosition(Vector3 position) 
-    {
-        m_anchor.localPosition = position;
     }
 
     public Vector3 GetAnchorPosition() 

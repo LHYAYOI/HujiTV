@@ -137,6 +137,17 @@ public class PoltergeistController : EnemyBase
         }
     }
 
+    public void SetBodyMeshFlag(bool flag) 
+    {
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part != null)
+            {
+                part.SetMeshActiveFlag(flag);
+            }
+        }
+    }
+
     public void AddAttackedCount() 
     {
         m_attackedCount++;

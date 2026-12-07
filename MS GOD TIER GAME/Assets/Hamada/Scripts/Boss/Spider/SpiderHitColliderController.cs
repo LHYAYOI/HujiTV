@@ -11,8 +11,13 @@ public class SpiderHitColliderController : MonoBehaviour
         m_spiderController = controller;
     }
 
-    public void DisableHitCollider() 
+    public void HitProcess(HitData data) 
     {
+        if (data.GetMagicData.MagicType != MAGIC_TYPE.WATER) 
+        {
+            return;
+        }
+
         SetTargetable(false);
 
         gameObject.SetActive(false);

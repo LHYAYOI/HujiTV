@@ -96,6 +96,8 @@ public class PlayerController : MonoBehaviour
             direction = m_targetSelector.GetReticleDirection();
         }
 
+        AudioManager.Instance.PlaySE("MagicShoot");
+
         m_bulletManager.FireBullet(magicData, direction, target);
     }
 }

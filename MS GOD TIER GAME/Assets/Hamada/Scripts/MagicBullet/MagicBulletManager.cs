@@ -30,6 +30,9 @@ public class MagicBulletManager : MonoBehaviour
             {
                 //CameraManager.Instance.ChangeCameraFOV010(1.5f, 65);
                 //CameraManager.Instance.KickCameraRotation(new Vector3(-5, 0, 0), 0.8f);
+
+                CameraManager.Instance.ShakeCameraInVHF(0.8f, 1.0f, 0.0f, 0.2f);
+
                 MagicBulletController bullet = Instantiate(prefab, m_bulletSpawnPoint.position, Quaternion.identity);
                 bullet.SetHitUIManager(m_targetHitUIManager);
                 bullet.FireBullet(target, direction);

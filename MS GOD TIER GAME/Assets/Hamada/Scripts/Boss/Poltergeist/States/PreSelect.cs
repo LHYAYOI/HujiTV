@@ -47,6 +47,8 @@ public class PreSelect : StateBase
         //体全体を下に移動（初期位置基準で移動し、Attackからのループ時に足が沈み続けないようにする）
         yield return m_controller.MoveAllPartsToOffsetRoutine(new Vector3(0, -10, 0), 2);
 
+        m_controller.SetBodyMeshFlag(false);
+
         //３つの額縁を上に移動
         yield return m_controller.MoveUpperBodyToOffsetRoutine(new Vector3(0, 0, -2.5f), 2);
 

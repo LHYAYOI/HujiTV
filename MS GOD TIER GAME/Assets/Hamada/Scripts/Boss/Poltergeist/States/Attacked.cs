@@ -30,19 +30,11 @@ public class Attacked : StateBase
     {
         Debug.Log("Attacked");
 
-        if (m_controller == null && m_stateOwner != null)
-        {
-            m_controller = m_stateOwner.GetComponent<PoltergeistController>();
-        }
-
-        if (m_controller == null)
-        {
-            return;
-        }
-
         StopAttackedRoutine();
 
         m_controller.StartHitReaction(m_reactionDuration);
+
+        m_controller.SetAnimationTrigger("Dead");
 
         if (RoutineRunner.instance != null)
         {

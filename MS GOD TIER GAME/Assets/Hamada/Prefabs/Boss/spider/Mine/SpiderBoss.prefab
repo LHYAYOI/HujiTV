@@ -72,7 +72,7 @@ MonoBehaviour:
   m_onHit:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 8705978126318106952}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: BoneHitReaction, Assembly-CSharp
         m_MethodName: HitProcess
         m_Mode: 0
@@ -301,7 +301,7 @@ MonoBehaviour:
   m_onHit:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1597842175329950056}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: BoneHitReaction, Assembly-CSharp
         m_MethodName: HitProcess
         m_Mode: 0
@@ -441,7 +441,7 @@ MonoBehaviour:
   m_onHit:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1060925621771647682}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: BoneHitReaction, Assembly-CSharp
         m_MethodName: HitProcess
         m_Mode: 0
@@ -1380,15 +1380,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2132819398865477036, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3759832782156536520}
-    - targetCorrespondingSourceObject: {fileID: 6567910407531940225, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1597842175329950056}
-    - targetCorrespondingSourceObject: {fileID: 8594785051711091021, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 8705978126318106952}
-    - targetCorrespondingSourceObject: {fileID: 6207149735486061913, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1060925621771647682}
   m_SourcePrefab: {fileID: 100100000, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
 --- !u!1 &3898269378758847607 stripped
 GameObject:
@@ -1455,26 +1446,6 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8308458791251972289, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
   m_PrefabInstance: {fileID: 3134545653091561947}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &6685290036949663894 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 8594785051711091021, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-  m_PrefabInstance: {fileID: 3134545653091561947}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &8705978126318106952
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6685290036949663894}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b51781254102cdd4aab1c2a84dcf75c4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneHitReaction
-  m_frequency: 25
-  m_damping: 8
-  m_intensity: 50
 --- !u!4 &7249196041709548227 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5699997804496651032, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
@@ -1485,43 +1456,3 @@ Animator:
   m_CorrespondingSourceObject: {fileID: 4625961568192814444, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
   m_PrefabInstance: {fileID: 3134545653091561947}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &8117108438586898522 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6567910407531940225, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-  m_PrefabInstance: {fileID: 3134545653091561947}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1597842175329950056
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8117108438586898522}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b51781254102cdd4aab1c2a84dcf75c4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
-  m_frequency: 50
-  m_damping: 8
-  m_intensity: 100
---- !u!1 &9053393474099481730 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 6207149735486061913, guid: 86ca2fdf770ba014ba55fd4c4a026c3b, type: 3}
-  m_PrefabInstance: {fileID: 3134545653091561947}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1060925621771647682
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9053393474099481730}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b51781254102cdd4aab1c2a84dcf75c4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoneHitReaction
-  m_frequency: 25
-  m_damping: 8
-  m_intensity: 50
