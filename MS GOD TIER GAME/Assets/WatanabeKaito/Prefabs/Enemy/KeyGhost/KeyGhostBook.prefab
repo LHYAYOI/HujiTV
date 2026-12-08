@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6964058608245578042}
   - component: {fileID: 9094747855056817349}
+  - component: {fileID: 9204152149400455041}
   m_Layer: 0
   m_Name: KeyGhostBook
   m_TagString: Untagged
@@ -51,13 +52,50 @@ MonoBehaviour:
   m_targetableEnableRatio: 0.4
   m_movableObject: {fileID: 3312109131553605823}
   m_moveTarget: {fileID: 2466466017933717985}
-  m_moveDuration: 1.5
+  m_moveDuration: 0.9
   m_stayDuration: 1
-  m_viewMarginX: 0.3
-  m_viewMarginY: 0.3
-  m_minViewDepth: 1
-  m_maxViewDepth: 7
+  m_loopUpDownFlag: 0
+  m_viewMarginX: 0.25
+  m_viewMarginY: 0.15
+  m_minViewDepth: 0.5
+  m_maxViewDepth: 6.5
   m_lidController: {fileID: 0}
+  m_lidOpenSpeedMultiplier: 1.4
+  m_deathParticlePrefab: {fileID: 8948492735044646950, guid: 9810e71747c7f604595be5d8e70466e5, type: 3}
+  m_deathParticleDestroyDelay: 3
+  m_slowCartWhileInViewFlag: 1
+  m_unlockDoorOnDefeatFlag: 1
+  m_keepLidOnDefeatFlag: 0
+  m_closeLidOnDefeatFlag: 0
+  m_closeLidOnDefeatDuration: 0.6
+--- !u!114 &9204152149400455041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2503411773482243315}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f350936bcb2e32e4ba05e71ca53c1e73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KeyGhostBookChaseController
+  m_enableChaseFlag: 1
+  m_chaseMoveSpeed: 3
+  m_floatAmplitude: 0.07
+  m_floatFrequency: 2.4
+  m_fleeTriggerDistance: 2.2
+  m_earlyFleePathRemainder: 1.5
+  m_fleeSpeed: 9.5
+  m_disableTargetableOnFleeFlag: 1
+  m_minFleeDuration: 0.35
+  m_maxFleeDuration: 8
+  m_fleeOutOfViewMargin: -0.08
+  m_fleeMaxViewDepth: 40
+  m_cameraFollowTransitionDuration: 0.45
+  m_cameraReleaseTransitionDuration: 0.65
+  m_cameraTargetSmoothTime: 0.12
+  m_rotationLerpSpeed: 8
 --- !u!1 &4612758747096025869
 GameObject:
   m_ObjectHideFlags: 0
@@ -160,6 +198,7 @@ GameObject:
   - component: {fileID: 3976350623161260687}
   - component: {fileID: 6208822741754257201}
   - component: {fileID: 898288699686290583}
+  - component: {fileID: 9164190480421359557}
   m_Layer: 0
   m_Name: Collider
   m_TagString: Untagged
@@ -249,6 +288,18 @@ SphereCollider:
   serializedVersion: 3
   m_Radius: 0.1
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &9164190480421359557
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6171339936543367059}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d38e290ff8a4ec64e80f4dceeb48b744, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::KeyGhostHitSender
 --- !u!1001 &3086301667852051989
 PrefabInstance:
   m_ObjectHideFlags: 0

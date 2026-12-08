@@ -34,7 +34,7 @@ public class BookConnectionUI : MonoBehaviour
     private bool m_ipEdited;
     private bool m_connectAfterDiscovery;
 
-    private int m_testPingValue;
+    [SerializeField] private TMP_Text m_vibrationTestLabel;
     private bool m_shouldLoadBookScene;
 
 
@@ -44,9 +44,7 @@ public class BookConnectionUI : MonoBehaviour
         {
             for (int i = 0; i < 2; i++)
             {
-                var slot = (PLAYER_SLOT)(i + 1);
-                m_playerDropdown.options[i].text = BookRoles.IsSpell(slot)
-                    ? $"Player {i + 1} (Spells)" : $"Player {i + 1} (Ghosts)";
+                m_playerDropdown.options[i].text = $"Player {i + 1}";
             }
             m_playerDropdown.RefreshShownValue();
         }
@@ -267,16 +265,11 @@ public class BookConnectionUI : MonoBehaviour
     }
 
 
-    public void OnTestPingButtonPressed()
+    public void OnVibrationTestButtonPressed()
     {
-        if (m_networkClient == null)
-        {
-            return;
-        }
-
-        m_testPingValue++;
-
-        m_networkClient.SendTestPing(m_testPingValue);
+        string result = BookHaptics.TestPulse();
+        if (m_vibrationTestLabel != null)
+            m_vibrationTestLabel.text = result;
     }
 
 

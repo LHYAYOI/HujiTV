@@ -44,6 +44,28 @@ public class RuneTraceRealtimeEvaluator
 
     public float CurrentProgress => m_pathLength > 0f ? Mathf.Clamp01(m_currentDistance / m_pathLength) : 0f;
 
+    // A short reference mark represents a tap at its center.
+    public bool IsTap => m_pathLength > 0f && m_pathLength <= 0.035f;
+
+    // Use current progress so backing away from the endpoint does not qualify.
+    public bool IsNearEndOnRelease(Vector2 position, out float distance)
+    {
+        if (IsTap)
+        {
+            distance = TapDistance(position);
+            return m_hasStarted && !m_hasFailed && distance <= m_endTolerance;
+        }
+
+        const float minimumProgress = 0.85f;
+        distance = Vector2.Distance(position, m_referencePoints[m_referencePoints.Count - 1]);
+        return CurrentProgress >= minimumProgress && !m_hasFailed
+            && distance <= m_endTolerance + m_distanceTolerance;
+    }
+
+
+    private float TapDistance(Vector2 position) => Vector2.Distance(position,
+        (m_referencePoints[0] + m_referencePoints[m_referencePoints.Count - 1]) * 0.5f);
+
     public bool IsCompleted => m_isCompleted;
 
     public bool HasFailed => m_hasFailed;
@@ -73,6 +95,12 @@ public class RuneTraceRealtimeEvaluator
             return false;
         }
 
+        if (IsTap)
+        {
+            m_hasStarted = TapDistance(position) <= m_endTolerance;
+            return m_hasStarted;
+        }
+
         if (Vector2.Distance(position, m_referencePoints[0]) > m_startTolerance)
         {// 開始位置が許容範囲外の場合は失敗
             return false;
@@ -96,6 +124,9 @@ public class RuneTraceRealtimeEvaluator
         {// 評価が開始されていない、または失敗している場合は失敗扱い
             return RUNE_REALTIME_RESULT.FAILED;
         }
+
+        if (IsTap)
+            return TapDistance(current) <= m_endTolerance ? RUNE_REALTIME_RESULT.IN_PROGRESS : Fail();
 
         if (m_isCompleted)
         {// すでに完了している場合は完了扱い

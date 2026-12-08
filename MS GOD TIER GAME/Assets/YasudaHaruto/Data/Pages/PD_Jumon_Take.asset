@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0348284d6c830c745b43a7bc4bbddec7, type: 3}
+  m_Name: PD_Jumon_Take
+  m_EditorClassIdentifier: Assembly-CSharp::PageData
+  m_pageId: 12
+  m_insertType: 0
+  m_displayName: Take
+  m_pageType: 0
+  m_interaction:
+    m_type: 1
+    m_runeData: {fileID: 11400000, guid: e12d8aaa2b8d42c891823ac20389cafe, type: 2}
+    m_runeImageIndex: -1
+  m_action:
+    m_type: 1
+    m_magicData: {fileID: 11400000, guid: f897b4cfb03e4947af0ded6ecd3ccd63, type: 2}
+  m_leftVisualData: {fileID: 11400000, guid: a0865a8115ad450d93de654bdcf1e0f2, type: 2}
+  m_rightVisualData: {fileID: 11400000, guid: 921e5c2167914d288e6740f24afc7150, type: 2}

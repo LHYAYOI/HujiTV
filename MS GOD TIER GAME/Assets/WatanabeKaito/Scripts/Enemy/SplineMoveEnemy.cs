@@ -1,40 +1,48 @@
 //-----------------------------------------------
 // SplineMoveEnemy.cs
-// §ì“úF2026/09/30
-// §ìÒF“n•ÓŠJ“l
-// ŠT—vFƒXƒvƒ‰ƒCƒ“ã‚ğˆÚ“®‚·‚éƒGƒlƒ~[‚ÌƒNƒ‰ƒX
+// åˆ¶ä½œæ—¥ï¼š2026/09/30
+// åˆ¶ä½œè€…ï¼šæ¸¡è¾ºé–‹æ–—
+// æ¦‚è¦ï¼šã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ä¸Šã‚’ç§»å‹•ã™ã‚‹ã‚¨ãƒãƒŸãƒ¼ã®ã‚¯ãƒ©ã‚¹
 //-----------------------------------------------
 using UnityEngine;
 using UnityEngine.Splines;
 
 public class SplineMoveEnemy : EnemyBase
 {
-    [Header("is•ûŒü(1 = n“_¨I“_, -1 = I“_¨n“_)")]
+    [Header("é€²è¡Œæ–¹å‘(1 = å§‹ç‚¹â†’çµ‚ç‚¹, -1 = çµ‚ç‚¹â†’å§‹ç‚¹)")]
     [SerializeField] private float m_moveDirection = -1f;
 
-    [Header("ˆÚ“®ƒXƒs[ƒh")]
-    [SerializeField]protected float m_moveSpeed = 1f; // ˆÚ“®ƒXƒs[ƒh
+    public float MoveDirection => m_moveDirection;
 
-    protected bool m_rotateWithSplineFlag = true;// ƒXƒvƒ‰ƒCƒ“‚É‡‚í‚¹‚Ä‰ñ“]‚·‚é‚©‚Ç‚¤‚©
-    protected SplineContainer m_targetSpline; // ˆÚ“®‘ÎÛ‚ÌƒXƒvƒ‰ƒCƒ“
-    protected float m_distanceTraveled = 0f;  // ƒXƒvƒ‰ƒCƒ“ã‚ÌˆÚ“®‹——£
-    protected float m_splineLength;           // ƒXƒvƒ‰ƒCƒ“‚Ì‘S’·
-    protected bool m_isClosedSplineFlag = false; // ƒXƒvƒ‰ƒCƒ“‚ªƒ‹[ƒvClosed‚µ‚Ä‚¢‚é‚©‚Ç‚¤‚©
+    // é€²è¡Œæ–¹å‘ã‚’è¨­å®šã™ã‚‹ï¼ˆè² ãªã‚‰-1ã€ãã‚Œä»¥å¤–ã¯1ï¼‰
+    public void SetMoveDirection(float direction)
+    {
+        m_moveDirection = direction < 0f ? -1f : 1f;
+    }
+
+    [Header("ç§»å‹•ã‚¹ãƒ”ãƒ¼ãƒ‰")]
+    [SerializeField]protected float m_moveSpeed = 1f; // ç§»å‹•ã‚¹ãƒ”ãƒ¼ãƒ‰
+
+    protected bool m_rotateWithSplineFlag = true;// ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã«åˆã‚ã›ã¦å›è»¢ã™ã‚‹ã‹ã©ã†ã‹
+    protected SplineContainer m_targetSpline; // ç§»å‹•å¯¾è±¡ã®ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³
+    protected float m_distanceTraveled = 0f;  // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ä¸Šã®ç§»å‹•è·é›¢
+    protected float m_splineLength;           // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã®å…¨é•·
+    protected bool m_isClosedSplineFlag = false; // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ãŒãƒ«ãƒ¼ãƒ—Closedã—ã¦ã„ã‚‹ã‹ã©ã†ã‹
     protected Vector3 m_spawnPosition;
 
-    // ‰Šú‰»ˆ—
+    // åˆæœŸåŒ–å‡¦ç†
     public override void Initialize()
     {
         
     }
 
-    // í“¬ŠJn‚Ìˆ—
+    // æˆ¦é—˜é–‹å§‹æ™‚ã®å‡¦ç†
     public override void BattleStart()
     {
         
     }
 
-    // í“¬I—¹‚Ìˆ—
+    // æˆ¦é—˜çµ‚äº†æ™‚ã®å‡¦ç†
     public override void BattleEnd()
     {
    
@@ -48,7 +56,7 @@ public class SplineMoveEnemy : EnemyBase
             m_splineLength = m_targetSpline.CalculateLength();
             m_distanceTraveled = 0f;
 
-            // Closed‚©‚Ç‚¤‚©‚ğæ“¾‚µ‚Ä‚¨‚­
+            // Closedã‹ã©ã†ã‹ã‚’å–å¾—ã—ã¦ãŠã
             m_isClosedSplineFlag = m_targetSpline.Spline.Closed;
         }
     }
@@ -66,7 +74,7 @@ public class SplineMoveEnemy : EnemyBase
         UpdateMovement();
     }
 
-    // ˆÚ“®‚ÌXVˆ—
+    // ç§»å‹•ã®æ›´æ–°å‡¦ç†
     protected virtual void UpdateMovement()
     {
         m_distanceTraveled += m_moveSpeed * m_moveDirection * Time.deltaTime;
@@ -98,19 +106,19 @@ public class SplineMoveEnemy : EnemyBase
         Vector3 position = m_targetSpline.EvaluatePosition(progress);
         Vector3 tangent = m_targetSpline.EvaluateTangent(progress);
 
-        // À•W‚ÌXV
+        // åº§æ¨™ã®æ›´æ–°
         transform.position = position;
 
         //TurnToPlayer();
 
         if (m_rotateWithSplineFlag)
         {
-            // Œü‚«‚ÌXV
+            // å‘ãã®æ›´æ–°
             UpdateRotation(tangent);
         }
     }
 
-    // Œü‚«‚ÌXVˆ—
+    // å‘ãã®æ›´æ–°å‡¦ç†
     protected virtual void UpdateRotation(Vector3 tangent)
     {
         if (tangent != Vector3.zero)
@@ -119,7 +127,7 @@ public class SplineMoveEnemy : EnemyBase
         }
     }
 
-    // ƒXƒvƒ‰ƒCƒ“ã‚Ìw’è‚µ‚½Š„‡‚ÌˆÊ’u‚ÉˆÚ“®‚·‚é
+    // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ä¸Šã®æŒ‡å®šã—ãŸå‰²åˆã®ä½ç½®ã«ç§»å‹•ã™ã‚‹
     public void SetSplinePosition(float progress)
     {
         if (m_targetSpline == null || m_splineLength <= 0f)
@@ -127,13 +135,13 @@ public class SplineMoveEnemy : EnemyBase
             return;
         }
 
-        // Š„‡‚ğ0`1‚Ì”ÍˆÍ‚É§ŒÀ
+        // å‰²åˆã‚’0ï½1ã®ç¯„å›²ã«åˆ¶é™
         progress = Mathf.Clamp01(progress);
 
-        // Š„‡‚ğˆÚ“®‹——£‚É•ÏŠ·‚µ‚ÄXV
+        // å‰²åˆã‚’ç§»å‹•è·é›¢ã«å¤‰æ›ã—ã¦æ›´æ–°
         m_distanceTraveled = progress * m_splineLength;
 
-        // w’è‚µ‚½ˆÊ’u‚ÆŒü‚«‚ğ”½‰f
+        // æŒ‡å®šã—ãŸä½ç½®ã¨å‘ãã‚’åæ˜ 
         Vector3 position = m_targetSpline.EvaluatePosition(progress);
         Vector3 tangent = m_targetSpline.EvaluateTangent(progress);
 

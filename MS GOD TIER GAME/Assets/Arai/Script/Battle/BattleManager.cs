@@ -15,6 +15,9 @@ public class BattleManager : MonoBehaviour
     
     public static BattleManager Instance {  get; private set; }
 
+    // Emitted before cleanup, only when the full starting roster left the active list.
+    public event System.Action<IReadOnlyList<EnemyBase>> EnemiesCleared;
+
     private bool m_isBattleFlag;
     public static bool IsBattleFlag => Instance?.m_isBattleFlag ?? false;
 
@@ -68,6 +71,8 @@ public class BattleManager : MonoBehaviour
 
 
         // エネミーをバトル開始状態にする
+        var participants = m_activeEnemyManager.GetActiveEnemies().ToArray();
+        int expectedCount = m_currentBattleData.SpawnIds.Count;
         m_activeEnemyManager.SetAllActiveEnemiesToBattleStart();
 
         // バトル始まります
@@ -81,6 +86,8 @@ public class BattleManager : MonoBehaviour
             // 全ての敵が倒された場合はバトル終了イベントを呼び出す
             if (m_activeEnemyManager.GetActiveEnemies().Count() == 0)
             {
+                if (participants.Length > 0 && participants.Length == expectedCount)
+                    EnemiesCleared?.Invoke(participants);
                 break;
             }
 

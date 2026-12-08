@@ -4,13 +4,13 @@ using UnityEngine.Splines;
 
 public class MiniGhostSpawnState : MiniGhostState
 {
-    [Header("ƒXƒvƒ‰ƒCƒ“‚Ü‚Å‚ÌˆÚ“®ŠÔ")]
+    [Header("ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã¾ã§ã®ç§»å‹•æ™‚é–“")]
     [SerializeField] private float m_spawnDuration = 3.0f;
 
-    private Vector3 m_spawnTargetPos;   // ƒXƒvƒ‰ƒCƒ“ã‚ÌoŒ»ˆÊ’u
-    private float m_spawnTimer;         // ƒXƒvƒ‰ƒCƒ“‚Ü‚Å‚ÌˆÚ“®ŠÔ‚ÌŒo‰ßŠÔ
+    private Vector3 m_spawnTargetPos;   // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ä¸Šã®å‡ºç¾ä½ç½®
+    private float m_spawnTimer;         // ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã¾ã§ã®ç§»å‹•æ™‚é–“ã®çµŒéæ™‚é–“
 
-    [SerializeField] private float m_materialBlend = 1.0f; // ƒ}ƒeƒŠƒAƒ‹‚ÌƒuƒŒƒ“ƒh’l
+    [SerializeField] private float m_materialBlend = 1.0f; // ãƒãƒ†ãƒªã‚¢ãƒ«ã®ãƒ–ãƒ¬ãƒ³ãƒ‰å€¤
 
     public override void EnterState()
     {
@@ -68,10 +68,13 @@ public class MiniGhostSpawnState : MiniGhostState
 
     public override void ExitState()
     {
-        // “§–¾‚©‚çŒ³‚Ìƒ}ƒeƒŠƒAƒ‹‚É–ß‚·
+        // é€æ˜ã‹ã‚‰å…ƒã®ãƒãƒ†ãƒªã‚¢ãƒ«ã«æˆ»ã™
         StartCoroutine(m_owner.SwitchMaterialBlendCoroutine(1, m_materialBlend));
 
-        m_owner.GetTargetableObject().SetTargetable(true);
+        if (!m_owner.StealthModeFlag)
+        {
+            m_owner.GetTargetableObject().SetTargetable(true);
+        }
     }
 
     

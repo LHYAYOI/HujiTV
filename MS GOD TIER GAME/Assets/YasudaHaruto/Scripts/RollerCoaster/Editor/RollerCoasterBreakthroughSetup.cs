@@ -13,7 +13,6 @@ namespace YasudaHaruto.RollerCoaster.Editor
     internal static class RollerCoasterBreakthroughSetup
     {
         private const string Folder = "Assets/YasudaHaruto/Data/RollerCoaster/Breakthrough";
-
         [MenuItem("Tools/Roller Coaster/Apply Breakthrough Finale")]
         internal static void Apply()
         {
@@ -103,6 +102,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
             Directory.CreateDirectory("Temp/RollerCoasterStoryboard");
             File.WriteAllText("Temp/RollerCoasterStoryboard/straight-extension.txt", $"Course length {oldLength:F3} -> {newLength:F3}m; lip shifted by 30m.\n");
         }
+
 
         [MenuItem("Tools/Roller Coaster/Refine Smooth Camera And Full Boards")]
         internal static void RefineCameraAndBoards()
@@ -245,169 +245,52 @@ namespace YasudaHaruto.RollerCoaster.Editor
             actor.CrossingLeadMeters = high;
         }
 
-        private static void BuildBoards(RollerCoasterTrialRide ride, RollerCoasterStoryboard story, RollerCoasterBreakthroughSequence sequence)
+        internal static void BuildBoards(RollerCoasterTrialRide ride, RollerCoasterStoryboard story, RollerCoasterBreakthroughSequence sequence)
         {
-            const float radius = 2.72f, centerY = 1.4f;
-            var root = ride.Course.transform.Find("Image Course 1-11");
-            var old = root.Find("11 Breakthrough Barriers");
+            const string folder = "Assets/YasudaHaruto/Data/RollerCoaster/KeepOut/";
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "keepout_wall.fbx");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(folder + "Keep Out.mat");
+            var meshes = model.GetComponentsInChildren<MeshFilter>(true);
+            var courseRoot = ride.Course.transform.Find("Image Course 1-11");
+            var old = courseRoot.Find("11 Breakthrough Barriers");
             if (old != null) UnityEngine.Object.DestroyImmediate(old.gameObject);
-            var boardsRoot = new GameObject("11 Breakthrough Barriers").transform;
-            boardsRoot.SetParent(root, false);
-            var material = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Warning Wood.mat");
-            if (material == null)
-            {
-                material = new Material(Shader.Find("YasudaHaruto/RollerCoaster/Warning Board"));
-                AssetDatabase.CreateAsset(material, Folder + "/Warning Wood.mat");
-            }
-            string meshPath = AssetDatabase.GenerateUniqueAssetPath(Folder + "/Board Fragments.asset");
-            var textMaterial = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Board Text.mat");
-            if (textMaterial == null)
-            {
-                textMaterial = new Material(Shader.Find("YasudaHaruto/RollerCoaster/Board Text"));
-                AssetDatabase.CreateAsset(textMaterial, Folder + "/Board Text.mat");
-            }
-            var supportMaterial = AssetDatabase.LoadAssetAtPath<Material>(Folder + "/Wood Supports.mat");
-            if (supportMaterial == null)
-            {
-                supportMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                supportMaterial.SetColor("_BaseColor", new Color(.32f, .17f, .065f));
-                supportMaterial.SetFloat("_Smoothness", .1f);
-                AssetDatabase.CreateAsset(supportMaterial, Folder + "/Wood Supports.mat");
-            }
-            var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            var source = primitive.GetComponent<MeshFilter>().sharedMesh;
-            var pieces = new List<Mesh>();
-            var centers = new List<Vector3>();
-            var outline = Enumerable.Range(0, 16).Select(i => new Vector2(Mathf.Cos(i * Mathf.PI / 8f) * radius, centerY + Mathf.Sin(i * Mathf.PI / 8f) * radius)).ToList();
+            var group = new GameObject("11 Breakthrough Barriers").transform;
+            group.SetParent(courseRoot, false);
+            var boards = new List<RollerCoasterBreakthroughSequence.Barrier>();
 
-            Mesh Extrude(List<Vector2> polygon, Vector2 center, string name)
-            {
-                var vertices = new List<Vector3>();
-                var normals = new List<Vector3>();
-                var uv = new List<Vector2>();
-                var triangles = new List<int>();
-                void Vertex(Vector2 p, float z, Vector3 normal)
-                {
-                    vertices.Add(new Vector3(p.x - center.x, p.y - center.y, z));
-                    normals.Add(normal);
-                    uv.Add(new Vector2(p.x / radius * 1.2f, 1.275f + (p.y - centerY) / radius * .825f));
-                }
-                int count = polygon.Count;
-                foreach (var p in polygon) Vertex(p, -.045f, Vector3.back);
-                foreach (var p in polygon) Vertex(p, .045f, Vector3.forward);
-                for (int i = 1; i < count - 1; i++)
-                    triangles.AddRange(new[] { 0, i + 1, i, count, count + i, count + i + 1 });
-                for (int i = 0; i < count; i++)
-                {
-                    Vector2 a = polygon[i], b = polygon[(i + 1) % count], edge = b - a;
-                    Vector3 normal = new Vector3(edge.y, -edge.x, 0).normalized;
-                    int n = vertices.Count;
-                    Vertex(a, -.045f, normal); Vertex(b, -.045f, normal);
-                    Vertex(b, .045f, normal); Vertex(a, .045f, normal);
-                    triangles.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
-                }
-                var mesh = new Mesh { name = name };
-                mesh.SetVertices(vertices); mesh.SetNormals(normals); mesh.SetUVs(0, uv); mesh.SetTriangles(triangles, 0);
-                mesh.RecalculateBounds();
-                return mesh;
-            }
-
-            // 衝突前はこの単一の閉じたメッシュだけを表示し、破片の境界を一切描かない。
-            var intactMesh = Extrude(outline, Vector2.zero, "Seamless Full Duct Barrier");
-            AssetDatabase.CreateAsset(intactMesh, meshPath);
-            float Cross(Vector2 a, Vector2 b) => a.x * b.y - a.y * b.x;
-            for (int row = 0; row < 8; row++)
-                for (int col = 0; col < 8; col++)
-                {
-                    float x = -radius + col * radius / 4f, y = centerY - radius + row * radius / 4f, size = radius / 4f;
-                    var polygon = new List<Vector2> { new Vector2(x, y), new Vector2(x + size, y), new Vector2(x + size, y + size), new Vector2(x, y + size) };
-                    // 格子を板の外周で切り抜く。衝突後も全破片を合わせると同じ板形状になる。
-                    for (int edge = 0; edge < outline.Count && polygon.Count > 0; edge++)
-                    {
-                        Vector2 a = outline[edge], b = outline[(edge + 1) % outline.Count];
-                        var clipped = new List<Vector2>();
-                        Vector2 previous = polygon[polygon.Count - 1];
-                        float before = Cross(b - a, previous - a);
-                        foreach (var current in polygon)
-                        {
-                            float after = Cross(b - a, current - a);
-                            if ((before >= 0) != (after >= 0)) clipped.Add(Vector2.LerpUnclamped(previous, current, before / (before - after)));
-                            if (after >= 0) clipped.Add(current);
-                            previous = current; before = after;
-                        }
-                        polygon = clipped;
-                    }
-                    polygon = polygon.Distinct().ToList();
-                    if (polygon.Count < 3 || Mathf.Abs(Enumerable.Range(0, polygon.Count).Sum(i => Cross(polygon[i], polygon[(i + 1) % polygon.Count]))) < .0002f) continue;
-                    Vector2 center = polygon.Aggregate(Vector2.zero, (a, b) => a + b) / polygon.Count;
-                    var mesh = Extrude(polygon, center, $"Clipped wood {row}-{col}");
-                    AssetDatabase.AddObjectToAsset(mesh, meshPath);
-                    pieces.Add(mesh);
-                    centers.Add(new Vector3(center.x, center.y, 0));
-                }
-            // 板が空中に浮かないよう、床まで届く木の支柱も破片として用意する。
-            for (int i = 0; i < 2; i++)
-            {
-                var mesh = UnityEngine.Object.Instantiate(source);
-                mesh.name = "Wood support " + i;
-                mesh.vertices = mesh.vertices.Select(v => Vector3.Scale(v, new Vector3(.12f, 2.1f, .12f))).ToArray();
-                mesh.RecalculateBounds();
-                AssetDatabase.AddObjectToAsset(mesh, meshPath);
-                pieces.Add(mesh);
-                centers.Add(new Vector3(i == 0 ? -1.05f : 1.05f, -.45f, .1f));
-            }
-            UnityEngine.Object.DestroyImmediate(primitive);
-            var barriers = new List<RollerCoasterBreakthroughSequence.Barrier>();
+            // The artist exported three intact signs and six pivoted debris meshes in one FBX.
+            // Each encounter displays one sign. Both ends of the transfer use these same mesh references.
             foreach (float distance in new[] { 30f, 20f, 10f })
             {
-                var board = new GameObject($"No Entry Board {barriers.Count + 1}").transform;
-                board.SetParent(boardsRoot, false);
-                float t = story.Markers[10] - distance / story.Length;
-                ride.Course.Spline.Evaluate(0, t, out var p, out var tangent, out var up);
-                board.SetPositionAndRotation(p, Quaternion.LookRotation(tangent, up));
-                var intact = new GameObject("Intact Seamless Plate");
-                intact.transform.SetParent(board, false);
-                intact.AddComponent<MeshFilter>().sharedMesh = intactMesh;
-                intact.AddComponent<MeshRenderer>().sharedMaterial = material;
-                for (int i = pieces.Count - 2; i < pieces.Count; i++)
+                int variant = boards.Count + 1;
+                var root = new GameObject("Keep Out " + variant).transform;
+                root.SetParent(group, false);
+                ride.Course.Spline.Evaluate(0, story.Markers[10] - distance / story.Length, out var point, out var forward, out var up);
+                root.SetPositionAndRotation(point, Quaternion.LookRotation(forward, up));
+
+                Transform AddMesh(MeshFilter source)
                 {
-                    var support = new GameObject("Intact Wood Support");
-                    support.transform.SetParent(intact.transform, false);
-                    support.transform.localPosition = centers[i];
-                    support.AddComponent<MeshFilter>().sharedMesh = pieces[i];
-                    support.AddComponent<MeshRenderer>().sharedMaterial = supportMaterial;
+                    const float scale = 1.55f;
+                    var part = new GameObject(source.name, typeof(MeshFilter), typeof(MeshRenderer));
+                    part.transform.SetParent(root, false);
+                    var facing = Quaternion.Euler(0, 180, 0);
+                    part.transform.localPosition = Vector3.down * .75f + facing * (model.transform.InverseTransformPoint(source.transform.position) * scale);
+                    part.transform.localRotation = facing * Quaternion.Inverse(model.transform.rotation) * source.transform.rotation;
+                    part.transform.localScale = source.transform.lossyScale * scale;
+                    part.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
+                    part.GetComponent<MeshRenderer>().sharedMaterial = material;
+                    return part.transform;
                 }
-                var fragments = new List<Transform>();
-                for (int i = 0; i < pieces.Count; i++)
-                {
-                    var piece = new GameObject("Breakable Wood " + i).transform;
-                    piece.SetParent(board, false);
-                    piece.localPosition = centers[i];
-                    piece.gameObject.AddComponent<MeshFilter>().sharedMesh = pieces[i];
-                    piece.gameObject.AddComponent<MeshRenderer>().sharedMaterial = i < pieces.Count - 2 ? material : supportMaterial;
-                    piece.gameObject.SetActive(false);
-                    fragments.Add(piece);
-                }
-                var lettering = new GameObject("NO ENTRY Lettering");
-                lettering.transform.SetParent(board, false);
-                lettering.transform.localPosition = new Vector3(0, centerY, -.052f);
-                var text = lettering.AddComponent<TextMesh>();
-                text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                text.fontSize = 128;
-                text.characterSize = .2f;
-                text.anchor = TextAnchor.MiddleCenter;
-                text.alignment = TextAlignment.Center;
-                text.color = Color.black;
-                text.text = "NO ENTRY";
-                var renderer = lettering.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = textMaterial;
-                float width = renderer.localBounds.size.x;
-                if (width > .01f) lettering.transform.localScale = Vector3.one * (3.6f / width);
-                lettering.AddComponent<RollerCoasterBoardText>();
-                barriers.Add(new RollerCoasterBreakthroughSequence.Barrier { Root = board, MetersBeforeEdge = distance, Lettering = lettering,
-                    IntactVisual = intact, Fragments = fragments.ToArray() });
+
+                var intact = AddMesh(meshes.Single(mesh => mesh.name == "keepout_wall" + variant));
+                var fragments = meshes.Where(mesh => mesh.name.StartsWith("fragment_", StringComparison.Ordinal)).Select(AddMesh).ToArray();
+                foreach (var piece in fragments) piece.gameObject.SetActive(false);
+                boards.Add(new RollerCoasterBreakthroughSequence.Barrier {
+                    Root = root, MetersBeforeEdge = distance, IntactVisual = intact.gameObject, Fragments = fragments
+                });
             }
-            sequence.Configure(barriers.ToArray(), 30f);
+            sequence.Configure(boards.ToArray(), 30f);
+            EditorUtility.SetDirty(sequence);
         }
     }
 }

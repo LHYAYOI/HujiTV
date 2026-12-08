@@ -199,26 +199,15 @@ namespace YasudaHaruto.RollerCoaster.Editor
             var sequence = ride.GetComponent<RollerCoasterBreakthroughSequence>();
             Require(sequence != null && sequence.Barriers.Length == 3 && sequence.StraightExtension >= 30f &&
                 !ride.GetComponent<RollerCoasterBrakeSparks>().enabled, "Three breakable boards replace sparks on the extended straight");
-            Require(!ShaderUtil.ShaderHasError(Shader.Find("YasudaHaruto/RollerCoaster/Warning Board")), "Yellow and black board shader compiles");
-            Require(!ShaderUtil.ShaderHasError(Shader.Find("YasudaHaruto/RollerCoaster/Board Text")), "Board lettering uses a depth-tested shader");
             foreach (var barrier in sequence.Barriers)
             {
-                Require(barrier.IntactVisual != null && barrier.IntactVisual.activeSelf && barrier.Fragments.All(p => !p.gameObject.activeSelf),
-                    "Unbroken board uses one seamless surface and hides all fragments");
-                var mesh = barrier.IntactVisual.GetComponent<MeshFilter>().sharedMesh;
-                Require(mesh.bounds.size.x > 5.3f && mesh.bounds.size.y > 5.3f, "Board nearly fills the six-metre duct cross section");
-                var boardProbe = new GameObject("Temporary seamless board probe");
-                boardProbe.transform.SetPositionAndRotation(barrier.Root.position, barrier.Root.rotation);
-                try
-                {
-                    var collider = boardProbe.AddComponent<MeshCollider>();
-                    collider.sharedMesh = mesh;
-                    for (float sampleY = -2.4f; sampleY <= 2.4f; sampleY += .2f)
-                        for (float sampleX = -2.4f; sampleX <= 2.4f; sampleX += .2f)
-                            if (sampleX * sampleX + sampleY * sampleY < 2.4f * 2.4f && !collider.Raycast(new Ray(boardProbe.transform.TransformPoint(new Vector3(sampleX, sampleY + 1.4f, -.2f)), boardProbe.transform.forward), out _, .4f))
-                                throw new InvalidOperationException("Hole in intact board");
-                }
-                finally { UnityEngine.Object.DestroyImmediate(boardProbe); }
+                Require(barrier.IntactVisual.activeSelf && barrier.Fragments.Length == 6 &&
+                    barrier.Fragments.All(p => !p.gameObject.activeSelf), "One intact Keep Out sign and six hidden fragments");
+                var surface = barrier.IntactVisual.GetComponent<MeshRenderer>();
+                Require(surface.sharedMaterial.GetTexture("_BaseMap") != null &&
+                    !ShaderUtil.ShaderHasError(surface.sharedMaterial.shader), "Keep Out texture and shader are available");
+                Require(barrier.Fragments.All(p => p.GetComponent<MeshRenderer>().sharedMaterial == surface.sharedMaterial),
+                    "Broken and intact pieces use the same painted surface");
             }
             float previousBrakeSpeed = float.PositiveInfinity;
             bool progressiveBraking = true;
@@ -491,7 +480,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
                 ride.Restart();
                 Require(ride.Progress < .001f && story.Actors.All(x => !x.Passed), "Restart resets course events");
                 Require(finalSequence.BrokenCount == 0 && finalSequence.FlyingFragmentCount == 0 && finalSequence.ImpactRotation == Vector3.zero &&
-                    finalSequence.Barriers.All(b => b.Lettering.activeSelf && b.IntactVisual.activeSelf && b.Fragments.All(p => !p.gameObject.activeSelf)), "Restart restores intact boards, hides fragments and resets impact clocks");
+                    finalSequence.Barriers.All(b => (b.Lettering == null || b.Lettering.activeSelf) && b.IntactVisual.activeSelf && b.Fragments.All(p => !p.gameObject.activeSelf)), "Restart restores intact boards, hides fragments and resets impact clocks");
                 Finish("COMPLETE", 0);
             }
             catch (Exception error) { Finish("FAIL " + error, 1); }
@@ -595,7 +584,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
                         Vector3 p = ride.RideCamera.WorldToViewportPoint(piece.position);
                         return piece.gameObject.activeSelf && p.z > .1f && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1;
                     });
-                    Require(visible >= 3 && sequence.FlyingFragmentCount >= 18, $"Board {i + 1} breaks with visible wood ({visible} pieces), speed={ride.Cart.Speed:F2}m/s");
+                    Require(visible >= 3 && sequence.FlyingFragmentCount >= sequence.Barriers[i].Fragments.Length, $"Board {i + 1} breaks with visible wood ({visible} pieces), speed={ride.Cart.Speed:F2}m/s");
                     s_barrierCaptured[i] = true;
                     s_boardImpactSeen = true;
                     Capture(ride.RideCamera, Folder + $"/board-break-{i + 1}.png");

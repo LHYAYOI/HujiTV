@@ -7,5 +7,6 @@
 public enum MAGIC_AIM_TYPE : byte
 {
     THREE_DIRECTIONS = 0,
-    NONE = 1
+    NONE = 1,
+    IN_PLACE = 2
 }

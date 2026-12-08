@@ -4,28 +4,47 @@ using UnityEngine;
 public class MiniGhostMoveState : MiniGhostState
 {
 
-    [Header("ˆÚ“®ƒXƒs[ƒh")]
+    [Header("ç§»å‹•ã‚¹ãƒ”ãƒ¼ãƒ‰")]
     [SerializeField] private float m_moveSpeed = 1f;
 
-    [Header("ƒXƒvƒ‰ƒCƒ“‚É‡‚í‚¹‚Ä‰ñ“]‚·‚é‚©")]
+    [Header("ã‚¹ãƒ—ãƒ©ã‚¤ãƒ³ã«åˆã‚ã›ã¦å›è»¢ã™ã‚‹ã‹")]
     [SerializeField] private bool m_rotateWithSplineFlag = true;
 
-    [Header("UŒ‚ŠÔŠui•bj")]
+    [Header("æ”»æ’ƒé–“éš”ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_fireInterval = 2.0f;
 
-    private float m_fireTimer;  // UŒ‚ŠÔŠu‚Ìƒ^ƒCƒ}[
+    private float m_fireTimer;  // æ”»æ’ƒé–“éš”ã®ã‚¿ã‚¤ãƒãƒ¼
 
     public override void EnterState()
     {
         m_fireTimer = 0f;
-        m_owner.SetMoveSpeed(m_moveSpeed);
-        m_owner.SetRotateWithSplineFlag(m_rotateWithSplineFlag);
+        float moveSpeed = (m_owner.StealthModeFlag && m_owner.StealthUseSplineFlag && m_owner.HasStealthSplineMoveSpeedFlag)
+            ? m_owner.StealthSplineMoveSpeed
+            : m_moveSpeed;
+        m_owner.SetMoveSpeed(moveSpeed);
+        bool rotateWithSplineFlag = (m_owner.StealthModeFlag && m_owner.StealthUseSplineFlag)
+            ? true
+            : m_rotateWithSplineFlag;
+        m_owner.SetRotateWithSplineFlag(rotateWithSplineFlag);
     }
 
     public override void UpdateState()
     {
         if (m_owner.GetIsDying())
         {
+            return;
+        }
+
+        if (m_owner.StealthModeFlag)
+        {
+            if (m_owner.StealthUseSplineFlag)
+            {
+                m_owner.UpdateSplineMove();
+            }
+            else
+            {
+                m_owner.UpdateStealthHoverMove();
+            }
             return;
         }
 

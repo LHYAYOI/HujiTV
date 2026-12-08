@@ -211,6 +211,7 @@ public class CartController : MonoBehaviour
         m_state = CartState.Switch;
     }
     
+    public SplineContainer CurrentSpline => m_spline;
     public float SplineOffset => m_distance - m_splineAnchor;
 
     public bool IsMoving => m_state == CartState.Move;

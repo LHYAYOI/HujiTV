@@ -275,9 +275,15 @@ public class GroupLeader : MonoBehaviour
     }
 
     // ‚·‚×‚Ä‚ÌŒQ‚ê‚¨‰»‚¯‚ğíœ‚·‚é
+    public static event System.Action<GroupLeader> SwarmDefeated;
+
     public void DeadAnimationAllOyoguSwarmGhosts()
     {
+        bool firstDefeat = !m_isDead && m_activeSwarmGhostList.Count > 0
+            && (!m_isSpawningFlag || m_activeSwarmGhostList.Count == m_spawnCount);
         m_isDead = true;
+        if (firstDefeat)
+            SwarmDefeated?.Invoke(this);
 
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {

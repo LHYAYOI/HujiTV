@@ -90,6 +90,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1062260330444308790
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7672987460068824424}
+  m_Layer: 0
+  m_Name: ParticleOffsetTransform
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7672987460068824424
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1062260330444308790}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.5, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7850703199708027995}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1309553552582454145
 GameObject:
   m_ObjectHideFlags: 0
@@ -127,6 +158,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 7672987460068824424}
   - {fileID: 8018822348592657025}
   - {fileID: 4230615318380201651}
   - {fileID: 1847888665569345119}
@@ -218,7 +250,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MiniGhostMoveState
   m_moveSpeed: 1
   m_rotateWithSplineFlag: 0
-  m_fireInterval: 4
+  m_fireInterval: 11
 --- !u!114 &4122682875455443804
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -261,8 +293,8 @@ MonoBehaviour:
   m_shrinkDuration: 1.5
   m_particleDelay: 1
   m_particleDuration: 1
-  m_deathParticle: {fileID: 4058022614410997813, guid: a7fffa74bda47014399e144dd84c9784, type: 3}
-  m_particleOffsetTransform: {fileID: 0}
+  m_deathParticle: {fileID: 8948492735044646950, guid: 8ccf6a9f8ae418f4d9064a79802ff15d, type: 3}
+  m_particleOffsetTransform: {fileID: 7672987460068824424}
 --- !u!114 &-3304024363371590556
 MonoBehaviour:
   m_ObjectHideFlags: 0
