@@ -3,6 +3,8 @@ Properties {
     [PerRendererData] _MainTex ("UI Texture", 2D) = "white" {}
     _Progress ("Progress", Range(0,1)) = 0
     _Impact ("Impact", Range(0,1)) = 1
+    _WaxTint ("Wax color", Color) = (1,.89,.70,1)
+    _WaxAmount ("Wax tint amount", Range(0,1)) = 0
 }
 SubShader {
 Tags { "Queue"="Transparent" "RenderType"="Transparent" }
@@ -17,6 +19,8 @@ V vert(appdata_full v) { V o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.texco
 sampler2D _MainTex;
 float _Progress;
 float _Impact;
+fixed4 _WaxTint;
+float _WaxAmount;
 
 fixed4 frag(V i):SV_Target
 {
@@ -38,6 +42,10 @@ fixed4 frag(V i):SV_Target
     uv.x += .009 * creep * sin(6.0 * uv.y + creep) * sin(3.14159 * saturate(uv.x));
     clip(min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y)));
     fixed4 paint = tex2D(_MainTex, saturate(uv)) * i.color;
+    // 元の濃淡や飛沫の輪郭を残し、壁オバケの命中時だけ淡いロウ色に置き換える。
+    float shade = lerp(.56, 1.0, saturate(Luminance(paint.rgb)));
+    paint.rgb = lerp(paint.rgb, _WaxTint.rgb * shade, _WaxAmount);
+    paint.a *= lerp(1.0, _WaxTint.a, _WaxAmount);
     paint.a *= 1.0 - smoothstep(.68, 1.0, t);
     return paint;
 }
