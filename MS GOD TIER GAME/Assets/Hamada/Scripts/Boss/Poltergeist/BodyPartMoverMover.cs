@@ -6,7 +6,15 @@ public class BodyPartMover : MonoBehaviour
     {
         Noise,
         Panting,
-        HitReaction
+        HitReaction,
+        Death
+    }
+
+    private enum DeathPhase
+    {
+        None,
+        LookUp,
+        Fall
     }
 
     public enum PantPartRole
@@ -79,6 +87,25 @@ public class BodyPartMover : MonoBehaviour
     Vector3 m_hitTransitionStartOffset = Vector3.zero;
     Quaternion m_hitTransitionStartRotation = Quaternion.identity;
 
+    DeathPhase m_deathPhase = DeathPhase.None;
+    float m_deathLookUpTimer = 0.0f;
+    float m_deathLookUpDuration = 0.8f;
+    float m_deathBobAmplitudeY = 0.15f;
+    float m_deathBobFrequency = 2.2f;
+    Vector3 m_deathStartBaseOffset = Vector3.zero;
+    Quaternion m_deathStartRotation = Quaternion.identity;
+    Quaternion m_deathTargetRotation = Quaternion.identity;
+    Vector3 m_deathCurrentBaseOffset = Vector3.zero;
+    Quaternion m_deathCurrentRotation = Quaternion.identity;
+    float m_deathFallVelocity = 0.0f;
+    float m_deathFallGravity = 25.0f;
+    float m_deathFallMovedDistance = 0.0f;
+    float m_deathFallMaxDistance = 20.0f;
+    Vector3 m_deathFallSpinAngularVelocity = Vector3.zero;
+    Vector3 m_deathFallEulerOffset = Vector3.zero;
+    bool m_isDeathLookUpFinished = false;
+    bool m_isDeathFallFinished = false;
+
     private void Awake()
     {
         if (m_anchor != null)
@@ -107,6 +134,12 @@ public class BodyPartMover : MonoBehaviour
             m_hitTimer += Time.deltaTime;
             CalculateHitReactionMotion(out Vector3 hitOffset, out Quaternion hitRotation);
             ApplyTransformWithPivot(hitOffset, hitRotation);
+            return;
+        }
+
+        if (m_moveMode == MoveMode.Death)
+        {
+            UpdateDeathMotion();
             return;
         }
 
@@ -481,6 +514,150 @@ public class BodyPartMover : MonoBehaviour
     public Vector3 GetAnchorStartPosition() 
     {
         return m_startAnchorPosition;
+    }
+
+    //撃破演出（上方向を向く・下へ自由落下する）の毎フレーム更新
+    private void UpdateDeathMotion()
+    {
+        if (m_deathPhase == DeathPhase.LookUp)
+        {
+            m_deathLookUpTimer += Time.deltaTime;
+
+            float lookUpProgress = 1.0f;
+            Vector3 baseOffset;
+            if (m_deathLookUpDuration <= 0.001f)
+            {
+                baseOffset = Vector3.zero;
+                m_deathCurrentRotation = m_deathTargetRotation;
+                m_isDeathLookUpFinished = true;
+            }
+            else
+            {
+                lookUpProgress = Mathf.Clamp01(m_deathLookUpTimer / m_deathLookUpDuration);
+                float rate = Easing.EaseInOutCubic(lookUpProgress);
+
+                baseOffset = Vector3.Lerp(m_deathStartBaseOffset, Vector3.zero, rate);
+                m_deathCurrentRotation = Quaternion.Slerp(m_deathStartRotation, m_deathTargetRotation, rate);
+
+                if (lookUpProgress >= 1.0f)
+                {
+                    m_isDeathLookUpFinished = true;
+                }
+            }
+
+            //上を向くにつれて縦揺れが弱まり、上を向ききったら完全に止まる
+            float bobFadeIn = Easing.Smooth01(Mathf.Clamp01(lookUpProgress / 0.15f));
+            float remaining = 1.0f - lookUpProgress;
+            float bobEnvelope = bobFadeIn * remaining * remaining;
+            float bobY = Mathf.Sin((m_deathLookUpTimer * m_deathBobFrequency + m_seed * 0.17f) * Mathf.PI * 2.0f) * m_deathBobAmplitudeY * bobEnvelope;
+            Vector3 localUp = transform.parent != null ? transform.parent.InverseTransformDirection(Vector3.up) : Vector3.up;
+            m_deathCurrentBaseOffset = baseOffset + localUp * bobY;
+
+            ApplyTransformWithPivot(m_deathCurrentBaseOffset, m_deathCurrentRotation);
+            return;
+        }
+
+        if (m_deathPhase == DeathPhase.Fall)
+        {
+            if (m_isDeathFallFinished)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            m_deathFallVelocity += m_deathFallGravity * dt;
+            float step = m_deathFallVelocity * dt;
+            m_deathFallMovedDistance += step;
+
+            Vector3 localDown = transform.parent != null ? transform.parent.InverseTransformDirection(Vector3.down) : Vector3.down;
+            m_deathCurrentBaseOffset += localDown * step;
+            m_deathFallEulerOffset += m_deathFallSpinAngularVelocity * dt;
+
+            Quaternion fallRotation = m_deathCurrentRotation * Quaternion.Euler(m_deathFallEulerOffset);
+            ApplyTransformWithPivot(m_deathCurrentBaseOffset, fallRotation);
+
+            if (m_deathFallMovedDistance >= m_deathFallMaxDistance)
+            {
+                m_isDeathFallFinished = true;
+            }
+        }
+    }
+
+    //撃破演出：額縁を上方向へ傾ける処理を開始する
+    public void StartDeathLookUp(float duration, float lookUpAngleX, float tiltAngleZ, float yawAngleY, float bobAmplitudeY = 0.15f, float bobFrequency = 2.2f)
+    {
+        if (m_anchor == null)
+        {
+            return;
+        }
+
+        m_isTransitioningFromHit = false;
+        m_moveMode = MoveMode.Death;
+        m_deathPhase = DeathPhase.LookUp;
+        m_deathLookUpTimer = 0.0f;
+        m_deathLookUpDuration = Mathf.Max(0.0f, duration);
+        m_deathBobAmplitudeY = bobAmplitudeY;
+        m_deathBobFrequency = Mathf.Max(0.0f, bobFrequency);
+        m_isDeathLookUpFinished = false;
+        m_isDeathFallFinished = false;
+
+        //現在の姿勢から継ぎ目なく上向き回転へ移行するため、現在のオフセットと回転を取得
+        Quaternion currentExtraRotation = Quaternion.Inverse(m_startLocalRotation) * transform.localRotation;
+        Vector3 scaledPivot = Vector3.Scale(m_localSpinPivot, transform.localScale);
+        Vector3 currentPivotComp = (m_startLocalRotation * scaledPivot) - (transform.localRotation * scaledPivot);
+
+        m_deathStartBaseOffset = (transform.localPosition - m_anchor.localPosition) - currentPivotComp;
+        m_deathStartRotation = currentExtraRotation;
+        m_deathTargetRotation = Quaternion.Euler(lookUpAngleX, yawAngleY, tiltAngleZ);
+        m_deathCurrentBaseOffset = m_deathStartBaseOffset;
+        m_deathCurrentRotation = m_deathStartRotation;
+    }
+
+    //撃破演出：額縁を重力加速で下方向へ落下させる処理を開始する
+    public void StartDeathFall(float gravity, float initialVelocityY, float fallSpinSpeed, float maxFallDistance)
+    {
+        if (m_anchor == null)
+        {
+            return;
+        }
+
+        if (m_moveMode != MoveMode.Death)
+        {
+            Quaternion currentExtraRotation = Quaternion.Inverse(m_startLocalRotation) * transform.localRotation;
+            Vector3 scaledPivot = Vector3.Scale(m_localSpinPivot, transform.localScale);
+            Vector3 currentPivotComp = (m_startLocalRotation * scaledPivot) - (transform.localRotation * scaledPivot);
+            m_deathCurrentBaseOffset = (transform.localPosition - m_anchor.localPosition) - currentPivotComp;
+            m_deathCurrentRotation = currentExtraRotation;
+        }
+
+        m_isTransitioningFromHit = false;
+        m_moveMode = MoveMode.Death;
+        m_deathPhase = DeathPhase.Fall;
+        m_deathFallGravity = Mathf.Max(0.1f, gravity);
+        m_deathFallVelocity = -initialVelocityY;
+        m_deathFallMovedDistance = 0.0f;
+        m_deathFallMaxDistance = Mathf.Max(0.5f, maxFallDistance);
+        m_deathFallEulerOffset = Vector3.zero;
+        m_isDeathFallFinished = false;
+
+        PantPartRole role = ResolvePantPartRole();
+        float sideSign = (role == PantPartRole.RightHand) ? -1.0f : ((role == PantPartRole.LeftHand) ? 1.0f : ((m_seed % 2.0f >= 1.0f) ? 1.0f : -1.0f));
+        m_deathFallSpinAngularVelocity = new Vector3(fallSpinSpeed * 0.6f, sideSign * fallSpinSpeed * 0.25f, sideSign * fallSpinSpeed);
+    }
+
+    public bool IsDeathLookUpFinished()
+    {
+        return m_isDeathLookUpFinished;
+    }
+
+    public bool IsDeathFallFinished()
+    {
+        return m_isDeathFallFinished;
+    }
+
+    public PantPartRole GetResolvedPartRole()
+    {
+        return ResolvePantPartRole();
     }
 
     public Animator GetAnimator()

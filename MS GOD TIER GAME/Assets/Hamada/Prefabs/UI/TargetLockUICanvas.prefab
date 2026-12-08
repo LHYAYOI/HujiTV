@@ -28,7 +28,7 @@ RectTransform:
   m_GameObject: {fileID: 1497644930736155562}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7508356262452838786}
@@ -92,6 +92,7 @@ MonoBehaviour:
   m_defaultRotateSpeed: -45
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedToShootScaleMultiplier: 3
   m_selectedScaleMultiplier: 1.25
   m_selectedAlpha: 1
   m_unselectedScaleMultiplier: 0.5
@@ -247,7 +248,7 @@ RectTransform:
   m_GameObject: {fileID: 2654336070951255911}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7508356262452838786}
@@ -311,6 +312,7 @@ MonoBehaviour:
   m_defaultRotateSpeed: -45
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedToShootScaleMultiplier: 3
   m_selectedScaleMultiplier: 1.25
   m_selectedAlpha: 1
   m_unselectedScaleMultiplier: 0.5
@@ -344,7 +346,7 @@ RectTransform:
   m_GameObject: {fileID: 3336551204240294465}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 7508356262452838786}
@@ -408,6 +410,7 @@ MonoBehaviour:
   m_defaultRotateSpeed: -45
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedToShootScaleMultiplier: 3
   m_selectedScaleMultiplier: 1.25
   m_selectedAlpha: 1
   m_unselectedScaleMultiplier: 0.5

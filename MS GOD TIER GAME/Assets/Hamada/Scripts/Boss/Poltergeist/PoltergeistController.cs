@@ -84,6 +84,11 @@ public class PoltergeistController : EnemyBase
             ChangeState("Stun");
         }
 
+        if (Input.GetKeyDown(KeyCode.K))
+        {
+            ChangeState("Death");
+        }
+
         UpdateTargetVelocityTracking();
     }
 
@@ -804,6 +809,155 @@ public class PoltergeistController : EnemyBase
             }
 
             if (isAnySwirling)
+            {
+                yield return null;
+            }
+        }
+    }
+
+    //撃破演出：全額縁をそれぞれ上方向に向かせて完了まで待機する
+    public IEnumerator LookUpAllBodyPartsForDeathRoutine(float duration, float lookUpAngleX, float staggerInterval, float tiltAngleZ, float yawAngleY, float bobAmplitudeY = 0.15f, float bobFrequency = 2.2f)
+    {
+        if (m_wholeBody == null)
+        {
+            m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        }
+
+        List<BodyPartMover> validParts = new List<BodyPartMover>();
+        for (int i = 0; i < m_wholeBody.Count; i++)
+        {
+            if (m_wholeBody[i] != null)
+            {
+                validParts.Add(m_wholeBody[i]);
+            }
+        }
+
+        if (validParts.Count == 0)
+        {
+            yield break;
+        }
+
+        for (int i = 0; i < validParts.Count; i++)
+        {
+            BodyPartMover part = validParts[i];
+            BodyPartMover.PantPartRole role = part.GetResolvedPartRole();
+
+            //パーツごとに微妙に角度差をつけて絵コンテのように自然な上向き姿勢にする
+            float partAngleX = lookUpAngleX;
+            float partTiltZ = 0.0f;
+            float partYawY = 0.0f;
+
+            switch (role)
+            {
+                case BodyPartMover.PantPartRole.Head:
+                    partAngleX = lookUpAngleX * 1.05f;
+                    partTiltZ = tiltAngleZ * 0.45f;
+                    partYawY = -yawAngleY * 0.3f;
+                    break;
+                case BodyPartMover.PantPartRole.RightHand:
+                    partAngleX = lookUpAngleX * 0.95f;
+                    partTiltZ = -tiltAngleZ;
+                    partYawY = -yawAngleY;
+                    break;
+                case BodyPartMover.PantPartRole.LeftHand:
+                    partAngleX = lookUpAngleX * 0.95f;
+                    partTiltZ = tiltAngleZ;
+                    partYawY = yawAngleY;
+                    break;
+                case BodyPartMover.PantPartRole.Leg:
+                    partAngleX = lookUpAngleX * 1.15f;
+                    partTiltZ = ((i % 2 == 0) ? 1.0f : -1.0f) * tiltAngleZ * 0.7f;
+                    partYawY = ((i % 2 == 0) ? -1.0f : 1.0f) * yawAngleY * 0.6f;
+                    break;
+            }
+
+            part.StartDeathLookUp(duration, partAngleX, partTiltZ, partYawY, bobAmplitudeY, bobFrequency);
+
+            if (staggerInterval > 0.0f && i < validParts.Count - 1)
+            {
+                yield return new WaitForSeconds(staggerInterval);
+            }
+        }
+
+        //すべての額縁が上向きを完了するまで待機
+        bool isAllFinished = false;
+        while (!isAllFinished)
+        {
+            isAllFinished = true;
+            for (int i = 0; i < validParts.Count; i++)
+            {
+                if (!validParts[i].IsDeathLookUpFinished())
+                {
+                    isAllFinished = false;
+                    break;
+                }
+            }
+
+            if (!isAllFinished)
+            {
+                yield return null;
+            }
+        }
+    }
+
+    //撃破演出：全額縁を一個ずつ下方向へ自由落下させて完了まで待機する
+    public IEnumerator FallBodyPartsOneByOneRoutine(float fallInterval, float gravity, float initialVelocityY, float fallSpinSpeed, float maxFallDistance, bool randomizeOrder)
+    {
+        if (m_wholeBody == null)
+        {
+            m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        }
+
+        List<BodyPartMover> fallOrder = new List<BodyPartMover>();
+        for (int i = m_wholeBody.Count - 1; i >= 0; i--)
+        {
+            if (m_wholeBody[i] != null)
+            {
+                fallOrder.Add(m_wholeBody[i]);
+            }
+        }
+
+        if (fallOrder.Count == 0)
+        {
+            yield break;
+        }
+
+        if (randomizeOrder)
+        {
+            for (int i = fallOrder.Count - 1; i > 0; i--)
+            {
+                int swapIndex = Random.Range(0, i + 1);
+                BodyPartMover temp = fallOrder[i];
+                fallOrder[i] = fallOrder[swapIndex];
+                fallOrder[swapIndex] = temp;
+            }
+        }
+
+        for (int i = 0; i < fallOrder.Count; i++)
+        {
+            fallOrder[i].StartDeathFall(gravity, initialVelocityY, fallSpinSpeed, maxFallDistance);
+
+            if (fallInterval > 0.0f && i < fallOrder.Count - 1)
+            {
+                yield return new WaitForSeconds(fallInterval);
+            }
+        }
+
+        //すべての額縁が落下しきって画面外に出るまで待機
+        bool isAllFallFinished = false;
+        while (!isAllFallFinished)
+        {
+            isAllFallFinished = true;
+            for (int i = 0; i < fallOrder.Count; i++)
+            {
+                if (!fallOrder[i].IsDeathFallFinished())
+                {
+                    isAllFallFinished = false;
+                    break;
+                }
+            }
+
+            if (!isAllFallFinished)
             {
                 yield return null;
             }

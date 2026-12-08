@@ -29,9 +29,10 @@ public class TargetLockOnUIManager : MonoBehaviour
             return;
         }
 
-        //範囲内の全ターゲットと現在選択中のターゲットを取得
+        //範囲内の全ターゲットと各プレイヤーの選択中ターゲットを取得
         List<TargetableObject> inRangeTargets = m_targetSelector.GetInRangeTargetList();
-        TargetableObject selectedTarget = m_targetSelector.GetSelectedTarget();
+        TargetableObject player1Target = m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1);
+        TargetableObject player2Target = m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER2);
 
         //すでに割り当てられているUIで範囲外、またはフラグfalseになったものの解除
         foreach (LockOnTargetController ui in m_lockOnUIList)
@@ -52,7 +53,7 @@ public class TargetLockOnUIManager : MonoBehaviour
             }
         }
 
-        //範囲内の全ターゲットにUIを割り当て、選択中かどうかで見た目を切り替える
+        //範囲内の全ターゲットにUIを割り当て、1P/2P/両方/非選択で見た目を切り替える
         foreach (TargetableObject target in inRangeTargets)
         {
             if (target == null)
@@ -60,7 +61,7 @@ public class TargetLockOnUIManager : MonoBehaviour
                 continue;
             }
 
-            bool isSelected = target == selectedTarget;
+            LOCK_ON_SELECT_STATE selectState = GetSelectState(target, player1Target, player2Target);
             bool isAlreadyAssigned = false;
 
             foreach (LockOnTargetController ui in m_lockOnUIList)
@@ -72,11 +73,11 @@ public class TargetLockOnUIManager : MonoBehaviour
 
                 if (ui.IsCanceling())
                 {
-                    ui.AppearTargetUI(isSelected);
+                    ui.AppearTargetUI(selectState);
                 }
                 else if (!ui.IsPlayingSelectedEffect())
                 {
-                    ui.SetSelected(isSelected);
+                    ui.SetSelectState(selectState);
                 }
 
                 isAlreadyAssigned = true;
@@ -95,9 +96,32 @@ public class TargetLockOnUIManager : MonoBehaviour
             {
                 freeUI.gameObject.SetActive(true);
                 freeUI.SetTarget(target);
-                freeUI.AppearTargetUI(isSelected);
+                freeUI.AppearTargetUI(selectState);
             }
         }
+    }
+
+    private static LOCK_ON_SELECT_STATE GetSelectState(TargetableObject target, TargetableObject player1Target, TargetableObject player2Target)
+    {
+        bool isSelectedByPlayer1 = target == player1Target;
+        bool isSelectedByPlayer2 = target == player2Target;
+
+        if (isSelectedByPlayer1 && isSelectedByPlayer2)
+        {
+            return LOCK_ON_SELECT_STATE.BOTH;
+        }
+
+        if (isSelectedByPlayer1)
+        {
+            return LOCK_ON_SELECT_STATE.PLAYER1;
+        }
+
+        if (isSelectedByPlayer2)
+        {
+            return LOCK_ON_SELECT_STATE.PLAYER2;
+        }
+
+        return LOCK_ON_SELECT_STATE.NONE;
     }
 
     //空いている（使われていない）UIをプールから1つ見つける
@@ -127,11 +151,16 @@ public class TargetLockOnUIManager : MonoBehaviour
 
     public void PlaySelectedEffect(MAGIC_CAST_DIRECTION direction, MagicBulletController bullet)
     {
-        TargetableObject targetable = m_targetSelector != null ? m_targetSelector.GetSelectedTarget() : null;
-        PlaySelectedEffect(targetable, bullet);
+        TargetableObject targetable = m_targetSelector != null ? m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1) : null;
+        PlaySelectedEffect(targetable, bullet, PLAYER_SLOT.PLAYER1);
     }
 
     public void PlaySelectedEffect(TargetableObject targetable, MagicBulletController bullet)
+    {
+        PlaySelectedEffect(targetable, bullet, PLAYER_SLOT.NONE);
+    }
+
+    public void PlaySelectedEffect(TargetableObject targetable, MagicBulletController bullet, PLAYER_SLOT shooterSlot)
     {
         if (targetable == null)
         {
@@ -152,8 +181,8 @@ public class TargetLockOnUIManager : MonoBehaviour
 
             if (ui.GetTarget() == targetable)
             {
-                ui.SetMagicBulletController(bullet);
-                ui.SelectedTargetUI();
+                ui.AddMagicBulletController(bullet);
+                ui.SelectedTargetUI(shooterSlot);
                 break;
             }
         }
