@@ -116,6 +116,24 @@ namespace YasudaHaruto.RollerCoaster
         }
 
 
+        // 発生済みの火花はワールド座標にあるため、車体と一緒に移して残り寿命を引き継ぐ。
+        internal void TransferParticles(Matrix4x4 transfer)
+        {
+            foreach (var system in m_sides)
+            {
+                if (system == null || system.particleCount == 0)
+                    continue;
+                var particles = new ParticleSystem.Particle[system.particleCount];
+                int count = system.GetParticles(particles);
+                for (int i = 0; i < count; i++)
+                {
+                    particles[i].position = transfer.MultiplyPoint3x4(particles[i].position);
+                    particles[i].velocity = transfer.MultiplyVector(particles[i].velocity);
+                }
+                system.SetParticles(particles, count);
+            }
+        }
+
         private void OnDestroy()
         {
             foreach (var side in m_sides)

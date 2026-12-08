@@ -23,4 +23,5 @@ public enum BOOK_MESSAGE_TYPE : byte
     LESSON_ACTION = 14,
     CAST_AIM = 15,
     TARGET_SELECTED = 16,
+    TEMPORARY_INK = 17,
 }

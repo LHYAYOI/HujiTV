@@ -71,7 +71,7 @@ public class RuneLineGraphic : Graphic
     private void DrawStroke(VertexHelper vh, IReadOnlyList<Vector2> points, Rect rect,
         IReadOnlyList<Color> pointColors = null)
     {
-        if (points == null || points.Count < 2)
+        if (points == null || points.Count == 0)
             return;
         m_positions.Clear();
         m_colors.Clear();
@@ -86,7 +86,7 @@ public class RuneLineGraphic : Graphic
             m_positions.Add(p);
             m_colors.Add(pointColors != null && i < pointColors.Count ? pointColors[i] : color);
         }
-        if (m_positions.Count < 2)
+        if (m_positions.Count == 0)
             return;
         float half = Mathf.Max(0.1f, m_lineWidth) * 0.5f;
         // One output pixel of transparent fringe works on both screen and book capture canvases.
@@ -96,6 +96,12 @@ public class RuneLineGraphic : Graphic
             Vector2.Distance(origin, RectTransformUtility.WorldToScreenPoint(camera, transform.TransformPoint(Vector3.right))),
             Vector2.Distance(origin, RectTransformUtility.WorldToScreenPoint(camera, transform.TransformPoint(Vector3.up))));
         float edge = Mathf.Max(0.25f, m_edgeSoftness) / Mathf.Max(0.01f, pixels);
+        if (m_positions.Count == 1)
+        {
+            DrawCap(vh, m_positions[0], Vector2.right, half, edge, m_colors[0]);
+            DrawCap(vh, m_positions[0], Vector2.left, half, edge, m_colors[0]);
+            return;
+        }
         int first = 0;
         for (int i = 1; i < m_positions.Count - 1; i++)
         {

@@ -46,7 +46,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
                 piece.GetComponent<MeshRenderer>().sharedMaterial = material;
             }
             Part("Base", PrimitiveType.Cube, new Vector3(0, .42f, 0), new Vector3(1.65f, .32f, 2.1f), body);
-            Part("Front", PrimitiveType.Cube, new Vector3(0, .95f, .95f), new Vector3(1.7f, .8f, .16f), body);
+            AddWagonShell(parent);
             Part("Back", PrimitiveType.Cube, new Vector3(0, .95f, -.95f), new Vector3(1.7f, .8f, .16f), body);
             foreach (float x in new[] { -.8f, .8f })
                 Part("Side", PrimitiveType.Cube, new Vector3(x, .95f, 0), new Vector3(.13f, .8f, 1.9f), body);
@@ -57,6 +57,20 @@ namespace YasudaHaruto.RollerCoaster.Editor
                 Part("Headlamp", PrimitiveType.Sphere, new Vector3(x, 1.03f, 1.07f), Vector3.one * .23f, lamp);
             RollerCoasterTrashCargo.Build(parent);
             EnsureCargoLight(parent);
+        }
+
+        // The supplied shell has a dashboard and floor. The external carts keep their
+        // wheels, side panels and rear panel around it, along with the animated passenger.
+        internal static void AddWagonShell(Transform parent)
+        {
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(RollerCoasterWagonSetup.Source);
+            var shell = (GameObject)PrefabUtility.InstantiatePrefab(source, parent);
+            shell.name = "Wagon Body";
+            shell.transform.localRotation = Quaternion.identity;
+            var bounds = shell.GetComponent<MeshFilter>().sharedMesh.bounds;
+            var scale = new Vector3(1.7f / bounds.size.x, .8f / bounds.size.y, 1.9f / bounds.size.z);
+            shell.transform.localScale = scale;
+            shell.transform.localPosition = new Vector3(0f, .95f, 0f) - Vector3.Scale(bounds.center, scale);
         }
 
         internal static void EnsureCargoLight(Transform parent)

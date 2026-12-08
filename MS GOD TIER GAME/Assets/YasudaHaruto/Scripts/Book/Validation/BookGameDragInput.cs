@@ -56,6 +56,7 @@ namespace YasudaHaruto.BookValidation
         [Header("Cast Guide")]
         [SerializeField] private Vector2 m_castOrigin = new Vector2(0.5f, 0.39f);
         [SerializeField, Range(0.03f, 0.2f)] private float m_castRadius = 0.08f;
+        [SerializeField, Range(0f, 1f)] private float m_castShade = 0.55f;
 
         [Header("Spell Presentation")]
         [SerializeField] private RuneSpellSettings m_spellSettings = new RuneSpellSettings();
@@ -74,10 +75,7 @@ namespace YasudaHaruto.BookValidation
 
         private void Update()
         {
-            bool show = m_runeController != null &&
-                (m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_RELEASE ||
-                 m_runeController.State == RUNE_TRACE_STATE.WAITING_CAST_START ||
-                 m_runeController.State == RUNE_TRACE_STATE.CHARGING);
+            bool show = m_runeController != null && m_runeController.IsAwaitingCast;
             if (!show)
             {
                 if (m_castOverlay != null)
@@ -87,7 +85,7 @@ namespace YasudaHaruto.BookValidation
             if (m_castOverlay == null)
             {
                 m_castOverlay = new GameObject("Rune Aim Input", typeof(RectTransform)).AddComponent<RuneCastOverlay>();
-                m_castOverlay.Configure(m_runeController, GetBookScreenRect, m_castOrigin, m_castRadius, m_spellView);
+                m_castOverlay.Configure(m_runeController, GetBookScreenRect, m_castOrigin, m_castRadius, m_castShade, m_spellView);
             }
             m_castOverlay.gameObject.SetActive(true);
         }
@@ -186,19 +184,12 @@ namespace YasudaHaruto.BookValidation
                 return;
             }
 
-            // クールダウン中もルーン領域の入力をページめくりに渡さない
+            // 未完成の画の端から始まるタッチだけを確保する。それ以外は OnBeginDrag でページをめくれる。
+            if (m_inputController.State != BOOK_INPUT_STATE.NORMAL || !m_runeController.BeginStroke(runePosition))
+                return;
             m_gesture = GESTURE.RUNE;
             m_pointerId = eventData.pointerId;
-            m_runeStarted = false;
-
-            if (!m_runeController.CanBeginStroke || m_inputController.State != BOOK_INPUT_STATE.NORMAL)
-            {// ルーン入力が開始できない場合は無効
-                return;
-            }
-
-            // ルーン入力を開始する
             m_inputController.BeginRuneTrace();
-            m_runeController.BeginStroke(runePosition);
             m_runeStarted = true;
         }
 
@@ -304,9 +295,10 @@ namespace YasudaHaruto.BookValidation
             {// ルーン入力中の場合はルーンの座標を更新して入力を終了
 
                 // ルーン入力中の座標を更新
-                UpdateRune(eventData.position);
-
-                m_runeController.EndStroke();
+                if (m_areaDetector.TryGetRunePosition(eventData.position, out Vector2 releasePosition))
+                    m_runeController.EndStroke(releasePosition);
+                else
+                    m_runeController.EndStroke();
 
                 // ルーン入力を終了
                 m_inputController.EndRuneTrace();

@@ -35,8 +35,6 @@ namespace YasudaHaruto.RollerCoaster.Editor
             {
                 renderer.gameObject.layer = 5;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.sharedMaterials = renderer.sharedMaterials.Select(source => AssetDatabase.LoadAssetAtPath<Material>(
-                    source.name.ToLowerInvariant().Contains("warning") ? "Assets/map/wagon/warning.mat" : "Assets/map/wagon/main.mat")).ToArray();
             }
             foreach (var collider in model.GetComponentsInChildren<Collider>(true))
                 Object.DestroyImmediate(collider);

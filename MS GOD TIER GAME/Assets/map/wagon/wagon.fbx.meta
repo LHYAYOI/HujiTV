@@ -3,7 +3,22 @@ guid: 5c819b16313b1e247b137bc134815198
 ModelImporter:
   serializedVersion: 24300
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wagon_under
+    second: {fileID: 2100000, guid: 3b5ed13bb69a83c408f0bf39b9c2eb09, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wagon1
+    second: {fileID: 2100000, guid: 00c32c16b7e755d41a91a19fa87f48db, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Warning
+    second: {fileID: 2100000, guid: 3f311abaa3dc6b441a6814006c1cd7c0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

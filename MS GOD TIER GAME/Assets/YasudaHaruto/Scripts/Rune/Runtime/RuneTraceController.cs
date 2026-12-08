@@ -33,6 +33,9 @@ public class RuneTraceController
     private RuneTraceRealtimeEvaluator m_evaluator;
     private RUNE_TRACE_STATE m_state = RUNE_TRACE_STATE.INACTIVE;
     private int m_strokeIndex;
+    private readonly HashSet<int> m_completedStrokes = new();
+    // Keep both directions when endpoints coincide; movement decides which path fits.
+    private readonly List<(int index, RuneTraceRealtimeEvaluator evaluator)> m_candidates = new();
     private MAGIC_AIM_TYPE m_aimType = MAGIC_AIM_TYPE.THREE_DIRECTIONS;
     private bool m_failureNotified;
     private bool m_inputAvailable = true;
@@ -40,7 +43,8 @@ public class RuneTraceController
     public bool IsInputAvailable => m_inputAvailable;
 
     private const float MIN_POINT_DISTANCE = 0.005f;
-    private const float START_TOLERANCE = 0.04f;
+    // Only the initial touch competes with page turning. Keep tracing tolerance independent.
+    private const float MAX_ENDPOINT_TOUCH_RADIUS = 0.04f;
     private const float END_TOLERANCE = 0.025f;
     private const float SAMPLE_INTERVAL = 0.005f;
 
@@ -54,7 +58,9 @@ public class RuneTraceController
     public float Progress => m_evaluator?.Progress ?? 0f;
 
 
-    public bool UsesThreeDirections => m_aimType != MAGIC_AIM_TYPE.NONE;
+    public bool CastsInPlace => m_aimType == MAGIC_AIM_TYPE.IN_PLACE;
+
+    public bool UsesThreeDirections => m_aimType == MAGIC_AIM_TYPE.THREE_DIRECTIONS;
 
 
     public bool IsAwaitingCast => m_state == RUNE_TRACE_STATE.WAITING_CAST_RELEASE ||
@@ -108,29 +114,51 @@ public class RuneTraceController
     }
 
 
-    public void BeginStroke(Vector2 normalizedPosition)
+    public bool BeginStroke(Vector2 normalizedPosition)
     {
         if (!CanBeginStroke)
-            return;
+            return false;
 
-        IReadOnlyList<Vector2> points = m_runeData.TraceData.Strokes[m_strokeIndex].Points;
-        RuneTraceRule rule = m_runeData.Rule;
-        m_evaluator = new RuneTraceRealtimeEvaluator(points, rule.DistanceTolerance, rule.StartTolerance, rule.EndTolerance, SAMPLE_INTERVAL);
-
-        m_currentStroke.Clear();
-
-        if (!m_evaluator.Begin(normalizedPosition))
+        var strokes = m_runeData.TraceData.Strokes;
+        m_candidates.Clear();
+        for (int i = 0; i < strokes.Count; i++)
         {
-            m_state = RUNE_TRACE_STATE.FAILED_WAITING_RELEASE;
-            NotifyFailure();
-            Debug.Log($"Rune : Invalid Start / Stroke={m_strokeIndex + 1}");
-            return;
-        }
+            var points = strokes[i].Points;
+            if (m_completedStrokes.Contains(i) || points.Count < 2)
+                continue;
 
+            AddCandidate(i, points, normalizedPosition, false);
+            AddCandidate(i, points, normalizedPosition, true);
+        }
+        if (m_candidates.Count == 0)
+            return false;
+
+        (m_strokeIndex, m_evaluator) = m_candidates[0];
+        m_currentStroke.Clear();
         m_state = RUNE_TRACE_STATE.DRAWING;
         m_currentStroke.Add(normalizedPosition);
         UpdateDeviation();
         m_view.UpdateCurrentStroke(m_currentStroke);
+        return true;
+    }
+
+    private void AddCandidate(int index, IReadOnlyList<Vector2> points, Vector2 start, bool reverse)
+    {
+        var rule = m_runeData.Rule;
+        Vector2 endpoint = points[reverse ? points.Count - 1 : 0];
+        if (Vector2.Distance(start, endpoint) > Mathf.Min(rule.StartTolerance, MAX_ENDPOINT_TOUCH_RADIUS))
+            return;
+
+        if (reverse)
+        {
+            var reversed = new List<Vector2>(points);
+            reversed.Reverse();
+            points = reversed;
+        }
+        var evaluator = new RuneTraceRealtimeEvaluator(points, rule.DistanceTolerance,
+            rule.StartTolerance, rule.EndTolerance, SAMPLE_INTERVAL);
+        if (evaluator.Begin(start))
+            m_candidates.Add((index, evaluator));
     }
 
 
@@ -143,7 +171,26 @@ public class RuneTraceController
         if (Vector2.Distance(previous, normalizedPosition) < MIN_POINT_DISTANCE)
             return;
 
-        RUNE_REALTIME_RESULT result = m_evaluator.EvaluateSegment(previous, normalizedPosition);
+        var result = RUNE_REALTIME_RESULT.FAILED;
+        for (int i = m_candidates.Count - 1; i >= 0; i--)
+        {
+            var candidate = m_candidates[i];
+            var evaluation = candidate.evaluator.EvaluateSegment(previous, normalizedPosition);
+            if (evaluation == RUNE_REALTIME_RESULT.FAILED)
+            {
+                m_candidates.RemoveAt(i);
+                continue;
+            }
+            if (result == RUNE_REALTIME_RESULT.FAILED ||
+                candidate.evaluator.NormalizedDeviation < m_evaluator.NormalizedDeviation ||
+                evaluation == RUNE_REALTIME_RESULT.COMPLETED)
+            {
+                (m_strokeIndex, m_evaluator) = candidate;
+                result = evaluation;
+            }
+            if (result == RUNE_REALTIME_RESULT.COMPLETED)
+                break;
+        }
 
         m_currentStroke.Add(normalizedPosition);
         UpdateDeviation();
@@ -164,16 +211,38 @@ public class RuneTraceController
     }
 
 
+    // Only a real release inside the rune area gets the extra endpoint tolerance.
+    public void EndStroke(Vector2 releasePosition)
+    {
+        AddPoint(releasePosition);
+        if (m_state == RUNE_TRACE_STATE.DRAWING)
+        {
+            float closestEnd = float.PositiveInfinity;
+            foreach (var candidate in m_candidates)
+            {
+                if ((m_currentStroke.Count > 1 || candidate.evaluator.IsTap) &&
+                    candidate.evaluator.IsNearEndOnRelease(releasePosition, out float distance) && distance < closestEnd)
+                {
+                    (m_strokeIndex, m_evaluator) = candidate;
+                    closestEnd = distance;
+                }
+            }
+            if (closestEnd < float.PositiveInfinity)
+                CompleteCurrentStroke();
+        }
+        EndStroke();
+    }
+
+
     public void EndStroke()
     {
         switch (m_state)
         {
             case RUNE_TRACE_STATE.WAITING_RELEASE:
-                m_strokeIndex++;
                 m_evaluator = null;
                 m_currentStroke.Clear();
                 m_state = RUNE_TRACE_STATE.WAITING_STROKE;
-                Debug.Log($"Rune : Next Stroke={m_strokeIndex + 1}");
+                Debug.Log($"Rune : Completed Strokes={m_completedStrokes.Count}");
                 break;
 
             case RUNE_TRACE_STATE.DRAWING:
@@ -207,13 +276,14 @@ public class RuneTraceController
         // ビューにストローク完了を通知する
         m_view.EndStroke();
 
-        if (m_strokeIndex == m_runeData.TraceData.Strokes.Count - 1)
+        m_completedStrokes.Add(m_strokeIndex);
+        if (m_completedStrokes.Count == m_runeData.TraceData.Strokes.Count)
         {
             if (m_view is IRuneTraceFeedbackView feedback)
                 feedback.PlayCompletion();
             // すべてのストロークが完了した場合、詠唱を確定する
             m_state = RUNE_TRACE_STATE.WAITING_CAST_RELEASE;
-            SetCastSelectionActive(true);
+            if (!CastsInPlace) SetCastSelectionActive(true);
             Debug.Log("Rune : Release before aiming");
         }
         else
@@ -265,6 +335,8 @@ public class RuneTraceController
     {
         SetCastSelectionActive(false);
         m_state = RUNE_TRACE_STATE.INACTIVE;
+        m_completedStrokes.Clear();
+        m_candidates.Clear();
         m_strokeIndex = 0;
         m_evaluator = null;
         m_runeData = null;
@@ -310,6 +382,8 @@ public class RuneTraceController
         m_session ??= new RuneTraceSession();
         m_session.Clear();
         m_currentStroke.Clear();
+        m_completedStrokes.Clear();
+        m_candidates.Clear();
         m_strokeIndex = 0;
         m_evaluator = null;
         m_state = RUNE_TRACE_STATE.WAITING_STROKE;
