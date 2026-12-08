@@ -1511,6 +1511,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 855822652701167012, guid: 22911ea3aeeb1874387779c0444519f7, type: 3}
   m_PrefabInstance: {fileID: 1018768663}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &188991178 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 689395318268855262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+  m_PrefabInstance: {fileID: 1476152708}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &202508398
 GameObject:
   m_ObjectHideFlags: 0
@@ -4337,6 +4342,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5337608341804400928, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
   m_PrefabInstance: {fileID: 924746288}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &369475710 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 689395318268855262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+  m_PrefabInstance: {fileID: 1891826848}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &376107923 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5337608341804400928, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
@@ -6985,6 +6995,23 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1655612945585585262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
   m_PrefabInstance: {fileID: 1476152708}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &544550890
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 188991178}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b6948da193c6f840843ae8d827873f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AreaBgmTrigger
+  m_bgmId: Hallway_BGM
+  m_fadeDuration: 1.8
+  m_stopBgmModeFlag: 0
+  m_playOnStartFlag: 0
+  m_triggerOnceFlag: 1
 --- !u!4 &554954820 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -8990,7 +9017,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 30
+  m_battleTime: 5
   m_spawnIds: 0000000009000000
   m_hasTimeLimit: 1
 --- !u!114 &651405541
@@ -9649,6 +9676,23 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1655612945585585262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
   m_PrefabInstance: {fileID: 1891826848}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &655998287
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 369475710}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b6948da193c6f840843ae8d827873f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AreaBgmTrigger
+  m_bgmId: 
+  m_fadeDuration: 1.5
+  m_stopBgmModeFlag: 1
+  m_playOnStartFlag: 0
+  m_triggerOnceFlag: 1
 --- !u!1001 &658762966
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13896,6 +13940,11 @@ Transform:
   - {fileID: 577903359}
   m_Father: {fileID: 892639554}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &912987233 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5475686820113671116, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
+  m_PrefabInstance: {fileID: 1476320023}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &922309782 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6676759671222037871, guid: 4b73c1c4c135a1e498b352eef83107de, type: 3}
@@ -18250,7 +18299,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 45
+  m_battleTime: 5
   m_spawnIds: 010000000200000003000000
   m_hasTimeLimit: 1
 --- !u!114 &1182186810
@@ -18291,12 +18340,29 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 111196645449119932, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
   m_PrefabInstance: {fileID: 1476320023}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 912987233}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e9cb05fac2f1bb648accdb5d6724626e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SplineController2
+--- !u!114 &1183142329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 912987233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4b6948da193c6f840843ae8d827873f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AreaBgmTrigger
+  m_bgmId: BedRoom_BGM
+  m_fadeDuration: 1
+  m_stopBgmModeFlag: 0
+  m_playOnStartFlag: 1
+  m_triggerOnceFlag: 1
 --- !u!1 &1188522581
 GameObject:
   m_ObjectHideFlags: 0
@@ -20204,7 +20270,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 3
+  m_battleTime: 25
   m_spawnIds: 04000000
   m_hasTimeLimit: 1
 --- !u!114 &1232227332
@@ -23235,10 +23301,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_Target
+      value: 
+      objectReference: {fileID: 544550890}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
+      value: TriggerBgmOnHit
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
+      value: AreaBgmTrigger, Assembly-CSharp
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 689395318268855262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 544550890}
   m_SourcePrefab: {fileID: 100100000, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
 --- !u!1001 &1476320023
 PrefabInstance:
@@ -24434,7 +24523,10 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7782454354869500046, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
       insertIndex: -1
       addedObject: {fileID: 751532278}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5475686820113671116, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1183142329}
   m_SourcePrefab: {fileID: 100100000, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
 --- !u!4 &1480379743 stripped
 Transform:
@@ -31948,10 +32040,33 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_Target
+      value: 
+      objectReference: {fileID: 655998287}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_CallState
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_MethodName
+      value: TriggerBgmOnHit
+      objectReference: {fileID: 0}
+    - target: {fileID: 8311229697379818567, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.data[1].m_TargetAssemblyTypeName
+      value: AreaBgmTrigger, Assembly-CSharp
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 689395318268855262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 655998287}
   m_SourcePrefab: {fileID: 100100000, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
 --- !u!1 &1899132398
 GameObject:
