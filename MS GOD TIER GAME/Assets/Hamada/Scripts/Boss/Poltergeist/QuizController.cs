@@ -53,7 +53,6 @@ public class QuizController : MonoBehaviour
     private void Awake()
     {
         ResolveTargetRenderer();
-        CaptureDefaultMaterialIfNeeded();
         m_currentMaterial = m_defaultMaterial;
     }
 
@@ -115,7 +114,6 @@ public class QuizController : MonoBehaviour
     public void ApplyDefaultMaterialImmediate()
     {
         StopSwirlCoroutine();
-        CaptureDefaultMaterialIfNeeded();
 
         if (m_defaultMaterial == null)
         {
@@ -142,7 +140,6 @@ public class QuizController : MonoBehaviour
     //現在の絵から元の絵へ渦を描きながら切り替える（コルーチン開始）
     public void StartSwirlToDefaultMaterial(float duration = -1.0f)
     {
-        CaptureDefaultMaterialIfNeeded();
         if (m_defaultMaterial == null)
         {
             return;
@@ -155,7 +152,6 @@ public class QuizController : MonoBehaviour
     //現在の絵から元の絵へ渦を描きながら切り替える（待機用コルーチン）
     public IEnumerator SwirlToDefaultMaterialRoutine(float duration = -1.0f)
     {
-        CaptureDefaultMaterialIfNeeded();
         if (m_defaultMaterial == null)
         {
             yield break;
@@ -312,7 +308,6 @@ public class QuizController : MonoBehaviour
             return quizMaterial;
         }
 
-        CaptureDefaultMaterialIfNeeded();
         return m_defaultMaterial;
     }
 
@@ -346,26 +341,6 @@ public class QuizController : MonoBehaviour
                 m_targetRenderer = renderers[i];
                 return;
             }
-        }
-    }
-
-    private void CaptureDefaultMaterialIfNeeded()
-    {
-        if (m_defaultMaterial != null)
-        {
-            return;
-        }
-
-        ResolveTargetRenderer();
-        if (m_targetRenderer == null)
-        {
-            return;
-        }
-
-        Material[] mats = m_targetRenderer.sharedMaterials;
-        if (mats != null && m_targetMaterialIndex >= 0 && m_targetMaterialIndex < mats.Length)
-        {
-            m_defaultMaterial = mats[m_targetMaterialIndex];
         }
     }
 
