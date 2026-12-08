@@ -34,6 +34,20 @@ namespace YasudaHaruto.BookValidation.Editor
 
         private void DrawWindow()
         {
+            EditorGUILayout.LabelField("被弾時の垂れる汚れ", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(!Application.isPlaying))
+                if (GUILayout.Button("Gameビューで5秒間プレビュー"))
+                {
+                    var ink = Object.FindFirstObjectByType<BookDrippingInk>();
+                    if (!ink)
+                    {
+                        var encounter = Object.FindFirstObjectByType<SpiralStealthEncounter>();
+                        var owner = encounter ? encounter.gameObject : new GameObject("Damage ink preview");
+                        ink = owner.AddComponent<BookDrippingInk>();
+                    }
+                    ink.Show(5f);
+                }
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("インク汚れの追加", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox("Play Mode中に本へ直接追加します。通信接続は不要です。", MessageType.Info);
             m_slotCount = EditorGUILayout.IntSlider("一度に埋める枠数", m_slotCount, 1, PageObstacleState.SLOT_COUNT);

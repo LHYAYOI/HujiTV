@@ -12030,10 +12030,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -4850233713306772201, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41566e388f63fc34ea133ab77d08cd03, type: 2}
+    - target: {fileID: -4850233713306772201, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0b567fc493becf74686c26fc79a0b97f, type: 2}
     - target: {fileID: 919132149155446097, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
       propertyPath: m_Name
       value: rasenkaidan
       objectReference: {fileID: 0}
+    - target: {fileID: 2328169485041697687, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0b567fc493becf74686c26fc79a0b97f, type: 2}
+    - target: {fileID: 2328169485041697687, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41566e388f63fc34ea133ab77d08cd03, type: 2}
+    - target: {fileID: 2865159493296118709, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 41566e388f63fc34ea133ab77d08cd03, type: 2}
+    - target: {fileID: 2865159493296118709, guid: 4854f3b3d04a6d547aba0d920666ce6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 0b567fc493becf74686c26fc79a0b97f, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -23423,7 +23447,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 417466452}
+      objectReference: {fileID: 1119496382}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -28668,8 +28692,8 @@ Light:
   serializedVersion: 12
   m_Type: 2
   m_Color: {r: 0.65, g: 0.72, b: 1, a: 1}
-  m_Intensity: 2.3
-  m_Range: 4.7
+  m_Intensity: 3.4
+  m_Range: 7.5
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
@@ -47931,6 +47955,9 @@ MonoBehaviour:
   leftEye: {fileID: 2051464674}
   rightEye: {fileID: 2051464673}
   eyeGlint: {fileID: 2100000, guid: c4dab5eb4934bbddca51aa5c90d6389a, type: 2}
+  m_hoverAmplitude: 0.28
+  m_hoverPeriod: 1.85
+  m_approachVolume: 0.25
 --- !u!114 &1758863178
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -47947,8 +47974,11 @@ MonoBehaviour:
   m_patrolHeight: 12
   m_farPause: 8
   m_warningRange: 11
+  m_retreatSpeed: 2.8
   m_cueLead: 0.8
   m_searchDuration: 2.4
+  m_introSpeed: 0.75
+  m_hideDistance: 7
 --- !u!1001 &1760800180
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -56352,13 +56382,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2098011000}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.110222034, z: -13.516904}
+  m_LocalRotation: {x: -0.2154625, y: -0, z: 0.00000002235174, w: 0.9765121}
+  m_LocalPosition: {x: 0.0000019073486, y: -0.76003414, z: -13.30916}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 149614796}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: -24.885, y: 0, z: 0}
 --- !u!33 &2098011002
 MeshFilter:
   m_ObjectHideFlags: 0

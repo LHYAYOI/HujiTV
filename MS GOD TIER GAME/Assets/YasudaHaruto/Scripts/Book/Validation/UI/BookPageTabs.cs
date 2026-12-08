@@ -9,6 +9,7 @@ namespace YasudaHaruto.BookValidation
     internal sealed class BookPageTabs : MonoBehaviour
     {
         private Button m_catalogTab;
+        private BookTabPaperClip m_catalogClip;
         // The shared renderer exposes turn progress, but keeps the fold geometry private.
         // Read the same fold state its shader uses so manual drags and automatic turns agree.
         private const BindingFlags FoldFields = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -20,7 +21,6 @@ namespace YasudaHaruto.BookValidation
         private readonly List<Button> m_tabs = new List<Button>();
         private readonly List<Graphic> m_icons = new List<Graphic>();
         private readonly List<BookTabPaperClip> m_bodyClips = new List<BookTabPaperClip>();
-        private readonly List<BookTabPaperClip> m_iconClips = new List<BookTabPaperClip>();
         private BookGameController m_book;
         private BookGameDragInput m_input;
         private IReadOnlyList<PageInstance> m_pages;
@@ -48,6 +48,7 @@ namespace YasudaHaruto.BookValidation
             var switcher = new GameObject("Switch Catalog", typeof(RectTransform), typeof(Image), typeof(Button));
             switcher.transform.SetParent(m_strip, false);
             m_catalogTab = switcher.GetComponent<Button>();
+            m_catalogClip = switcher.AddComponent<BookTabPaperClip>();
             m_catalogTab.targetGraphic = switcher.GetComponent<Image>();
             m_catalogTab.image.preserveAspect = true;
             m_catalogTab.image.rectTransform.anchorMin = m_catalogTab.image.rectTransform.anchorMax = Vector2.zero;
@@ -76,9 +77,10 @@ namespace YasudaHaruto.BookValidation
             float spine = Mathf.Clamp(rect.center.x, left, right);
             float size = Mathf.Clamp(Screen.height * 0.062f, 32f, 76f);
             float spineGap = Mathf.Min(size * 0.15f, (right - left) * 0.05f);
-            float height = size;
-            float tabHeight = height - 2f;
-            float bottom = rect.yMax - tabHeight * .5f;
+            float inserted = (size - 2f) * .5f;
+            float bottom = rect.yMax - inserted;
+            float tabHeight = inserted + Mathf.Clamp(Screen.height - rect.yMax, 1f, size);
+            float paperEdge = inserted / tabHeight;
             var view = m_book.BookView;
             var flip = view.FlipView;
             // 描画側はめくりの確定フレームで更新される。コントローラーの見開き番号はその後で変わる。
@@ -96,7 +98,7 @@ namespace YasudaHaruto.BookValidation
                 coverAmount = flip.CoverState == BookCoverState.Open ? flip.TurnAmount : 1f - flip.TurnAmount;
             float coverEdge = rect.yMax + rect.width * 0.5f * 0.06f;
             float clipBottom = coverAmount > 0f
-                ? Mathf.Clamp(Mathf.Lerp(bottom, Mathf.Min(coverEdge, bottom + height - 5f), coverAmount), 0f, Screen.height)
+                ? Mathf.Clamp(Mathf.Lerp(bottom, Mathf.Min(coverEdge, bottom + tabHeight - 5f), coverAmount), 0f, Screen.height)
                 : 0f;
             m_coverClip.offsetMin = new Vector2(0f, clipBottom);
             m_strip.anchoredPosition = new Vector2(spine, bottom - clipBottom);
@@ -105,7 +107,7 @@ namespace YasudaHaruto.BookValidation
             m_catalogTab.interactable = m_book.CanSwitchCatalog;
             // Leave the smaller page tabs on the page edge and give the printed label a larger hit area.
             float catalogY = Mathf.Min(-size * 0.18f, Screen.height - bottom - catalogWidth);
-            float catalogOffset = tabHeight * .5f - size * .16f;
+            float catalogOffset = inserted - size * .16f;
             m_catalogTab.image.rectTransform.anchoredPosition = new Vector2(left - spine, Mathf.Min(catalogY + catalogOffset, Screen.height - bottom - catalogWidth));
             m_catalogTab.image.rectTransform.sizeDelta = new Vector2(catalogWidth, catalogWidth);
 
@@ -122,6 +124,15 @@ namespace YasudaHaruto.BookValidation
                 foldNormal = (origin - fold).normalized;
                 turningIndex = side > 0f ? spread : spread - 1;
             }
+
+            // 大全切り替えの栞は最初の見開きの左端に固定し、次の紙がその根元を覆う。
+            float catalogCovered = spread > 0 ? 1f : 0f;
+            if (turningIndex == 0)
+                catalogCovered = turnSide > 0f ? flip.TurnAmount : 1f - flip.TurnAmount;
+            float catalogHidden = catalogCovered * Mathf.Clamp01(
+                (inserted - m_catalogTab.image.rectTransform.anchoredPosition.y) / Mathf.Max(1f, catalogWidth));
+            m_catalogClip.SetHiddenFraction(catalogHidden);
+            m_catalogTab.image.raycastPadding = new Vector4(0f, catalogHidden * catalogWidth, 0f, 0f);
 
             for (int i = 0; i < m_tabs.Count; i++)
             {
@@ -161,9 +172,19 @@ namespace YasudaHaruto.BookValidation
                 tab.localScale = new Vector3(onLeft ? -1f : 1f, 1f, 1f);
                 tab.sizeDelta = new Vector2(Mathf.Max(1f, width - 2f), tabHeight);
                 // 奥の栞は紙から出ている上半分だけを描き、その部分だけでタップを受ける。
-                float hidden = .5f * (1f - exposure * (1f - coverAmount));
+                float hidden = paperEdge * (1f - exposure * (1f - coverAmount));
                 m_bodyClips[i].SetHiddenFraction(hidden);
-                m_iconClips[i].SetHiddenFraction(Mathf.InverseLerp(.1f, .9f, hidden));
+                // 台紙のV字の切り欠きと紙面の間に、絵柄の縦横比を保って収める。
+                var icon = m_icons[i];
+                float iconBottom = inserted + (tabHeight - inserted) * .08f;
+                float iconTop = Mathf.Max(iconBottom, tabHeight * .84f);
+                float aspect = 1f; // 呪文画像とルーンの描画座標は正方形。
+                if (icon is RawImage illustration && illustration.texture)
+                    aspect = (illustration.texture.width * illustration.uvRect.width) /
+                        (illustration.texture.height * illustration.uvRect.height);
+                float iconWidth = Mathf.Min(tab.sizeDelta.x * .76f, (iconTop - iconBottom) * aspect);
+                icon.rectTransform.sizeDelta = new Vector2(iconWidth, iconWidth / aspect);
+                icon.rectTransform.anchoredPosition = new Vector2(0f, (iconTop + iconBottom) * .5f);
                 button.image.raycastPadding = new Vector4(0f, hidden * tabHeight, 0f, 0f);
                 // RuneLineGraphic uses a custom material, so hide the art
                 // explicitly while the cover conceals the tab body.
@@ -183,7 +204,6 @@ namespace YasudaHaruto.BookValidation
             m_tabs.Clear();
             m_icons.Clear();
             m_bodyClips.Clear();
-            m_iconClips.Clear();
             m_pages = pages;
             m_catalogTab.image.sprite = LoadArt(pages[0].Data.PageType == PAGE_TYPE.MAGIC ? "Obake" : "Jumon");
             for (int i = 0; i < pages.Count; i++)
@@ -248,12 +268,9 @@ namespace YasudaHaruto.BookValidation
                 }
                 icon.transform.SetParent(tab.transform, false);
                 icon.raycastTarget = false;
-                icon.rectTransform.anchorMin = new Vector2(0.12f, 0.1f);
-                icon.rectTransform.anchorMax = new Vector2(0.88f, 0.9f);
-                icon.rectTransform.offsetMin = icon.rectTransform.offsetMax = Vector2.zero;
+                icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(.5f, 0f);
                 m_icons.Add(icon);
                 m_bodyClips.Add(tab.AddComponent<BookTabPaperClip>());
-                m_iconClips.Add(icon.gameObject.AddComponent<BookTabPaperClip>());
             }
         }
         private static Sprite LoadArt(string name) => Resources.Load<Sprite>("BookTabs/Icon_" + name);

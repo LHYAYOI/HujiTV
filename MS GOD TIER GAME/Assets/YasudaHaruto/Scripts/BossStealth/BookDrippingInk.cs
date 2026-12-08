@@ -10,7 +10,7 @@ namespace YasudaHaruto
         private BookGameDragInput book;
         private BookNetworkClient client;
         private Canvas canvas;
-        private RawImage image;
+        private RectTransform spread;
         private Material ink;
         private float elapsed, duration;
 
@@ -18,7 +18,7 @@ namespace YasudaHaruto
         {
             book = input;
             client = source;
-            client.TemporaryInkReceived += Show;
+            if (client) client.TemporaryInkReceived += Show;
         }
 
         public void Show(float seconds)
@@ -30,18 +30,43 @@ namespace YasudaHaruto
                 canvas = layer.GetComponent<Canvas>();
                 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
                 canvas.sortingOrder = 31500;
-                image = new GameObject("Page splashes", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-                image.transform.SetParent(layer.transform, false);
-                image.raycastTarget = false;
-                image.rectTransform.anchorMin = image.rectTransform.anchorMax = Vector2.zero;
-                image.rectTransform.pivot = Vector2.zero;
+                spread = new GameObject("Damage ink area", typeof(RectTransform)).GetComponent<RectTransform>();
+                spread.SetParent(layer.transform, false);
+                spread.anchorMin = spread.anchorMax = spread.pivot = Vector2.zero;
                 ink = new Material(Resources.Load<Shader>("BookObstacles/DrippingInk"));
-                image.material = ink;
+
+                // 通常の4段階目と同じ8枚を、同じ順番・見開き座標で重ねる。
+                var art = Resources.Load<ObstacleData>("BookObstacles/Rub");
+                for (int slot = 0; slot < PageObstacleState.SLOT_COUNT; slot++)
+                    AddPatch(art, slot, 0);
+                for (int part = 1; part <= art.ExtraPartCount; part++)
+                    AddPatch(art, PageObstacleState.SLOT_COUNT - 1, part);
             }
             elapsed = 0f;
             duration = Mathf.Max(.1f, seconds);
-            ink.SetFloat("_Progress", 0f);
+            UpdateInkMotion();
             canvas.enabled = true;
+        }
+
+        private void AddPatch(ObstacleData art, int slot, int part)
+        {
+            Rect placement = art.GetPartPlacement(slot, part);
+            var image = new GameObject("Ink patch", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            image.transform.SetParent(spread, false);
+            image.texture = art.GetPartTexture(slot, part);
+            image.color = art.Color;
+            image.material = ink;
+            image.raycastTarget = false;
+
+            // 着弾時の広がりと下に垂れる部分の余白。紙面の境界だけで切り取る。
+            Vector2 margin = placement.size * .1f;
+            Vector2 min = Vector2.Max(Vector2.zero, placement.min - margin - Vector2.up * placement.height * 1.6f);
+            Vector2 max = Vector2.Min(Vector2.one, placement.max + margin);
+            image.rectTransform.anchorMin = min;
+            image.rectTransform.anchorMax = max;
+            image.rectTransform.offsetMin = image.rectTransform.offsetMax = Vector2.zero;
+            image.uvRect = new Rect((min.x - placement.x) / placement.width, (min.y - placement.y) / placement.height,
+                (max.x - min.x) / placement.width, (max.y - min.y) / placement.height);
         }
 
         private void LateUpdate()
@@ -49,11 +74,20 @@ namespace YasudaHaruto
             if (!canvas || !canvas.enabled) return;
             elapsed += Time.unscaledDeltaTime;
             if (elapsed >= duration) { canvas.enabled = false; return; }
-            Rect? rect = book.GetBookScreenRect();
-            image.enabled = rect.HasValue;
+            // 本は紙面に追従し、乗車画面では同じ演出を画面全体に重ねる。
+            Rect? rect = book ? book.GetBookScreenRect() : canvas.pixelRect;
+            spread.gameObject.SetActive(rect.HasValue);
             if (!rect.HasValue) return;
-            image.rectTransform.anchoredPosition = rect.Value.min / canvas.scaleFactor;
-            image.rectTransform.sizeDelta = rect.Value.size / canvas.scaleFactor;
+            spread.anchoredPosition = rect.Value.min / canvas.scaleFactor;
+            spread.sizeDelta = rect.Value.size / canvas.scaleFactor;
+            UpdateInkMotion();
+        }
+
+        private void UpdateInkMotion()
+        {
+            // 着弾は短い一拍。表示時間を調整しても、通常は同じ速さで紙面に広がる。
+            float impact = Mathf.Clamp01(elapsed / Mathf.Min(.32f, duration * .35f));
+            ink.SetFloat("_Impact", impact);
             ink.SetFloat("_Progress", elapsed / duration);
         }
 

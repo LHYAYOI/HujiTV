@@ -43,7 +43,8 @@ public class RuneTraceController
     public bool IsInputAvailable => m_inputAvailable;
 
     private const float MIN_POINT_DISTANCE = 0.005f;
-    private const float START_TOLERANCE = 0.04f;
+    // Only the initial touch competes with page turning. Keep tracing tolerance independent.
+    private const float MAX_ENDPOINT_TOUCH_RADIUS = 0.04f;
     private const float END_TOLERANCE = 0.025f;
     private const float SAMPLE_INTERVAL = 0.005f;
 
@@ -145,7 +146,7 @@ public class RuneTraceController
     {
         var rule = m_runeData.Rule;
         Vector2 endpoint = points[reverse ? points.Count - 1 : 0];
-        if (Vector2.Distance(start, endpoint) > rule.StartTolerance)
+        if (Vector2.Distance(start, endpoint) > Mathf.Min(rule.StartTolerance, MAX_ENDPOINT_TOUCH_RADIUS))
             return;
 
         if (reverse)

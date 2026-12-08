@@ -13,18 +13,18 @@ namespace YasudaHaruto
         private float m_farPause = 8f;
         [SerializeField, Min(.1f), Tooltip("接近音を1回鳴らす高低差（m）")]
         private float m_warningRange = 11f;
-        [SerializeField, Min(.1f), Tooltip("通常巡回で灯りに反応して建物を揺らす高低差（m）")]
-        private float m_rampageRange = 4f;
+        [SerializeField, Min(.1f), Tooltip("見回り後に下の霧へ戻る速さ（m/秒）")]
+        private float m_retreatSpeed = 2.8f;
         [SerializeField, Min(.1f), Tooltip("接近音から額縁を見せ始めるまでの最短時間（秒）")]
         private float m_cueLead = .8f;
         [SerializeField, Min(.1f), Tooltip("その場で目を2往復させる時間（秒）")]
         private float m_searchDuration = 2.4f;
-        [SerializeField, Min(.1f), Tooltip("入口の演出で額縁が上下する速さ（m/秒）")]
+        [SerializeField, Min(.1f), Tooltip("入口の演出で額縁が上がってくる速さ（m/秒）")]
         private float m_introSpeed = .75f;
         [SerializeField, Min(1f), Tooltip("退避時に額縁が黒い霧に隠れる、乗客との高低差（m）")]
         private float m_hideDistance = 7f;
 
-        public enum Reaction { NONE, INTRO_SHAKE, DISCOVERED, LIGHT_RAMPAGE }
+        public enum Reaction { NONE, INTRO_SHAKE, DISCOVERED }
         public bool IsIntroduction { get; private set; }
 
         private enum Phase { APPROACH, SEARCH, INSPECT_LIGHT, RAMPAGE, RETREAT, WAIT }
@@ -110,13 +110,14 @@ namespace YasudaHaruto
                     if (!lit && m_timer == 0f) m_phase = Phase.RETREAT;
                     break;
                 case Phase.INSPECT_LIGHT:
-                    // 点灯中にワゴンが進んでも、額縁は光に反応した場所で見回す。
-                    m_offset = m_holdAltitude - rider.y;
+                    // 走行中も目線の高さで見回し終えてから、発見の反応を返す。
+                    m_offset = 0f;
                     m_timer = Mathf.Max(0f, m_timer - dt);
                     scan = ScanEyes();
                     if (m_timer == 0f)
                     {
                         reaction = m_lightReaction;
+                        m_holdAltitude = rider.y;
                         m_phase = Phase.RAMPAGE;
                         m_timer = SpiralPortrait.RampageSeconds;
                     }
@@ -128,7 +129,10 @@ namespace YasudaHaruto
                     break;
                 case Phase.RETREAT:
                     float end = -m_patrolHeight;
-                    m_offset = Mathf.MoveTowards(m_offset, end, (IsIntroduction ? m_introSpeed : m_verticalSpeed) * dt);
+                    // 見回しや威嚇が終わった直後だけ加速し、霧までは一定速度で降りる。
+                    m_timer += dt;
+                    float retreatSpeed = m_retreatSpeed * Mathf.SmoothStep(0f, 1f, m_timer / .4f);
+                    m_offset = Mathf.MoveTowards(m_offset, end, retreatSpeed * dt);
                     if (m_offset == end)
                     {
                         m_phase = Phase.WAIT;
@@ -141,14 +145,9 @@ namespace YasudaHaruto
                     break;
             }
 
-            bool inLightRange = IsIntroduction ? m_phase == Phase.SEARCH :
-                Mathf.Abs(m_offset) <= Mathf.Min(m_warningRange, m_rampageRange);
-            if (lit && m_lightReaction == Reaction.NONE && m_warned && m_timeSinceCue >= m_cueLead && inLightRange &&
-                (m_phase == Phase.APPROACH || m_phase == Phase.SEARCH || m_phase == Phase.RETREAT))
+            if (lit && m_phase == Phase.SEARCH)
             {
-                m_lightReaction = IsIntroduction ? Reaction.INTRO_SHAKE :
-                    m_phase == Phase.SEARCH ? Reaction.DISCOVERED : Reaction.LIGHT_RAMPAGE;
-                m_holdAltitude = rider.y + m_offset;
+                m_lightReaction = IsIntroduction ? Reaction.INTRO_SHAKE : Reaction.DISCOVERED;
                 m_phase = Phase.INSPECT_LIGHT;
                 m_timer = m_searchDuration;
                 scan = 0f;

@@ -27,7 +27,7 @@ namespace YasudaHaruto.RollerCoaster
         }
 
         private float RemainingDistance() =>
-            Vector3.Dot(transform.position - rider.position, transform.forward);
+            Vector3.Dot(rider.position - transform.position, transform.forward);
 
         private void LateUpdate()
         {

@@ -87,11 +87,11 @@ namespace YasudaHaruto.BookValidation
             m_obstacleController = gameObject.AddComponent<BookObstacleController>();
             m_obstacleController.Initialize(m_gameController, m_gameDragInput, m_obstacleSettings, m_rightObstacleArea);
             m_networkClient = networkClient;
+            gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
             if (m_networkClient != null)
             {
                 gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
                     m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
-                gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
                 m_networkClient.ObstacleReceived += m_obstacleController.Receive;
                 m_networkClient.GameSessionChanged += ReloadBookForNewSession;
                 m_networkClient.OnConnectionStateChanged += OnConnectionStateChanged;

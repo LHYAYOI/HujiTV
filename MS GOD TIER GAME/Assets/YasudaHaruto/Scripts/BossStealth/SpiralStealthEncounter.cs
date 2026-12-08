@@ -108,6 +108,8 @@ namespace YasudaHaruto
                 view.Shake(fallingDust);
                 if (reaction == SpiralPortraitPatrol.Reaction.DISCOVERED)
                 {
+                    if (!TryGetComponent<BookDrippingInk>(out var ink)) ink = gameObject.AddComponent<BookDrippingInk>();
+                    ink.Show(inkSeconds);
                     if (server) server.SendTemporaryInk(inkSeconds);
                     m_lighting.ShowDamage();
                 }

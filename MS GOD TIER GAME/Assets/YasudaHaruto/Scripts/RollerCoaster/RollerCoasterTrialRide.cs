@@ -251,7 +251,6 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_finished = true;
                 m_cart.SetSpeed(0f);
-                m_stageWagon = null;
             }
         }
 
@@ -380,6 +379,7 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_stageWagon.localPosition = m_stageWagonBasePosition;
                 m_stageWagon.localScale = m_stageWagonBaseScale;
+                m_stageWagon = null;
             }
             if (!IsStageRide && m_cameraMotion != null)
                 m_cameraMotion.EndRide();
@@ -437,13 +437,9 @@ namespace YasudaHaruto.RollerCoaster
 
         private void ApplyStageWagon(float progress)
         {
-            // カメラが通常の低い座席位置へ戻る前に、車体の縁を元の位置へ戻す。
-            float weight = m_cameraMotion.StagePresentationWeight(progress, m_length, wagon: true);
-            Vector3 position = Vector3.Lerp(m_stageWagonBasePosition, m_stageWagonRidePosition, weight);
-            // 座席の高さをまたぐ間はメッシュを視点の後方に回し、車体の内側が映り込むのを防ぐ。
-            if (m_storyboard != null && progress >= m_storyboard.FallEnd)
-                position -= Vector3.forward * (4f * Mathf.Sin(Mathf.PI * weight));
-            m_stageWagon.localPosition = position;
+            // 座席と車体を同じ距離・同じ割合で戻し、出口でも車体の縁を乗客の前に保つ。
+            float weight = m_cameraMotion.StagePresentationWeight(progress, m_length);
+            m_stageWagon.localPosition = Vector3.Lerp(m_stageWagonBasePosition, m_stageWagonRidePosition, weight);
             m_stageWagon.localScale = Vector3.Lerp(m_stageWagonBaseScale, m_stageWagonRideScale, weight);
         }
 

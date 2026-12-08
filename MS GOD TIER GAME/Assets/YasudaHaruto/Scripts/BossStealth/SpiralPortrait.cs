@@ -12,6 +12,8 @@ namespace YasudaHaruto
         private float m_hoverAmplitude = .28f;
         [SerializeField, Min(.1f), Tooltip("上下に一往復する時間（秒）")]
         private float m_hoverPeriod = 1.85f;
+        [SerializeField, Range(0f, 1f), Tooltip("額縁が近づく合図の音量。距離による減衰はこの音量にかかります。")]
+        private float m_approachVolume = 0.25f;
         private float m_travelHover;
         private Transform leftGlint, rightGlint;
         private Quaternion leftRest, rightRest;
@@ -54,7 +56,7 @@ namespace YasudaHaruto
 
         public void PlayApproach(AudioClip clip)
         {
-            if (clip) voice.PlayOneShot(clip);
+            if (clip) voice.PlayOneShot(clip, m_approachVolume);
         }
         public void StartRampage() => angryUntil = Time.time + RampageSeconds;
 
