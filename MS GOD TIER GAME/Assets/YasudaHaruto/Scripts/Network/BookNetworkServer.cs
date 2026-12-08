@@ -365,15 +365,24 @@ public class BookNetworkServer : MonoBehaviour
     }
 
     // One reliable visual-only notification per registered book.
-    public void SendTemporaryInk(float seconds)
+    public void SendTemporaryInk(float seconds, Color32? tint = null)
     {
-        if (Owner != this) { Owner.SendTemporaryInk(seconds); return; }
+        if (Owner != this) { Owner.SendTemporaryInk(seconds, tint); return; }
         if (m_isRestartingGame || !m_driver.IsCreated) return;
         foreach (var pair in m_playerSlots)
         {
             if (!pair.Key.IsCreated || m_driver.BeginSend(m_reliablePipeline, pair.Key, out DataStreamWriter writer) != 0) continue;
             writer.WriteByte((byte)BOOK_MESSAGE_TYPE.TEMPORARY_INK);
             writer.WriteFloat(seconds);
+            // Ordinary ink retains its original packet. Tinted ink appends RGBA bytes.
+            if (tint.HasValue)
+            {
+                Color32 color = tint.Value;
+                writer.WriteByte(color.r);
+                writer.WriteByte(color.g);
+                writer.WriteByte(color.b);
+                writer.WriteByte(color.a);
+            }
             m_driver.EndSend(writer);
         }
     }

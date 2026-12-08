@@ -1,0 +1,92 @@
+using UnityEngine;
+using UnityEngine.Splines;
+
+namespace YasudaHaruto.WallRoom
+{
+    /// <summary>専用シーンの進入・停車・再発進。壁の段数や攻撃判定には関与しない。</summary>
+    public sealed class WallRoomRide : MonoBehaviour
+    {
+        [SerializeField] private CartController m_cart;
+        [SerializeField] private SplineContainer m_route;
+        [SerializeField] private CameraManager m_camera;
+        [SerializeField] private Transform m_doorLeaf;
+        [SerializeField] private Transform m_otherDoorLeaf;
+        [SerializeField, Min(.1f)] private float m_doorOpenDistance = 5f;
+        [SerializeField, Min(0f)] private float m_stopDistance = 4f;
+        [SerializeField, Min(.1f)] private float m_speed = 3f;
+        [Header("壁オバケとの対面")]
+        [SerializeField, Range(15f, 60f)] private float m_distantWallFov = 33f;
+        [SerializeField, Min(.1f)] private float m_dollySeconds = .85f;
+        [SerializeField, Range(1, 10)] private int m_advancesPerZoom = 3;
+        [SerializeField, Min(.1f)] private float m_reframeSeconds = 1.5f;
+        [Tooltip("専用シーンを直接Playするときだけオン。本編では既存の区間切替を使う。")]
+        [SerializeField] private bool m_startHere = true;
+        private bool m_released;
+        private bool m_doorOpening;
+        private Quaternion m_closedRotation;
+        private Quaternion m_otherClosedRotation;
+        private int m_advancesSinceZoom;
+        private float m_closeWallFov;
+
+        private void Start()
+        {
+            m_closedRotation = m_doorLeaf.localRotation;
+            if (m_otherDoorLeaf) m_otherClosedRotation = m_otherDoorLeaf.localRotation;
+            if (!m_startHere) return;
+            m_camera.SwitchCamera("FPSCamera");
+            m_cart.SetSpline(m_route, 0f, false, true);
+            m_cart.SetSpeed(m_speed);
+        }
+
+        public bool AtStop => m_cart.CurrentSpline == m_route && m_cart.SplineOffset >= m_stopDistance;
+
+        public void StopAndLook(GameObject target)
+        {
+            m_cart.SetSpeed(0f);
+            m_camera.SwitchCamera("BattleCamera");
+            // 対面直後の間は静かにし、壁の最初の前進に合わせて地響きを始める。
+            m_camera.SetRateOnTrolleyShake(0f);
+            m_camera.RegisterLookTarget(target);
+            m_camera.SetLookTarget(.6f);
+            m_closeWallFov = m_camera.GetCameraByName("BattleCamera").GetCamera().Lens.FieldOfView;
+            m_advancesSinceZoom = 0;
+            m_camera.DollyCamera(m_dollySeconds, m_distantWallFov, .35f);
+        }
+
+        public void StartWallRumble() => m_camera.SetRateOnTrolleyShake(1f);
+
+        public void OnWallAdvanced(float approachFraction)
+        {
+            // 押し戻された距離も次の画角に反映する。着弾自体ではドリーを起動しない。
+            if (++m_advancesSinceZoom < m_advancesPerZoom) return;
+            m_advancesSinceZoom = 0;
+            float fov = Mathf.Lerp(m_distantWallFov, m_closeWallFov, approachFraction);
+            m_camera.DollyCamera(m_reframeSeconds, fov, Mathf.Lerp(.35f, 0f, approachFraction));
+        }
+
+        public void Resume()
+        {
+            m_released = true;
+            m_camera.SetRateOnTrolleyShake(0f);
+            // ブレンド元の戦闘カメラは壁を向いたままにする。
+            // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。
+            m_camera.SwitchCamera("FPSCamera");
+            m_cart.SetSpeed(m_speed);
+        }
+
+        private void Update()
+        {
+            if (!m_released) return;
+            if (!m_doorOpening)
+                m_doorOpening = Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance;
+            if (m_doorOpening)
+            {
+                m_doorLeaf.localRotation = Quaternion.RotateTowards(m_doorLeaf.localRotation,
+                    m_closedRotation * Quaternion.Euler(0f, 90f, 0f), 90f * Time.deltaTime);
+                if (m_otherDoorLeaf)
+                    m_otherDoorLeaf.localRotation = Quaternion.RotateTowards(m_otherDoorLeaf.localRotation,
+                        m_otherClosedRotation * Quaternion.Euler(0f, -90f, 0f), 90f * Time.deltaTime);
+            }
+        }
+    }
+}

@@ -1,0 +1,149 @@
+using UnityEngine;
+
+namespace YasudaHaruto.WallRoom
+{
+    /// <summary>壁の論理段数と進行を管理する。補間中も着弾を受け付け、時計はリセットしない。</summary>
+    public sealed class WallGhostEncounter : MonoBehaviour
+    {
+        public const int AttackStep = 6;
+        // 従来の段を3分割する。前進は1目盛り、火による押し戻しは従来どおり1段。
+        private const int MarksPerStep = 3;
+        private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Done }
+
+        [SerializeField] private WallRoomRide m_ride;
+        [SerializeField] private WallGhostPresentation m_wall;
+        [SerializeField, Min(.1f)] private float m_introSeconds = 1.2f;
+        [SerializeField, Min(.1f)] private float m_advanceInterval = 3f;
+        [Tooltip("既存attackクリップの一撃目が着地する時刻")]
+        [SerializeField, Min(0f)] private float m_impactDelay = 2.8f;
+        [SerializeField, Min(0f)] private float m_postAttackPause = .7f;
+        [SerializeField, Min(.1f)] private float m_inkSeconds = 5f;
+        [SerializeField] private BookDrippingInk m_screenInk;
+        [SerializeField] private Color32 m_waxColor = new Color32(250, 226, 179, 255);
+        private Phase m_phase;
+        private int m_mark = 2 * MarksPerStep - 1;
+        private float Step => (float)m_mark / MarksPerStep;
+        private float m_timer;
+        private bool m_resumed;
+        private readonly System.Collections.Generic.HashSet<int> m_countedShots = new();
+
+        private void Start() => m_wall.Place(Step);
+
+        private void Update()
+        {
+            m_timer -= Time.deltaTime;
+            switch (m_phase)
+            {
+                case Phase.Approach:
+                    if (!m_ride.AtStop) return;
+                    m_ride.StopAndLook(m_wall.LookPoint);
+                    m_wall.StartCeilingDust();
+                    m_timer = m_introSeconds;
+                    m_phase = Phase.Intro;
+                    break;
+                case Phase.Intro:
+                    if (m_timer > 0f) return;
+                    Advance();
+                    m_ride.StartWallRumble();
+                    m_phase = Phase.FirstStep;
+                    break;
+                case Phase.FirstStep:
+                    if (m_wall.IsMoving) return;
+                    m_wall.SetTarget(true);
+                    m_timer = m_advanceInterval;
+                    m_phase = Phase.Defend;
+                    break;
+                case Phase.Defend:
+                    if (m_timer > 0f) return;
+                    m_timer += m_advanceInterval;
+                    Advance();
+                    m_ride.OnWallAdvanced(Mathf.InverseLerp(2f, AttackStep, Step));
+                    if (m_mark == AttackStep * MarksPerStep)
+                    {
+                        m_wall.SetTarget(false);
+                        m_phase = Phase.Contact;
+                    }
+                    break;
+                case Phase.Repelled:
+                case Phase.Recovery:
+                    if (m_timer <= 0f) BeginRetreat();
+                    break;
+                case Phase.Contact:
+                    if (m_wall.IsMoving) return;
+                    m_wall.Attack();
+                    m_phase = Phase.Attack;
+                    break;
+                case Phase.Attack:
+                    if (!m_wall.HasReachedImpact(m_impactDelay)) return;
+                    m_wall.ShakeOnPlayerHit();
+                    m_screenInk.ShowTinted(m_inkSeconds, m_waxColor);
+                    if (BookNetworkServer.Instance)
+                        BookNetworkServer.Instance.SendTemporaryInk(m_inkSeconds, m_waxColor);
+                    m_phase = Phase.FinishAttack;
+                    break;
+                case Phase.FinishAttack:
+                    if (m_wall.IsAttackPlaying) return;
+                    m_timer = m_postAttackPause;
+                    m_phase = Phase.Recovery;
+                    break;
+                case Phase.Retreat:
+                    // ☆の手前でカーブへの進路が空いたら、退場完了を待たずに発進。
+                    if (!m_resumed && m_wall.Position <= .5f)
+                    {
+                        m_ride.Resume();
+                        m_wall.StopCeilingDust();
+                        m_resumed = true;
+                    }
+                    if (!m_wall.IsMoving) m_phase = Phase.Done;
+                    break;
+            }
+        }
+
+        /// <summary>照準用コライダーの HitReceiverController.OnHit から呼ぶ。</summary>
+        public void ReceiveHit(HitData hit)
+        {
+            if (hit?.GetMagicData == null) return;
+            // 同じ弾が動いているコライダーに再進入しても、一発につき一段だけ戻す。
+            if (hit.GetHitObject && !m_countedShots.Add(hit.GetHitObject.GetInstanceID())) return;
+
+            // 壁の判定は受信専用なので、弾側にも着弾を返してルーン表示・破棄まで完了させる。
+            // 退場中に届いた弾や、火以外の弾にも同じ後始末が必要。
+            var bullet = hit.GetHitObjectComponent<MagicBulletController>();
+            if (bullet)
+            {
+                foreach (var particle in bullet.GetComponentsInChildren<ParticleController>())
+                    if (particle.GetParticleType() == ParticleController.PARTICLE_TYPE.TRAIL)
+                        particle.MakeParticlesDestroyable(1f);
+                var impact = new HitData();
+                impact.SetHitObject(m_wall.LookPoint);
+                bullet.HitProcess(impact);
+            }
+            if (m_phase != Phase.Defend || hit.GetMagicData.MagicType != MAGIC_TYPE.FIRE) return;
+
+            m_wall.Flinch();
+            m_mark = Mathf.Max(0, m_mark - MarksPerStep);
+            if (m_mark == 0)
+            {
+                m_wall.MoveTo(0);
+                m_wall.SetTarget(false);
+                m_phase = Phase.Repelled;
+                m_timer = .35f;
+            }
+            else
+                m_wall.MoveTo(Step);
+        }
+
+        private void Advance()
+        {
+            m_mark++;
+            m_wall.MoveTo(Step);
+        }
+
+        private void BeginRetreat()
+        {
+            m_wall.SetTarget(false);
+            m_wall.MoveTo(0);
+            m_phase = Phase.Retreat;
+        }
+    }
+}

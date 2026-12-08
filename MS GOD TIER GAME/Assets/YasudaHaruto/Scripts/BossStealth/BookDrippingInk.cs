@@ -18,10 +18,17 @@ namespace YasudaHaruto
         {
             book = input;
             client = source;
-            if (client) client.TemporaryInkReceived += Show;
+            if (client)
+            {
+                client.TemporaryInkReceived += Show;
+                client.TintedInkReceived += ShowTinted;
+            }
         }
 
-        public void Show(float seconds)
+        public void Show(float seconds) => ShowInk(seconds, null);
+        public void ShowTinted(float seconds, Color32 color) => ShowInk(seconds, color);
+
+        private void ShowInk(float seconds, Color32? tint)
         {
             if (!canvas)
             {
@@ -42,6 +49,8 @@ namespace YasudaHaruto
                 for (int part = 1; part <= art.ExtraPartCount; part++)
                     AddPatch(art, PageObstacleState.SLOT_COUNT - 1, part);
             }
+            ink.SetFloat("_WaxAmount", tint.HasValue ? 1f : 0f);
+            if (tint.HasValue) ink.SetColor("_WaxTint", tint.Value);
             elapsed = 0f;
             duration = Mathf.Max(.1f, seconds);
             UpdateInkMotion();
@@ -93,7 +102,11 @@ namespace YasudaHaruto
 
         private void OnDestroy()
         {
-            if (client) client.TemporaryInkReceived -= Show;
+            if (client)
+            {
+                client.TemporaryInkReceived -= Show;
+                client.TintedInkReceived -= ShowTinted;
+            }
             if (ink) Destroy(ink);
         }
     }

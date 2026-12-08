@@ -1,0 +1,44 @@
+壁オバケ「迫るカベの部屋」　専用シーン説明書
+
+■ 遊び方
+Unityで Assets/YasudaHaruto/Scenes/Yasuda_WallGhostRoom.unity を開いてPlayする。
+入口から同じワゴンで進み、入口のカーブを抜けてワゴンが廊下の正面を向いたところで自動停止する。奥の壁が最初の一歩を踏み出し、照準が出た時点が戦闘開始。
+本から「火をつける」を撃つ。PCだけで確認するときはGameビューにフォーカスし、照準が壁に出た状態で上矢印キーを押す。こちらも通常の魔法弾を発射し、壁への着弾で判定する。
+タブレットから試すときは、PC側で専用シーンをPlayし、各端末の本から同じPCにPlayer 1・2として接続する。
+
+■ 段数とタイミング
+☆を0段、攻撃位置を6段と数える。1段を3目盛りに分割。最初は5目盛りの位置にいて、予告の一歩で6目盛り（従来の2段目）に達する。
+照準が出たら3秒ごとに1目盛り（約1.36 m）前進する。火の着弾は1回につき3目盛り押し戻し、前進の時計は継続する。最初の前進前に2発当たれば成功。
+無発射なら照準表示から約36秒で12回目の前進を開始し、目の前で攻撃する。乗車画面と接続中の両方の本に5秒間のロウ色の汚れを出して☆へ退く。色は WallGhostEncounter の Wax Color で調整する。
+成功・時間切れともに、壁が奥へ戻ると同じワゴンで出発する。右折して直線の部屋を1つ通り、左折してもう1つ直線の部屋を通る。その突き当たりの両開き扉は、近づくと進行方向へ開く。
+
+■ シーンの編集
+Straight hallway の直線には nagarouka.fbx の straight1、角には curve_last を使用する。出口の各直線区画は5.2 m。Wagon route のスプラインと WallRoomTrack.asset が走行経路と表示用レール。
+壁の見かけの近さは WallRoomRide の Distant Wall Fov（初期値33度）、最初に寄る時間は Dolly Seconds（0.85秒）で調整する。照準表示後、Advances Per Zoom 回の前進ごとに、その時の壁の位置に合う画角へ Reframe Seconds 秒かけて移る。初期設定は3回ごとに1.5秒。間隔は2回にも変更できる。
+Star - retreat destination と Attack point が壁の移動範囲。Spiral door right / left は rasenkaidan.fbx の door15 にある2枚の扉で、それぞれ外縁の蝶番を軸に回る。
+
+スクリプトは Assets/YasudaHaruto/Scripts/WallRoom にある。
+・WallGhostEncounter　Impact Delay は攻撃クリップ内の着地時刻（2.8秒）。ここで揺れと汚れを出し、攻撃ステートが終了してから Post Attack Pause（0.7秒）待って後退する。
+・WallGhostPresentation　前進1回の移動時間は Advance Seconds（約0.27秒）、踏み込み全体の長さは Advance Motion Seconds（1.65秒）、前進モーションの倍率は Advance Animation Speed（0.55）。前進先に到着したフレームで四辺の土煙とシェイクが1回出る。後退時は下がり始めから土煙が出る。下辺の煙は多く、上・左・右は少量。長い後退では約1段ごとに煙が出る。Step Seconds は後退1段あたりの移動時間。Retreat Shake は後退中の揺れの近距離強度。Push Shake は火で押し戻した瞬間、Player Hit Shake はワゴンに攻撃が届いた瞬間の揺れの強さ。
+・WallRoomRide　走行スプライン、停車距離、既存FPS／戦闘カメラの切替、扉の回転と再発進を担当。直接Play用の Start Here、Stop Distance、Speed、Door Open Distance を設定する。
+・WallRoomBookSession　専用シーンの直接Play用。本の接続受付と発射イベントの購読順を管理する。PlayerManagerのPlayerControllerはInspectorでは無効の状態で保存し、サーバーのAwakeが終わったあと、このコンポーネントが有効にする。
+・CenterCollider　既存のTargetableObjectとHitReceiverControllerを使う。On Hitの動的引数 HitData で encounter.ReceiveHit を呼ぶ。壁で受けた弾はEncounterから弾のHitProcessへ着弾先を返し、着弾演出と弾本体の消去を行う。火の場合だけ一発につき一段戻す。
+
+■ モーション担当への引き継ぎ
+既存の wall_ghost_idle、wall_ghost_move、wall_ghost_attack と WallGhostAC を使用。
+1. 火を受けた時の専用クリップが必要。アッパーを受けたように少し上へ反る。仮版は Body motion のローカル回転・高さを約0.35秒変化させる。差し替え先は WallGhostPresentation.Flinch。攻撃できる時間をモーション終了までロックしない。
+撃退時と攻撃後は体を見せたまま壁板と一緒に後退する。
+攻撃クリップを更新したら、汚れの発生時刻 Impact Delay を腕の着地に合わせ直す。
+
+■ 本編に入れるとき
+接続先を決めたら、専用区間の Wall Ghost Room とレールを配置し、RideのStart Hereをオフにする。CartとCameraには本編の同じワゴン・CameraManagerを割り当てる。専用シーン内のネットワークサーバーやカメラ一式を本編に重ねてコピーしない。
+入口で既存のスプライン切替から Wagon route に乗せ、出口の先で次区間へ接続する。本編のレール編集後は見た目の線路も更新し、停車位置・扉の開閉範囲・照準距離・カメラブレンドを乗車視点で確認する。
+本編の TargetSelector が遠方の壁を拾えるようにする（専用シーンは60 m）。照準用UIの参照と、MagicBulletManagerの発射点・選択エフェクト参照も確認する。
+
+■ 複製元
+Assets/WatanabeKaito/Scenes/CrushingWallEnemyScene.unity、Prefabs/Enemy/CrushingWall/CrushingWallEnemy.prefab。
+コミット b0d5d131 を基準に専用シーンへ複製。ワゴン、カメラ、魔法、照準、通信の構成を流用し、旧追跡経路・曲がり角の停止イベント・被弾減速を専用の段階進行に置き換えた。壁のモデル、Animator、砂煙、廊下素材は既存アセットを参照する。
+
+■ 変更前の動作確認（旧出口・10秒間隔での通常速度Play Mode）
+Player 1のクライアントから火を2回送信して実際の弾が命中し、汚れなしで☆へ後退した。
+無発射では照準から10・20・30・40秒で前進し、攻撃は1回。乗車画面の汚れが有効になり、Player 1のクライアントとPlayer 2相当の通信接続が5秒の通知を各1回受信した。両ルートとも同じワゴンで横扉を通り、走行距離44 mまで確認。タブレット実機2台を使った試験は未実施。
