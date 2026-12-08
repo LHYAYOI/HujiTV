@@ -18,32 +18,42 @@ public class TargetSelector : MonoBehaviour
         }
     }
 
+    // 各プレイヤーの選択状態を保持する構造体
+    private struct PlayerSelectionState
+    {
+        public TargetableObject m_selectedTarget;
+        public TargetInfo m_selectedTargetInfo;
+        public bool m_hasAimingPlayer;
+    }
+
     [Header("参照")]
     [SerializeField] private float m_targetRange = 10.0f;
 
     [Header("疑似レティクル設定")]
     [SerializeField, Range(0.0f, 1.0f)] private float m_reticlePositionX = 0.5f;
+    [SerializeField, Range(0.0f, 1.0f)] private float m_player2ReticlePositionX = 0.5f;
     [SerializeField, Range(0.0f, 0.2f)] private float m_switchHysteresis = 0.03f;
     [SerializeField] private float m_sameXThreshold = 0.03f;
 
     [Header("デバッグ設定")]
     [SerializeField] private bool m_drawDebugReticle = true;
     [SerializeField] private Color m_debugReticleColor = Color.red;
+    [SerializeField] private Color m_player2DebugReticleColor = Color.cyan;
     [SerializeField] private bool m_useMouseDebug = false;
     [SerializeField] private bool m_useKeyDebug = true;
     [SerializeField] private float m_debugKeyMoveSpeed = 0.8f;
+    [SerializeField] private KeyCode m_player2DebugLeftKey = KeyCode.Comma;
+    [SerializeField] private KeyCode m_player2DebugRightKey = KeyCode.Period;
 
     List<TargetableObject> m_allTargetList = new List<TargetableObject>();
     List<TargetInfo> m_targetList = new List<TargetInfo>();
     List<TargetableObject> m_inRangeTargetList = new List<TargetableObject>();
 
-    TargetableObject m_selectedTarget;
-    TargetInfo m_selectedTargetInfo;
+    PlayerSelectionState m_player1State;
+    PlayerSelectionState m_player2State;
 
     float m_defaultTargetRange;
     bool m_isSubscribedServer = false;
-    bool m_hasAimingPlayer = false;
-    PLAYER_SLOT m_aimingPlayerSlot = PLAYER_SLOT.PLAYER1;
 
     private void Awake()
     {
@@ -116,53 +126,109 @@ public class TargetSelector : MonoBehaviour
         m_isSubscribedServer = false;
     }
 
-    //タブレットから0〜1のX座標を受け取って疑似レティクルを動かす
+    //タブレットから0〜1のX座標を受け取って各プレイヤーの疑似レティクルを動かす
     private void OnReceiveCastAim(PLAYER_SLOT slot, float aimX)
     {
-        m_aimingPlayerSlot = slot;
-        m_hasAimingPlayer = true;
-        SetReticlePositionX(aimX);
+        if (slot != PLAYER_SLOT.PLAYER1 && slot != PLAYER_SLOT.PLAYER2)
+        {
+            return;
+        }
+
+        if (slot == PLAYER_SLOT.PLAYER2)
+        {
+            m_player2State.m_hasAimingPlayer = true;
+        }
+        else
+        {
+            m_player1State.m_hasAimingPlayer = true;
+        }
+
+        SetReticlePositionX(slot, aimX);
     }
 
-    //デバッグ用にマウスやA/Dキーで疑似レティクルを動かす
+    //デバッグ用にマウスやキーで疑似レティクルを動かす
     private void UpdateDebugReticleInput()
     {
         if (m_useMouseDebug && Screen.width > 0)
         {
             m_reticlePositionX = Mathf.Clamp01(Input.mousePosition.x / Screen.width);
-            return;
         }
 
         if (m_useKeyDebug)
         {
-            float moveInput = 0.0f;
-
-            if (Input.GetKey(KeyCode.A))
+            if (!m_useMouseDebug)
             {
-                moveInput -= 1.0f;
+                float moveInput1P = 0.0f;
+
+                if (Input.GetKey(KeyCode.A))
+                {
+                    moveInput1P -= 1.0f;
+                }
+
+                if (Input.GetKey(KeyCode.D))
+                {
+                    moveInput1P += 1.0f;
+                }
+
+                if (moveInput1P != 0.0f)
+                {
+                    m_reticlePositionX = Mathf.Clamp01(m_reticlePositionX + moveInput1P * m_debugKeyMoveSpeed * Time.deltaTime);
+                }
             }
 
-            if (Input.GetKey(KeyCode.D))
+            float moveInput2P = 0.0f;
+
+            if (Input.GetKey(m_player2DebugLeftKey))
             {
-                moveInput += 1.0f;
+                moveInput2P -= 1.0f;
             }
 
-            if (moveInput != 0.0f)
+            if (Input.GetKey(m_player2DebugRightKey))
             {
-                m_reticlePositionX = Mathf.Clamp01(m_reticlePositionX + moveInput * m_debugKeyMoveSpeed * Time.deltaTime);
+                moveInput2P += 1.0f;
+            }
+
+            if (moveInput2P != 0.0f)
+            {
+                m_player2ReticlePositionX = Mathf.Clamp01(m_player2ReticlePositionX + moveInput2P * m_debugKeyMoveSpeed * Time.deltaTime);
             }
         }
     }
 
+    private static PLAYER_SLOT NormalizeSlot(PLAYER_SLOT slot)
+    {
+        return slot == PLAYER_SLOT.PLAYER2 ? PLAYER_SLOT.PLAYER2 : PLAYER_SLOT.PLAYER1;
+    }
+
     public void SetReticlePositionX(float positionX)
     {
-        m_reticlePositionX = Mathf.Clamp01(positionX);
+        SetReticlePositionX(PLAYER_SLOT.PLAYER1, positionX);
+    }
+
+    public void SetReticlePositionX(PLAYER_SLOT slot, float positionX)
+    {
+        PLAYER_SLOT normalizedSlot = NormalizeSlot(slot);
+
+        if (normalizedSlot == PLAYER_SLOT.PLAYER2)
+        {
+            m_player2ReticlePositionX = Mathf.Clamp01(positionX);
+        }
+        else
+        {
+            m_reticlePositionX = Mathf.Clamp01(positionX);
+        }
+
         SortTargets();
     }
 
     public float GetReticlePositionX()
     {
-        return m_reticlePositionX;
+        return GetReticlePositionX(PLAYER_SLOT.PLAYER1);
+    }
+
+    public float GetReticlePositionX(PLAYER_SLOT slot)
+    {
+        return NormalizeSlot(slot) == PLAYER_SLOT.PLAYER2 ? m_player2ReticlePositionX : m_reticlePositionX;
     }
 
     public void RegisterTarget(TargetableObject targetable)
@@ -203,15 +269,16 @@ public class TargetSelector : MonoBehaviour
         //範囲に入った敵をリストに保管
         CheckIfAddToTargetList();
 
-        //疑似レティクルに近いターゲットをロックオン
-        SelectNearestTarget();
+        //各プレイヤーの疑似レティクルに近いターゲットをロックオン
+        SelectNearestTarget(PLAYER_SLOT.PLAYER1, m_reticlePositionX, ref m_player1State);
+        SelectNearestTarget(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, ref m_player2State);
     }
 
-    private void SelectNearestTarget()
+    private void SelectNearestTarget(PLAYER_SLOT slot, float reticlePositionX, ref PlayerSelectionState state)
     {
-        TargetableObject previousTarget = m_selectedTarget;
-        m_selectedTarget = null;
-        m_selectedTargetInfo = default;
+        TargetableObject previousTarget = state.m_selectedTarget;
+        state.m_selectedTarget = null;
+        state.m_selectedTargetInfo = default;
 
         if (m_targetList.Count == 0)
         {
@@ -228,7 +295,7 @@ public class TargetSelector : MonoBehaviour
             if (info.m_target == previousTarget)
             {
                 hasPreviousInList = true;
-                previousDistanceX = Mathf.Abs(info.m_screenPos.x - m_reticlePositionX);
+                previousDistanceX = Mathf.Abs(info.m_screenPos.x - reticlePositionX);
                 previousTargetInfo = info;
                 break;
             }
@@ -236,12 +303,12 @@ public class TargetSelector : MonoBehaviour
 
         //疑似レティクルのX座標に最も近いターゲットを探す
         TargetInfo bestTarget = m_targetList[0];
-        float bestDistanceX = Mathf.Abs(bestTarget.m_screenPos.x - m_reticlePositionX);
+        float bestDistanceX = Mathf.Abs(bestTarget.m_screenPos.x - reticlePositionX);
 
         for (int i = 1; i < m_targetList.Count; i++)
         {
             TargetInfo candidate = m_targetList[i];
-            float candidateDistanceX = Mathf.Abs(candidate.m_screenPos.x - m_reticlePositionX);
+            float candidateDistanceX = Mathf.Abs(candidate.m_screenPos.x - reticlePositionX);
 
             if (IsBetterTarget(candidate, candidateDistanceX, bestTarget, bestDistanceX))
             {
@@ -259,13 +326,13 @@ public class TargetSelector : MonoBehaviour
             }
         }
 
-        m_selectedTarget = bestTarget.m_target;
-        m_selectedTargetInfo = bestTarget;
+        state.m_selectedTarget = bestTarget.m_target;
+        state.m_selectedTargetInfo = bestTarget;
 
-        //ロックオン対象が切り替わったらタブレットに通知
-        if (Application.isPlaying && m_selectedTarget != null && m_selectedTarget != previousTarget && m_hasAimingPlayer && BookNetworkServer.Instance != null)
+        //ロックオン対象が切り替わったら該当プレイヤーのタブレットに通知
+        if (Application.isPlaying && state.m_selectedTarget != null && state.m_selectedTarget != previousTarget && state.m_hasAimingPlayer && BookNetworkServer.Instance != null)
         {
-            BookNetworkServer.Instance.NotifyTargetSelected(m_aimingPlayerSlot);
+            BookNetworkServer.Instance.NotifyTargetSelected(slot);
         }
     }
 
@@ -330,7 +397,14 @@ public class TargetSelector : MonoBehaviour
 
     public TargetableObject GetSelectedTarget()
     {
-        return m_selectedTarget;
+        return GetSelectedTarget(PLAYER_SLOT.PLAYER1);
+    }
+
+    public TargetableObject GetSelectedTarget(PLAYER_SLOT slot)
+    {
+        return NormalizeSlot(slot) == PLAYER_SLOT.PLAYER2
+            ? m_player2State.m_selectedTarget
+            : m_player1State.m_selectedTarget;
     }
 
     public List<TargetableObject> GetInRangeTargetList()
@@ -340,13 +414,22 @@ public class TargetSelector : MonoBehaviour
 
     public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index)
     {
-        return m_selectedTarget;
+        return GetSelectedTarget(PLAYER_SLOT.PLAYER1);
     }
 
     //疑似レティクルの位置から魔法弾のカーブ方向を返す
     public MAGIC_CAST_DIRECTION GetReticleDirection()
     {
-        float x = m_selectedTarget != null ? m_selectedTargetInfo.m_screenPos.x : m_reticlePositionX;
+        return GetReticleDirection(PLAYER_SLOT.PLAYER1);
+    }
+
+    public MAGIC_CAST_DIRECTION GetReticleDirection(PLAYER_SLOT slot)
+    {
+        PLAYER_SLOT normalizedSlot = NormalizeSlot(slot);
+        PlayerSelectionState state = normalizedSlot == PLAYER_SLOT.PLAYER2 ? m_player2State : m_player1State;
+        float reticlePositionX = normalizedSlot == PLAYER_SLOT.PLAYER2 ? m_player2ReticlePositionX : m_reticlePositionX;
+
+        float x = state.m_selectedTarget != null ? state.m_selectedTargetInfo.m_screenPos.x : reticlePositionX;
 
         if (x < 0.33f)
         {
@@ -368,7 +451,8 @@ public class TargetSelector : MonoBehaviour
             return;
         }
 
-        DrawDebugReticle();
+        DrawDebugReticle(PLAYER_SLOT.PLAYER1, m_reticlePositionX, m_player1State.m_selectedTarget, m_debugReticleColor, 12.0f);
+        DrawDebugReticle(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, m_player2State.m_selectedTarget, m_player2DebugReticleColor, 58.0f);
     }
 
     public void SetTargetRange(float range)
@@ -381,28 +465,29 @@ public class TargetSelector : MonoBehaviour
         m_targetRange = m_defaultTargetRange;
     }
 
-    private void DrawDebugReticle()
+    private void DrawDebugReticle(PLAYER_SLOT slot, float reticlePositionX, TargetableObject selectedTarget, Color reticleColor, float labelY)
     {
-        float screenX = m_reticlePositionX * Screen.width;
+        float screenX = reticlePositionX * Screen.width;
         float centerY = Screen.height * 0.5f;
 
         Color oldColor = GUI.color;
 
         //疑似レティクルのX軸ライン
-        GUI.color = new Color(m_debugReticleColor.r, m_debugReticleColor.g, m_debugReticleColor.b, 0.5f);
+        GUI.color = new Color(reticleColor.r, reticleColor.g, reticleColor.b, 0.5f);
         GUI.DrawTexture(new Rect(screenX - 1.5f, 0.0f, 3.0f, Screen.height), Texture2D.whiteTexture);
 
         //中央のレティクルマーカー（十字）
-        GUI.color = m_debugReticleColor;
+        GUI.color = reticleColor;
         GUI.DrawTexture(new Rect(screenX - 14.0f, centerY - 2.0f, 28.0f, 4.0f), Texture2D.whiteTexture);
         GUI.DrawTexture(new Rect(screenX - 2.0f, centerY - 14.0f, 4.0f, 28.0f), Texture2D.whiteTexture);
 
         //位置情報ラベル
-        string targetName = m_selectedTarget != null ? m_selectedTarget.name : "None";
-        string labelText = $"Reticle X: {m_reticlePositionX:F2}\nTarget: {targetName}";
+        string playerLabel = slot == PLAYER_SLOT.PLAYER2 ? "2P" : "1P";
+        string targetName = selectedTarget != null ? selectedTarget.name : "None";
+        string labelText = $"{playerLabel} Reticle X: {reticlePositionX:F2}\nTarget: {targetName}";
         float labelX = Mathf.Clamp(screenX + 10.0f, 8.0f, Mathf.Max(8.0f, Screen.width - 180.0f));
         GUI.color = Color.white;
-        GUI.Label(new Rect(labelX, 12.0f, 180.0f, 40.0f), labelText);
+        GUI.Label(new Rect(labelX, labelY, 180.0f, 40.0f), labelText);
 
         GUI.color = oldColor;
     }

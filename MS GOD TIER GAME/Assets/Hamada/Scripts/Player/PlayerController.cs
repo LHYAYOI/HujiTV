@@ -13,43 +13,99 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private MagicData magicDataCenter;
     [SerializeField] private MagicData magicDataRight;
 
-    private void OnEnable()
-    {
-        if (BookNetworkServer.Instance != null)
-        {
-            BookNetworkServer.Instance.CastMagicReceived += OnReceiveCastMagic;
-        }
-    }
+    [Header("2Pデバッグ発射キー")]
+    [SerializeField] private bool m_usePlayer2DebugKey = true;
+    [SerializeField] private KeyCode m_player2FireLeftKey = KeyCode.Alpha1;
+    [SerializeField] private KeyCode m_player2FireCenterKey = KeyCode.Alpha2;
+    [SerializeField] private KeyCode m_player2FireRightKey = KeyCode.Alpha3;
 
-    private void OnDisable()
-    {
-        if (BookNetworkServer.Instance != null)
-        {
-            BookNetworkServer.Instance.CastMagicReceived -= OnReceiveCastMagic;
-        }
-    }
+    private bool m_isSubscribedServer = false;
 
     private void Awake()
     {
         Instance = this;
     }
 
+    private void OnEnable()
+    {
+        SubscribeServerEvents();
+    }
+
+    private void Start()
+    {
+        SubscribeServerEvents();
+    }
+
+    private void OnDisable()
+    {
+        UnsubscribeServerEvents();
+    }
+
+    private void SubscribeServerEvents()
+    {
+        if (m_isSubscribedServer || BookNetworkServer.Instance == null)
+        {
+            return;
+        }
+
+        BookNetworkServer.Instance.CastMagicReceived += OnReceiveCastMagic;
+        m_isSubscribedServer = true;
+    }
+
+    private void UnsubscribeServerEvents()
+    {
+        if (!m_isSubscribedServer)
+        {
+            return;
+        }
+
+        if (BookNetworkServer.Instance != null)
+        {
+            BookNetworkServer.Instance.CastMagicReceived -= OnReceiveCastMagic;
+        }
+
+        m_isSubscribedServer = false;
+    }
+
     // Update is called once per frame
     void Update()
     {
+        if (!m_isSubscribedServer)
+        {
+            SubscribeServerEvents();
+        }
+
         if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            FireBullet(magicDataLeft, MAGIC_CAST_DIRECTION.LEFT);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataLeft, MAGIC_CAST_DIRECTION.LEFT);
         }
 
         if (Input.GetKeyDown(KeyCode.UpArrow))
         {
-            FireBullet(magicDataCenter, MAGIC_CAST_DIRECTION.CENTER);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataCenter, MAGIC_CAST_DIRECTION.CENTER);
         }
 
         if (Input.GetKeyDown(KeyCode.RightArrow))
         {
-            FireBullet(magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
+        }
+
+        if (m_usePlayer2DebugKey)
+        {
+            if (Input.GetKeyDown(m_player2FireLeftKey))
+            {
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataLeft, MAGIC_CAST_DIRECTION.LEFT);
+            }
+
+            if (Input.GetKeyDown(m_player2FireCenterKey))
+            {
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataCenter, MAGIC_CAST_DIRECTION.CENTER);
+            }
+
+            if (Input.GetKeyDown(m_player2FireRightKey))
+            {
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
+            }
         }
     }
 
@@ -77,14 +133,32 @@ public class PlayerController : MonoBehaviour
     //弾の発射イベント
     private void OnReceiveCastMagic(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION direction)
     {
+        if (m_magicDatabase == null)
+        {
+            return;
+        }
+
         MagicData data = m_magicDatabase.Find(id);
-        FireBullet(data, direction);
+        FireBullet(slot, data, direction);
     }
 
-    //弾の発射
+    //弾の発射（後方互換：PLAYER1として発射）
     public void FireBullet(MagicData magicData, MAGIC_CAST_DIRECTION direction)
     {
-        TargetableObject target = m_targetSelector.GetSelectedTarget();
+        FireBullet(PLAYER_SLOT.PLAYER1, magicData, direction);
+    }
+
+    //プレイヤー指定での弾の発射
+    public void FireBullet(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction)
+    {
+        if (magicData == null || m_targetSelector == null || m_bulletManager == null)
+        {
+            return;
+        }
+
+        PLAYER_SLOT shooterSlot = slot == PLAYER_SLOT.PLAYER2 ? PLAYER_SLOT.PLAYER2 : PLAYER_SLOT.PLAYER1;
+
+        TargetableObject target = m_targetSelector.GetSelectedTarget(shooterSlot);
 
         if (target == null) 
         {
@@ -93,9 +167,14 @@ public class PlayerController : MonoBehaviour
 
         if (direction == MAGIC_CAST_DIRECTION.NONE)
         {
-            direction = m_targetSelector.GetReticleDirection();
+            direction = m_targetSelector.GetReticleDirection(shooterSlot);
         }
 
-        m_bulletManager.FireBullet(magicData, direction, target);
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySE("MagicShoot");
+        }
+
+        m_bulletManager.FireBullet(shooterSlot, magicData, direction, target);
     }
 }

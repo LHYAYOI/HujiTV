@@ -81,7 +81,7 @@ public class MagicBulletController : MonoBehaviour
 
         while (deltaTime < duration)
         {
-            if (target == null) 
+            if (target == null || !target.gameObject.activeSelf) 
             {
                 TargetUnExistProcess();
                 yield break;
@@ -118,6 +118,8 @@ public class MagicBulletController : MonoBehaviour
             particle.MakeParticlesDestroyable(1);
             particle.transform.parent = null;
         }
+
+        Destroy(gameObject);
     }
 
     public void HitProcess(HitData hitData) 

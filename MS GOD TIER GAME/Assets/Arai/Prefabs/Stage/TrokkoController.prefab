@@ -10,7 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2418083448201531036}
   - component: {fileID: 1431370856330892349}
-  - component: {fileID: 3914770714501455439}
+  - component: {fileID: 5218117646853455313}
   - component: {fileID: 2214356410522336521}
   - component: {fileID: 3382136514076796961}
   m_Layer: 9
@@ -57,7 +57,7 @@ MonoBehaviour:
   m_rotationSpeed: 3
   m_distance: 9.2
   m_spline: {fileID: 0}
---- !u!114 &3914770714501455439
+--- !u!114 &5218117646853455313
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -66,9 +66,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 781320102260947649}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3717f7d6dcf23de4dbbbb89ad8afff20, type: 3}
+  m_Script: {fileID: 11500000, guid: 4abef53da95ebe74e93f06fc42790a2d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::CartHitter
+  m_EditorClassIdentifier: Assembly-CSharp::testHitSender
 --- !u!54 &2214356410522336521
 Rigidbody:
   m_ObjectHideFlags: 0

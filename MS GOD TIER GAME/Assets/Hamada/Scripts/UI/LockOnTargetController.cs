@@ -1,6 +1,15 @@
 ﻿using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+
+public enum LOCK_ON_SELECT_STATE
+{
+    NONE = 0,
+    PLAYER1 = 1,
+    PLAYER2 = 2,
+    BOTH = 3,
+}
 
 public class LockOnTargetController : MonoBehaviour
 {
@@ -10,15 +19,22 @@ public class LockOnTargetController : MonoBehaviour
     [SerializeField] Color m_defaultColor;
 
     [Header("選択・非選択時の見た目設定")]
+    [SerializeField] float m_selectedToShootScaleMultiplier = 1.5f;
     [SerializeField] float m_selectedScaleMultiplier = 1.25f;
+    [SerializeField] float m_bothSelectedScaleMultiplier = 1.25f;
     [SerializeField, Range(0.0f, 1.0f)] float m_selectedAlpha = 1.0f;
     [SerializeField] float m_unselectedScaleMultiplier = 0.6f;
     [SerializeField, Range(0.0f, 1.0f)] float m_unselectedAlpha = 0.35f;
     [SerializeField] float m_focusChangeDuration = 0.15f;
 
+    [Header("プレイヤー別選択色")]
+    [SerializeField] Color m_player1SelectedColor = new Color(0.25f, 0.75f, 1.0f, 1.0f);
+    [SerializeField] Color m_player2SelectedColor = new Color(1.0f, 0.35f, 0.35f, 1.0f);
+    [SerializeField] Color m_bothSelectedColor = new Color(0.85f, 0.45f, 1.0f, 1.0f);
+
     TargetableObject m_target;
 
-    MagicBulletController m_bulletController;
+    readonly List<MagicBulletController> m_bulletControllers = new List<MagicBulletController>();
 
     Coroutine m_currentCoroutine;
 
@@ -27,7 +43,7 @@ public class LockOnTargetController : MonoBehaviour
     bool m_isCanceling = false;
     bool m_isPlayingSelectedEffect = false;
     bool m_isAppearing = false;
-    bool m_isSelected = false;
+    LOCK_ON_SELECT_STATE m_selectState = LOCK_ON_SELECT_STATE.NONE;
 
     private void Update()
     {
@@ -36,6 +52,11 @@ public class LockOnTargetController : MonoBehaviour
 
         //常に回転させる
         UpdateTargetImageRotation();
+
+        if (Camera.main != null)
+        {
+            transform.LookAt(Camera.main.transform);
+        }
     }
 
     public void Init()
@@ -44,10 +65,11 @@ public class LockOnTargetController : MonoBehaviour
         m_targetImage.color = new Color(1, 1, 1, 0);
         m_rotateSpeed = m_defaultRotateSpeed;
         m_target = null;
+        m_bulletControllers.Clear();
         m_isCanceling = false;
         m_isPlayingSelectedEffect = false;
         m_isAppearing = false;
-        m_isSelected = false;
+        m_selectState = LOCK_ON_SELECT_STATE.NONE;
     }
 
     public void SetTarget(TargetableObject target)
@@ -57,7 +79,16 @@ public class LockOnTargetController : MonoBehaviour
 
     public void SetMagicBulletController(MagicBulletController bullet)
     {
-        m_bulletController = bullet;
+        m_bulletControllers.Clear();
+        AddMagicBulletController(bullet);
+    }
+
+    public void AddMagicBulletController(MagicBulletController bullet)
+    {
+        if (bullet != null && !m_bulletControllers.Contains(bullet))
+        {
+            m_bulletControllers.Add(bullet);
+        }
     }
 
     public TargetableObject GetTarget()
@@ -82,8 +113,7 @@ public class LockOnTargetController : MonoBehaviour
             return;
         }
 
-        Vector3 screenPos = Camera.main.WorldToScreenPoint(m_target.transform.position);
-        m_targetImage.transform.position = screenPos;
+        m_targetImage.transform.position = m_target.transform.position;
     }
 
     private void UpdateTargetImageRotation()
@@ -96,26 +126,77 @@ public class LockOnTargetController : MonoBehaviour
         m_targetImage.transform.Rotate(0, 0, m_rotateSpeed * Time.unscaledDeltaTime);
     }
 
-    private Vector2 GetTargetScale(bool isSelected)
+    private Vector2 GetTargetScale(LOCK_ON_SELECT_STATE selectState)
     {
-        float multiplier = isSelected ? m_selectedScaleMultiplier : m_unselectedScaleMultiplier;
-        return m_defaultScale * multiplier;
+        switch (selectState)
+        {
+            case LOCK_ON_SELECT_STATE.PLAYER1:
+            case LOCK_ON_SELECT_STATE.PLAYER2:
+                return m_defaultScale * m_selectedScaleMultiplier;
+            case LOCK_ON_SELECT_STATE.BOTH:
+                return m_defaultScale * m_bothSelectedScaleMultiplier;
+            default:
+                return m_defaultScale * m_unselectedScaleMultiplier;
+        }
     }
 
-    private Color GetTargetColor(bool isSelected)
+    private Color GetTargetColor(LOCK_ON_SELECT_STATE selectState)
     {
-        float alpha = isSelected ? m_selectedAlpha : m_unselectedAlpha;
-        return new Color(m_defaultColor.r, m_defaultColor.g, m_defaultColor.b, m_defaultColor.a * alpha);
+        Color baseColor;
+        float alpha;
+
+        switch (selectState)
+        {
+            case LOCK_ON_SELECT_STATE.PLAYER1:
+                baseColor = m_player1SelectedColor;
+                alpha = m_selectedAlpha;
+                break;
+            case LOCK_ON_SELECT_STATE.PLAYER2:
+                baseColor = m_player2SelectedColor;
+                alpha = m_selectedAlpha;
+                break;
+            case LOCK_ON_SELECT_STATE.BOTH:
+                baseColor = m_bothSelectedColor;
+                alpha = m_selectedAlpha;
+                break;
+            default:
+                baseColor = m_defaultColor;
+                alpha = m_unselectedAlpha;
+                break;
+        }
+
+        return new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * alpha);
+    }
+
+    private Color GetShootEffectStartColor(PLAYER_SLOT shooterSlot)
+    {
+        if (shooterSlot == PLAYER_SLOT.PLAYER1)
+        {
+            return GetTargetColor(LOCK_ON_SELECT_STATE.PLAYER1);
+        }
+
+        if (shooterSlot == PLAYER_SLOT.PLAYER2)
+        {
+            return GetTargetColor(LOCK_ON_SELECT_STATE.PLAYER2);
+        }
+
+        return m_targetImage.color;
     }
 
     public void AppearTargetUI(bool isSelected = true)
     {
-        m_isSelected = isSelected;
+        AppearTargetUI(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE);
+    }
+
+    public void AppearTargetUI(LOCK_ON_SELECT_STATE selectState)
+    {
+        m_selectState = selectState;
         m_isCanceling = false;
         m_isPlayingSelectedEffect = false;
         m_isAppearing = true;
+        m_bulletControllers.Clear();
 
-        if (m_isSelected)
+        if (m_selectState != LOCK_ON_SELECT_STATE.NONE)
         {
             transform.SetAsLastSibling();
         }
@@ -131,14 +212,20 @@ public class LockOnTargetController : MonoBehaviour
     //選択中・非選択中の見た目を切り替える
     public void SetSelected(bool isSelected)
     {
-        if (m_isSelected == isSelected)
+        SetSelectState(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE);
+    }
+
+    //1P/2P/両方/非選択の見た目を切り替える
+    public void SetSelectState(LOCK_ON_SELECT_STATE selectState)
+    {
+        if (m_selectState == selectState)
         {
             return;
         }
 
-        m_isSelected = isSelected;
+        m_selectState = selectState;
 
-        if (m_isSelected)
+        if (m_selectState != LOCK_ON_SELECT_STATE.NONE)
         {
             transform.SetAsLastSibling();
         }
@@ -176,10 +263,12 @@ public class LockOnTargetController : MonoBehaviour
 
     public void SelectedTargetUI()
     {
-        if (m_isPlayingSelectedEffect)
-        {
-            return;
-        }
+        SelectedTargetUI(PLAYER_SLOT.NONE);
+    }
+
+    public void SelectedTargetUI(PLAYER_SLOT shooterSlot)
+    {
+        bool wasPlayingSelectedEffect = m_isPlayingSelectedEffect;
 
         m_isPlayingSelectedEffect = true;
         m_isCanceling = false;
@@ -190,7 +279,15 @@ public class LockOnTargetController : MonoBehaviour
             StopCoroutine(m_currentCoroutine);
         }
 
-        m_currentCoroutine = StartCoroutine(SelectedRoutine(0.3f));
+        Color startColor = wasPlayingSelectedEffect || shooterSlot != PLAYER_SLOT.NONE
+            ? GetShootEffectStartColor(shooterSlot)
+            : m_targetImage.color;
+
+        Vector2 startScale = wasPlayingSelectedEffect
+            ? GetTargetScale(m_selectState != LOCK_ON_SELECT_STATE.NONE ? m_selectState : LOCK_ON_SELECT_STATE.PLAYER1)
+            : (Vector2)m_targetImage.transform.localScale;
+
+        m_currentCoroutine = StartCoroutine(SelectedRoutine(0.3f, startScale, startColor));
     }
 
     private IEnumerator AppearRoutine(float duration)
@@ -199,9 +296,10 @@ public class LockOnTargetController : MonoBehaviour
 
         float startSpeed = -3000;
 
-        Vector2 startScale = new Vector2(2.0f, 2.0f);
+        Vector2 startScale = new Vector2(m_defaultScale.x, m_defaultScale.y);
 
-        Color startColor = new Color(m_defaultColor.r, m_defaultColor.g, m_defaultColor.b, 0);
+        Color targetColor = GetTargetColor(m_selectState);
+        Color startColor = new Color(targetColor.r, targetColor.g, targetColor.b, 0);
 
         while (elapsedTime < duration)
         {
@@ -212,15 +310,15 @@ public class LockOnTargetController : MonoBehaviour
             rate = Easing.EaseOutQuad(rate);
 
             m_rotateSpeed = Mathf.Lerp(startSpeed, m_defaultRotateSpeed, rate);
-            m_targetImage.color = Color.Lerp(startColor, GetTargetColor(m_isSelected), rate);
-            m_targetImage.transform.localScale = Vector2.Lerp(startScale, GetTargetScale(m_isSelected), rate);
+            m_targetImage.color = Color.Lerp(startColor, GetTargetColor(m_selectState), rate);
+            m_targetImage.transform.localScale = Vector2.Lerp(startScale, GetTargetScale(m_selectState), rate);
 
             yield return null;
         }
 
         m_rotateSpeed = m_defaultRotateSpeed;
-        m_targetImage.color = GetTargetColor(m_isSelected);
-        m_targetImage.transform.localScale = GetTargetScale(m_isSelected);
+        m_targetImage.color = GetTargetColor(m_selectState);
+        m_targetImage.transform.localScale = GetTargetScale(m_selectState);
         m_isAppearing = false;
     }
 
@@ -233,8 +331,8 @@ public class LockOnTargetController : MonoBehaviour
 
         if (duration <= 0.0f)
         {
-            m_targetImage.color = GetTargetColor(m_isSelected);
-            m_targetImage.transform.localScale = GetTargetScale(m_isSelected);
+            m_targetImage.color = GetTargetColor(m_selectState);
+            m_targetImage.transform.localScale = GetTargetScale(m_selectState);
             yield break;
         }
 
@@ -246,14 +344,14 @@ public class LockOnTargetController : MonoBehaviour
 
             rate = Easing.EaseOutQuad(rate);
 
-            m_targetImage.color = Color.Lerp(startColor, GetTargetColor(m_isSelected), rate);
-            m_targetImage.transform.localScale = Vector2.Lerp(startScale, GetTargetScale(m_isSelected), rate);
+            m_targetImage.color = Color.Lerp(startColor, GetTargetColor(m_selectState), rate);
+            m_targetImage.transform.localScale = Vector2.Lerp(startScale, GetTargetScale(m_selectState), rate);
 
             yield return null;
         }
 
-        m_targetImage.color = GetTargetColor(m_isSelected);
-        m_targetImage.transform.localScale = GetTargetScale(m_isSelected);
+        m_targetImage.color = GetTargetColor(m_selectState);
+        m_targetImage.transform.localScale = GetTargetScale(m_selectState);
     }
 
     private IEnumerator CancellationRoutine(float duration)
@@ -280,14 +378,24 @@ public class LockOnTargetController : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private IEnumerator SelectedRoutine(float duration)
+    private bool HasActiveBullets()
+    {
+        for (int i = m_bulletControllers.Count - 1; i >= 0; i--)
+        {
+            if (m_bulletControllers[i] == null)
+            {
+                m_bulletControllers.RemoveAt(i);
+            }
+        }
+
+        return m_bulletControllers.Count > 0;
+    }
+
+    private IEnumerator SelectedRoutine(float duration, Vector2 startScale, Color startColor)
     {
         float elapsedTime = 0;
 
-        Vector2 startScale = m_targetImage.transform.localScale;
-        Vector2 endScale = new Vector2(2.0f, 2.0f);
-
-        Color startColor = m_targetImage.color;
+        Vector2 endScale = m_defaultScale * m_selectedToShootScaleMultiplier;
         Color endColor = new Color(startColor.r, startColor.g, startColor.b, 0);
 
         while (elapsedTime < duration)
@@ -304,8 +412,8 @@ public class LockOnTargetController : MonoBehaviour
             yield return null;
         }
 
-        //球が当たるまで待つ
-        while (m_bulletController != null)
+        //発射された全ての球が当たるまで待つ
+        while (HasActiveBullets())
         {
             yield return null;
         }

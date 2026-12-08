@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: SwirlMaterialTransition
+  m_Shader: {fileID: 4800000, guid: b4e8f21c6a9d4e37b0c5128a7f63d904, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMapA:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _BaseMapB:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cull: 2
+    - _EdgeSoftness: 0.12
+    - _MetallicA: 0
+    - _MetallicB: 0
+    - _NoiseScale: 1
+    - _NoiseStrength: 0
+    - _Progress: 0
+    - _ReverseDirection: 0
+    - _SmoothnessA: 0.2
+    - _SmoothnessB: 0.2
+    - _SpiralArms: 2
+    - _SpiralSpin: 8
+    - _SpiralTightness: 8
+    - _SpiralWaveWeight: 0.35
+    - _SwirlAspect: 4
+    - _SwirlDirection: 1
+    - _SwirlFalloff: 4
+    - _SwirlPull: 0.15
+    - _SwirlRadius: 3
+    - _SwirlStrength: 6.5
+    - _UnlitBlend: 0
+    m_Colors:
+    - _BaseColorA: {r: 1, g: 1, b: 1, a: 1}
+    - _BaseColorB: {r: 1, g: 1, b: 1, a: 1}
+    - _EmissionColorA: {r: 0, g: 0, b: 0, a: 1}
+    - _EmissionColorB: {r: 0, g: 0, b: 0, a: 1}
+    - _SwirlAxisU: {r: 1, g: 0, b: 0, a: 0}
+    - _SwirlAxisV: {r: 0, g: 1, b: 0, a: 0}
+    - _SwirlCenterOS: {r: 0, g: 0, b: 0, a: 0}
+    - _SwirlHalfSize: {r: 0.5, g: 0.5, b: 0, a: 0}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

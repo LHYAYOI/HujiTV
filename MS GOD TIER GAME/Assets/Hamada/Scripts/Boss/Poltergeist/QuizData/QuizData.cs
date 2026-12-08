@@ -1,18 +1,18 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 [CreateAssetMenu(fileName = "QuizData", menuName = "Scriptable Objects/QuizData")]
 public class QuizData : ScriptableObject
 {
     [SerializeField] MagicData m_correctData;
-    [SerializeField] Sprite m_sprite;
+    [SerializeField] Material m_quizMaterial;
 
     public MagicData GetCorrectData() 
     {
         return m_correctData;
     }
 
-    public Sprite GetSprite() 
+    public Material GetSprite() 
     {
-        return m_sprite;
+        return m_quizMaterial;
     }
 }

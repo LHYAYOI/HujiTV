@@ -25,18 +25,20 @@ public class Stun : StateBase
 
     public override void EnterState()
     {
+        Debug.Log("スタン");
+
         m_timer = 0;
 
         m_startTimerFlag = false;
 
-        Debug.Log("スタン");
-
-        m_controller.StunStateCollidersActivateFlag(true);
-        m_controller.StartPanting();
-
         if (m_bringBackRoutine != null)
         {
             RoutineRunner.instance.StopRoutine(m_bringBackRoutine);
+        }
+
+        if (m_controller != null)
+        {
+            m_controller.StartSwirlAllFramesToDefaultMaterial();
         }
 
         m_bringBackRoutine = RoutineRunner.instance.RunRoutine(BringBackBodyPartsRoutine());
@@ -53,6 +55,7 @@ public class Stun : StateBase
 
         if (m_timer >= m_stunDuration) 
         {
+            //m_controller.SetBodyMeshFlag(false);
             m_controller.ChangeState("PreSelect");
         }
     }
@@ -78,5 +81,12 @@ public class Stun : StateBase
 
         m_bringBackRoutine = null;
         m_startTimerFlag = true;
+
+
+        m_controller.SetBodyMeshFlag(true);
+        m_controller.SetAnimationTrigger("EncountDamaged");
+
+        m_controller.StunStateCollidersActivateFlag(true);
+        m_controller.StartPanting();
     }
 }
