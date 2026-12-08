@@ -36,7 +36,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 10, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &9026804473813729006
 CanvasRenderer:
@@ -90,8 +90,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 4191798627416457338}
   m_defaultRotateSpeed: -45
-  m_defaultScale: {x: 1, y: 1}
+  m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedScaleMultiplier: 1.25
+  m_selectedAlpha: 1
+  m_unselectedScaleMultiplier: 0.5
+  m_unselectedAlpha: 0.1
+  m_focusChangeDuration: 0.15
 --- !u!1 &1779794954151421193
 GameObject:
   m_ObjectHideFlags: 0
@@ -121,7 +126,7 @@ RectTransform:
   m_GameObject: {fileID: 1779794954151421193}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8254335638947094880}
@@ -143,7 +148,7 @@ Canvas:
   m_GameObject: {fileID: 1779794954151421193}
   m_Enabled: 1
   serializedVersion: 3
-  m_RenderMode: 0
+  m_RenderMode: 2
   m_Camera: {fileID: 0}
   m_PlaneDistance: 100
   m_PixelPerfect: 0
@@ -179,7 +184,7 @@ MonoBehaviour:
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
-  m_PresetInfoIsWorld: 0
+  m_PresetInfoIsWorld: 1
 --- !u!114 &6662509160346665413
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -250,7 +255,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 10, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4412439520224958362
 CanvasRenderer:
@@ -304,8 +309,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 1558370303905439372}
   m_defaultRotateSpeed: -45
-  m_defaultScale: {x: 1, y: 1}
+  m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedScaleMultiplier: 1.25
+  m_selectedAlpha: 1
+  m_unselectedScaleMultiplier: 0.5
+  m_unselectedAlpha: 0.1
+  m_focusChangeDuration: 0.15
 --- !u!1 &3336551204240294465
 GameObject:
   m_ObjectHideFlags: 0
@@ -342,7 +352,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 100, y: 100}
+  m_SizeDelta: {x: 10, y: 10}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &52114799761398654
 CanvasRenderer:
@@ -396,5 +406,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 5156686864498659346}
   m_defaultRotateSpeed: -45
-  m_defaultScale: {x: 1, y: 1}
+  m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_selectedScaleMultiplier: 1.25
+  m_selectedAlpha: 1
+  m_unselectedScaleMultiplier: 0.5
+  m_unselectedAlpha: 0.1
+  m_focusChangeDuration: 0.15

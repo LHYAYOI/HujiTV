@@ -36,6 +36,11 @@ public class Stun : StateBase
             RoutineRunner.instance.StopRoutine(m_bringBackRoutine);
         }
 
+        if (m_controller != null)
+        {
+            m_controller.StartSwirlAllFramesToDefaultMaterial();
+        }
+
         m_bringBackRoutine = RoutineRunner.instance.RunRoutine(BringBackBodyPartsRoutine());
     }
 
@@ -50,7 +55,7 @@ public class Stun : StateBase
 
         if (m_timer >= m_stunDuration) 
         {
-            m_controller.SetBodyMeshFlag(false);
+            //m_controller.SetBodyMeshFlag(false);
             m_controller.ChangeState("PreSelect");
         }
     }

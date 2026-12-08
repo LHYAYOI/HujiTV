@@ -36,6 +36,8 @@ public class LockOnTargetController : MonoBehaviour
 
         //常に回転させる
         UpdateTargetImageRotation();
+
+        transform.LookAt(Camera.main.transform);
     }
 
     public void Init()
@@ -82,8 +84,7 @@ public class LockOnTargetController : MonoBehaviour
             return;
         }
 
-        Vector3 screenPos = Camera.main.WorldToScreenPoint(m_target.transform.position);
-        m_targetImage.transform.position = screenPos;
+        m_targetImage.transform.position = m_target.transform.position;
     }
 
     private void UpdateTargetImageRotation()

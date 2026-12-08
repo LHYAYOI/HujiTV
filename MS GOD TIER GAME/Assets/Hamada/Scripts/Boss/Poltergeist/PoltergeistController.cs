@@ -70,12 +70,16 @@ public class PoltergeistController : EnemyBase
         SelectStateCollidersActivateFlag(false);
         StunStateCollidersActivateFlag(false);
         SetBodyPartsPosition(new Vector3(0, -5, 0));
-        ChangeState("Encounter");
     }
 
     private void Update()
     {
-        if(Input.GetKeyDown(KeyCode.Space))
+        if (Input.GetKeyDown(KeyCode.P))
+        {
+            ChangeState("Encounter");
+        }
+
+        if (Input.GetKeyDown(KeyCode.Space))
         {
             ChangeState("Stun");
         }
@@ -371,6 +375,8 @@ public class PoltergeistController : EnemyBase
     public void StunColliderHitProcess() 
     {
         m_attackedCount++;
+
+        CameraManager.Instance.ShakeCamera(1.0f, 10);
 
         StunStateCollidersActivateFlag(false);
 
@@ -672,10 +678,20 @@ public class PoltergeistController : EnemyBase
 
     public void RegisterRandomQuizProcess() 
     {
-        List<QuizData> m_registeredQuizData = new List<QuizData>();
+        if (m_masterData == null || m_quizControllers == null)
+        {
+            return;
+        }
+
+        List<QuizData> registeredQuizData = new List<QuizData>();
 
         foreach (QuizController controller in m_quizControllers) 
         {
+            if (controller == null)
+            {
+                continue;
+            }
+
             QuizData quizData = m_masterData.GetRandomQuizData();
 
             if (quizData == null) 
@@ -683,14 +699,114 @@ public class PoltergeistController : EnemyBase
                 continue;
             }
 
-            while (m_registeredQuizData.Contains(quizData)) 
+            int retryCount = 0;
+            while (registeredQuizData.Contains(quizData) && retryCount < 32) 
             {
                 quizData = m_masterData.GetRandomQuizData();
+                retryCount++;
             }
 
             controller.SetQuizData(quizData);
 
-            m_registeredQuizData.Add(quizData);
+            registeredQuizData.Add(quizData);
+        }
+    }
+
+    //全額縁にクイズ用マテリアルを即時適用する
+    public void ApplyQuizMaterialsToAllFrames()
+    {
+        if (m_quizControllers == null)
+        {
+            return;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller != null)
+            {
+                controller.ApplyQuizMaterialImmediate();
+            }
+        }
+    }
+
+    //全額縁に元の絵マテリアルを即時適用する
+    public void ApplyDefaultMaterialsToAllFrames()
+    {
+        if (m_quizControllers == null)
+        {
+            return;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller != null)
+            {
+                controller.ApplyDefaultMaterialImmediate();
+            }
+        }
+    }
+
+    //全額縁を渦演出でクイズ用マテリアルへ切り替える
+    public void StartSwirlAllFramesToQuizMaterial(float duration = -1.0f)
+    {
+        if (m_quizControllers == null)
+        {
+            return;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller != null)
+            {
+                controller.StartSwirlToQuizMaterial(duration);
+            }
+        }
+    }
+
+    //全額縁を渦演出で元の絵マテリアルへ切り替える（開始のみ）
+    public void StartSwirlAllFramesToDefaultMaterial(float duration = -1.0f)
+    {
+        if (m_quizControllers == null)
+        {
+            return;
+        }
+
+        foreach (QuizController controller in m_quizControllers)
+        {
+            if (controller != null)
+            {
+                controller.StartSwirlToDefaultMaterial(duration);
+            }
+        }
+    }
+
+    //全額縁を渦演出で元の絵マテリアルへ切り替えて完了まで待機する
+    public IEnumerator SwirlAllFramesToDefaultMaterialRoutine(float duration = -1.0f)
+    {
+        if (m_quizControllers == null || m_quizControllers.Count == 0)
+        {
+            yield break;
+        }
+
+        StartSwirlAllFramesToDefaultMaterial(duration);
+
+        bool isAnySwirling = true;
+        while (isAnySwirling)
+        {
+            isAnySwirling = false;
+            foreach (QuizController controller in m_quizControllers)
+            {
+                if (controller != null && controller.IsSwirling())
+                {
+                    isAnySwirling = true;
+                    break;
+                }
+            }
+
+            if (isAnySwirling)
+            {
+                yield return null;
+            }
         }
     }
 }

@@ -48,6 +48,8 @@ public class PreSelect : StateBase
         yield return m_controller.MoveAllPartsToOffsetRoutine(new Vector3(0, -10, 0), 2);
 
         m_controller.SetBodyMeshFlag(false);
+        m_controller.RegisterRandomQuizProcess();
+        m_controller.ApplyQuizMaterialsToAllFrames();
 
         //３つの額縁を上に移動
         yield return m_controller.MoveUpperBodyToOffsetRoutine(new Vector3(0, 0, -2.5f), 2);
