@@ -38,6 +38,11 @@ public class AudioManager : MonoBehaviour
     // クールダウン管理用の辞書（SEの連打防止）
     private Dictionary<string, float> lastPlayTimeDict = new Dictionary<string, float>();
 
+    // シームレスなクロスフェード用の2つ目のBGM AudioSource・制御参照
+    private AudioSource m_bgmSubSource;
+    private Coroutine m_bgmFadeCoroutine;
+    private string m_currentBgmId = string.Empty;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void InitializeAutoLoad()
     {
@@ -60,6 +65,7 @@ public class AudioManager : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
             InitializeSoundDictionaries();
+            EnsureBgmSubSource();
         }
         else
         {
@@ -86,7 +92,7 @@ public class AudioManager : MonoBehaviour
         }
     }
 
-    // BGM再生
+    // BGM再生（即時切り替え）
     public void PlayBGM(string id)
     {
         if (!m_bgmDictionary.TryGetValue(id, out SoundData data))
@@ -95,9 +101,16 @@ public class AudioManager : MonoBehaviour
         }
 
         AudioClip clipToPlay = data.GetClip();
-        if (clipToPlay == null) return;
+        if (clipToPlay == null || m_bgmSource == null) return;
 
-        if (m_bgmSource.clip == clipToPlay && m_bgmSource.isPlaying) return;
+        if (m_bgmSource.clip == clipToPlay && m_bgmSource.isPlaying && m_bgmFadeCoroutine == null) return;
+
+        StopActiveBgmFadeCoroutine();
+        if (m_bgmSubSource != null && m_bgmSubSource.isPlaying)
+        {
+            m_bgmSubSource.Stop();
+            m_bgmSubSource.volume = 0f;
+        }
 
         m_bgmSource.clip = clipToPlay;
         m_bgmSource.volume = data.m_volume;
@@ -105,12 +118,212 @@ public class AudioManager : MonoBehaviour
         m_bgmSource.loop = true; // BGMは強制ループ
         m_bgmSource.outputAudioMixerGroup = m_bgmGroup;
         m_bgmSource.Play();
+        m_currentBgmId = id;
     }
 
-    // BGM停止
+    // BGMシームレス再生（等パワークロスフェード切り替え／未再生時はフェードイン）
+    public void PlayBGMCrossFade(string id, float fadeDuration = 1.5f)
+    {
+        if (fadeDuration <= 0.01f)
+        {
+            PlayBGM(id);
+            return;
+        }
+
+        if (!m_bgmDictionary.TryGetValue(id, out SoundData data))
+        {
+            return;
+        }
+
+        AudioClip clipToPlay = data.GetClip();
+        if (clipToPlay == null || m_bgmSource == null) return;
+
+        EnsureBgmSubSource();
+
+        // すでに同じBGMがアクティブ再生中なら、フェード途中だった場合のみ目標音量へ戻す
+        if (m_currentBgmId == id && m_bgmSource.clip == clipToPlay && m_bgmSource.isPlaying)
+        {
+            if (m_bgmFadeCoroutine != null || Mathf.Abs(m_bgmSource.volume - data.m_volume) > 0.005f)
+            {
+                StopActiveBgmFadeCoroutine();
+                float currentOutVol = m_bgmSubSource != null && m_bgmSubSource.isPlaying ? m_bgmSubSource.volume : 0f;
+                m_bgmFadeCoroutine = StartCoroutine(
+                    CrossFadeBgmCoroutine(m_bgmSource, m_bgmSource.volume, data.m_volume, m_bgmSubSource, currentOutVol, fadeDuration));
+            }
+            return;
+        }
+
+        StopActiveBgmFadeCoroutine();
+
+        // 現在再生中のソースをフェードアウト側（m_bgmSubSource）へ入れ替え、新BGMをアクティブ側（m_bgmSource）で開始
+        AudioSource outgoingSource = m_bgmSource;
+        AudioSource incomingSource = m_bgmSubSource;
+        m_bgmSource = incomingSource;
+        m_bgmSubSource = outgoingSource;
+
+        if (incomingSource.isPlaying)
+        {
+            incomingSource.Stop();
+        }
+
+        incomingSource.clip = clipToPlay;
+        incomingSource.volume = 0f;
+        incomingSource.pitch = data.m_pitch;
+        incomingSource.loop = true;
+        incomingSource.outputAudioMixerGroup = m_bgmGroup;
+        incomingSource.Play();
+
+        float outgoingStartVolume = outgoingSource.isPlaying ? outgoingSource.volume : 0f;
+        m_currentBgmId = id;
+
+        m_bgmFadeCoroutine = StartCoroutine(
+            CrossFadeBgmCoroutine(incomingSource, 0f, data.m_volume, outgoingSource, outgoingStartVolume, fadeDuration));
+    }
+
+    // BGM停止（即時）
     public void StopBGM()
     {
-        m_bgmSource.Stop();
+        StopActiveBgmFadeCoroutine();
+        m_currentBgmId = string.Empty;
+
+        if (m_bgmSource != null)
+        {
+            m_bgmSource.Stop();
+        }
+        if (m_bgmSubSource != null)
+        {
+            m_bgmSubSource.Stop();
+        }
+    }
+
+    // BGMフェードアウト停止
+    public void StopBGMFadeOut(float fadeDuration = 1.5f)
+    {
+        if (fadeDuration <= 0.01f)
+        {
+            StopBGM();
+            return;
+        }
+
+        StopActiveBgmFadeCoroutine();
+        m_currentBgmId = string.Empty;
+
+        bool primaryPlayingFlag = m_bgmSource != null && m_bgmSource.isPlaying;
+        bool subPlayingFlag = m_bgmSubSource != null && m_bgmSubSource.isPlaying;
+        if (!primaryPlayingFlag && !subPlayingFlag)
+        {
+            return;
+        }
+
+        m_bgmFadeCoroutine = StartCoroutine(FadeOutAllBgmCoroutine(fadeDuration));
+    }
+
+    private void EnsureBgmSubSource()
+    {
+        if (m_bgmSubSource != null || m_bgmSource == null)
+        {
+            return;
+        }
+
+        GameObject subObj = new GameObject("BGM_Sub");
+        subObj.transform.SetParent(m_bgmSource.transform.parent != null ? m_bgmSource.transform.parent : transform, false);
+
+        m_bgmSubSource = subObj.AddComponent<AudioSource>();
+        m_bgmSubSource.playOnAwake = false;
+        m_bgmSubSource.loop = true;
+        m_bgmSubSource.spatialBlend = m_bgmSource.spatialBlend;
+        m_bgmSubSource.outputAudioMixerGroup = m_bgmGroup;
+        m_bgmSubSource.volume = 0f;
+    }
+
+    private void StopActiveBgmFadeCoroutine()
+    {
+        if (m_bgmFadeCoroutine != null)
+        {
+            StopCoroutine(m_bgmFadeCoroutine);
+            m_bgmFadeCoroutine = null;
+        }
+    }
+
+    private IEnumerator CrossFadeBgmCoroutine(
+        AudioSource incomingSource,
+        float incomingStartVolume,
+        float incomingTargetVolume,
+        AudioSource outgoingSource,
+        float outgoingStartVolume,
+        float fadeDuration)
+    {
+        float elapsed = 0f;
+        bool hasOutgoingFlag = outgoingSource != null && outgoingSource.isPlaying && outgoingStartVolume > 0.0001f;
+
+        while (elapsed < fadeDuration)
+        {
+            float t = Mathf.Clamp01(elapsed / fadeDuration);
+            float halfPi = t * Mathf.PI * 0.5f;
+
+            // 等パワー曲線（Sin/Cos）で切り替え中の音量落ち込みを防ぐ
+            float inGain = Mathf.Sin(halfPi);
+            incomingSource.volume = Mathf.Lerp(incomingStartVolume, incomingTargetVolume, inGain);
+
+            if (hasOutgoingFlag)
+            {
+                float outGain = Mathf.Cos(halfPi);
+                outgoingSource.volume = outgoingStartVolume * outGain;
+            }
+
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        incomingSource.volume = incomingTargetVolume;
+        if (outgoingSource != null)
+        {
+            outgoingSource.volume = 0f;
+            if (outgoingSource.isPlaying)
+            {
+                outgoingSource.Stop();
+            }
+        }
+
+        m_bgmFadeCoroutine = null;
+    }
+
+    private IEnumerator FadeOutAllBgmCoroutine(float fadeDuration)
+    {
+        float startVolPrimary = m_bgmSource != null && m_bgmSource.isPlaying ? m_bgmSource.volume : 0f;
+        float startVolSub = m_bgmSubSource != null && m_bgmSubSource.isPlaying ? m_bgmSubSource.volume : 0f;
+        float elapsed = 0f;
+
+        while (elapsed < fadeDuration)
+        {
+            float t = Mathf.Clamp01(elapsed / fadeDuration);
+            float gain = Mathf.Cos(t * Mathf.PI * 0.5f);
+
+            if (m_bgmSource != null && m_bgmSource.isPlaying)
+            {
+                m_bgmSource.volume = startVolPrimary * gain;
+            }
+            if (m_bgmSubSource != null && m_bgmSubSource.isPlaying)
+            {
+                m_bgmSubSource.volume = startVolSub * gain;
+            }
+
+            elapsed += Time.unscaledDeltaTime;
+            yield return null;
+        }
+
+        if (m_bgmSource != null)
+        {
+            m_bgmSource.volume = 0f;
+            m_bgmSource.Stop();
+        }
+        if (m_bgmSubSource != null)
+        {
+            m_bgmSubSource.volume = 0f;
+            m_bgmSubSource.Stop();
+        }
+
+        m_bgmFadeCoroutine = null;
     }
 
 

@@ -12,11 +12,11 @@ using UnityEngine.Events;
 public enum SWARM_STEALTH_STATE_TYPE // 群れオバケステルス戦闘の状態タイプ
 {
     NONE,               // 未開始
-    SPAWNED,            // 滞留出現済み（図1・2）
-    STEALTH_BATTLE,     // 机前停止・ビネット・シャンデリア照準猶予中（図3・4）
+    SPAWNED,            // 滞留出現済み
+    STEALTH_BATTLE,     // 机前停止・ビネット・シャンデリア照準猶予中
     CHANDELIER_FALLING, // シャンデリア落下・群れ撃破待機中
     MOVING_TO_DETECTED, // 時間切れ後に図5バレ位置へ移動中
-    DETECTED_CHARGE,    // バレ停止・突進攻撃中（図5）
+    DETECTED_CHARGE,    // バレ停止・突進攻撃中
     COMPLETED           // 完了済み
 }
 
@@ -99,15 +99,18 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [Tooltip("シャンデリア落下完了待機の安全タイムアウト（秒）")]
     [SerializeField, Min(1f)] private float m_chandelierFallSafetyTimeout = 6.0f;
 
-    [Header("時間切れ・図5 バレ〜突進攻撃設定")]
+    [Header("時間切れ バレ〜突進攻撃設定")]
     [Tooltip("時間切れ後に群れオバケ方向へカメラを向ける補間時間（秒）")]
     [SerializeField, Min(0f)] private float m_detectedCameraLookDuration = 1.2f;
 
     [Tooltip("時間切れ時の群れ注視オフセット")]
     [SerializeField] private Vector3 m_detectedLookTargetOffset = new Vector3(0f, 0.2f, 0f);
 
-    [Tooltip("到着後、「！」気づきから突進開始までの短い間（秒）")]
+    [Tooltip("到着後、全びっくりマーク表示開始から突進開始までの短い間（秒）")]
     [SerializeField, Min(0f)] private float m_detectedPreChargeDelay = 0.5f;
+
+    [Tooltip("びっくりマーク演出参照（設定時は各マーク表示タイミングと同時に周辺オバケから順次振り向き開始）")]
+    [SerializeField] private DetectedAlertEffect m_detectedAlertEffect;
 
     [Tooltip("突進攻撃の移動速度（m/s）。0以下なら SwarmGhost Prefab 既定値（3.0）を使用")]
     [SerializeField, Min(0f)] private float m_chargeSpeed = 0.0f;
@@ -153,6 +156,11 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         if (m_stealthBattleController == null)
         {
             m_stealthBattleController = GetComponent<StealthBattleController>();
+        }
+
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponent<DetectedAlertEffect>();
         }
 
         if (m_chandelierTargetable != null)
@@ -331,9 +339,6 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             m_detectedStop.StopHit(hitData);
         }
 
-        // 「！」気づきフック（表示アセットは保留）
-        m_onDetectedByGhosts?.Invoke();
-
         if (m_activeCoroutine != null)
         {
             StopCoroutine(m_activeCoroutine);
@@ -502,16 +507,27 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
     private IEnumerator DetectedChargeRoutine()
     {
-        // 図5到着時に通常旋回速度で全個体の振り向きを開始させる
-        for (int i = 0; i < m_spawnedGhosts.Count; i++)
+        // びっくりマークの表示タイミング（上から順）に合わせて、周辺オバケから順次振り向きを開始する
+        if (m_detectedAlertEffect != null && m_detectedAlertEffect.SlotCount > 0)
         {
-            if (m_spawnedGhosts[i] != null)
+            yield return RunWaveTurnAndAlertsRoutine();
+        }
+        else
+        {
+            // フォールバック：全個体を通常速度で一斉振り向き開始
+            for (int i = 0; i < m_spawnedGhosts.Count; i++)
             {
-                m_spawnedGhosts[i].SetTurnToPlayerFlag(true);
+                if (m_spawnedGhosts[i] != null)
+                {
+                    m_spawnedGhosts[i].SetTurnToPlayerFlag(true);
+                }
             }
         }
 
-        // 図5到着後、「！」気づきの一拍（この間も通常速度で振り向きが進行する）
+        // 追加演出フック
+        m_onDetectedByGhosts?.Invoke();
+
+        // 全びっくりマーク出現後の短い見せ間（この間も通常速度で振り向きが進行する）
         if (m_detectedPreChargeDelay > 0f)
         {
             yield return new WaitForSeconds(m_detectedPreChargeDelay);
@@ -572,6 +588,128 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         m_detectedStop?.Move();
         m_onEncounterCompleted?.Invoke();
+    }
+
+    private IEnumerator RunWaveTurnAndAlertsRoutine()
+    {
+        m_detectedAlertEffect.PrepareForWaveAlerts();
+
+        int slotCount = m_detectedAlertEffect.SlotCount;
+        List<int> validSlotIndices = new List<int>(slotCount);
+        List<Vector3> slotWorldPositions = new List<Vector3>(slotCount);
+        for (int i = 0; i < slotCount; i++)
+        {
+            if (m_detectedAlertEffect.TryGetSlotWorldPosition(i, out Vector3 worldPos))
+            {
+                validSlotIndices.Add(i);
+                slotWorldPositions.Add(worldPos);
+            }
+        }
+
+        int groupCount = validSlotIndices.Count;
+        if (groupCount == 0)
+        {
+            for (int i = 0; i < m_spawnedGhosts.Count; i++)
+            {
+                if (m_spawnedGhosts[i] != null)
+                {
+                    m_spawnedGhosts[i].SetTurnToPlayerFlag(true);
+                }
+            }
+            yield break;
+        }
+
+        // カメラ基準の2D画面投影面（右・上）で、各オバケを最も近いびっくりマークのグループへ割り当てる
+        Transform camTransform = Camera.main != null ? Camera.main.transform : null;
+        Vector3 viewRight = camTransform != null ? camTransform.right : Vector3.right;
+        Vector3 viewUp = camTransform != null ? camTransform.up : Vector3.up;
+
+        Vector2[] slotProjected = new Vector2[groupCount];
+        List<SwarmGhost>[] groups = new List<SwarmGhost>[groupCount];
+        for (int g = 0; g < groupCount; g++)
+        {
+            Vector3 p = slotWorldPositions[g];
+            slotProjected[g] = new Vector2(Vector3.Dot(p, viewRight), Vector3.Dot(p, viewUp));
+            groups[g] = new List<SwarmGhost>();
+        }
+
+        for (int i = 0; i < m_spawnedGhosts.Count; i++)
+        {
+            SwarmGhost ghost = m_spawnedGhosts[i];
+            if (ghost == null)
+            {
+                continue;
+            }
+
+            Vector3 gp = ghost.transform.position;
+            Vector2 ghostProjected = new Vector2(Vector3.Dot(gp, viewRight), Vector3.Dot(gp, viewUp));
+
+            int nearestGroup = 0;
+            float nearestSqrDist = float.MaxValue;
+            for (int g = 0; g < groupCount; g++)
+            {
+                float sqrDist = (ghostProjected - slotProjected[g]).sqrMagnitude;
+                if (sqrDist < nearestSqrDist)
+                {
+                    nearestSqrDist = sqrDist;
+                    nearestGroup = g;
+                }
+            }
+
+            groups[nearestGroup].Add(ghost);
+        }
+
+        // 各スロットの設定済みタイミング（m_initialDelay / m_staggerInterval 等）に達した瞬間に、
+        // びっくりマーク表示と周辺オバケグループの振り向き開始を同時に実行する
+        float[] targetDelays = new float[groupCount];
+        bool[] triggeredFlags = new bool[groupCount];
+        for (int g = 0; g < groupCount; g++)
+        {
+            targetDelays[g] = m_detectedAlertEffect.GetSlotDelaySeconds(validSlotIndices[g]);
+        }
+
+        int triggeredCount = 0;
+        float waveElapsed = 0f;
+        while (triggeredCount < groupCount)
+        {
+            for (int g = 0; g < groupCount; g++)
+            {
+                if (!triggeredFlags[g] && waveElapsed >= targetDelays[g])
+                {
+                    triggeredFlags[g] = true;
+                    triggeredCount++;
+
+                    m_detectedAlertEffect.PlaySingleSlotAlert(validSlotIndices[g]);
+                    StartTurningGroup(groups[g]);
+                }
+            }
+
+            if (triggeredCount < groupCount)
+            {
+                yield return null;
+                waveElapsed += Time.deltaTime;
+            }
+        }
+
+        // 念のため全生存個体の振り向きフラグを確実にONにする
+        for (int i = 0; i < m_spawnedGhosts.Count; i++)
+        {
+            if (m_spawnedGhosts[i] != null)
+            {
+                m_spawnedGhosts[i].SetTurnToPlayerFlag(true);
+            }
+        }
+    }
+
+    private static void StartTurningGroup(List<SwarmGhost> group)
+    {
+        for (int i = 0; i < group.Count; i++)
+        {
+            if (group[i] != null)
+            {
+                group[i].SetTurnToPlayerFlag(true);
+            }
+        }
     }
 
     private void DefeatAllSwarmGhosts()
@@ -705,7 +843,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         return center.y + 1.6f;
     }
 
-    private Vector3 GetCurrentSwarmCenterPosition()
+    public Vector3 GetCurrentSwarmCenterPosition()
     {
         Vector3 sum = Vector3.zero;
         int count = 0;

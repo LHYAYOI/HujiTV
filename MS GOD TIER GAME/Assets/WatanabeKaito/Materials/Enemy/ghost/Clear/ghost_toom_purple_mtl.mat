@@ -140,7 +140,7 @@ Material:
     - _Cull: 2
     - _Cutoff: 0.5
     - _DeepSoftness: 0.035
-    - _DeepThreshold: -0.3
+    - _DeepThreshold: -1.001
     - _DeformCurve: 1.5
     - _DeformEnabled: 0
     - _DeformWaveCount: 1
@@ -149,7 +149,7 @@ Material:
     - _DetailNormalMapScale: 1
     - _DstBlend: 10
     - _DstBlendAlpha: 0
-    - _EdgeAlpha: 1
+    - _EdgeAlpha: 0
     - _EdgePower: 1.5
     - _EmissionEnabled: 0
     - _EmissionMapEnabled: 0
@@ -159,7 +159,7 @@ Material:
     - _FaceSDFEnabled: 0
     - _GhostGlowEnabled: 1
     - _GhostGlowFalloff: 0.32
-    - _GhostGlowWidth: 0.022
+    - _GhostGlowWidth: 0.012
     - _GhostRimPower: 3
     - _GlossMapScale: 0
     - _Glossiness: 0
@@ -198,12 +198,12 @@ Material:
     - _RimEnabled: 1
     - _RimLightAlignment: 0
     - _RimPower: 5.45
-    - _RimStrength: 1.961
+    - _RimStrength: 0.3
     - _Roughness: 0.5
     - _SSAOReceive: 1
     - _ShadeMode: 0
     - _ShadowSoftness: 0.035
-    - _ShadowThreshold: 0.1
+    - _ShadowThreshold: -1
     - _SliceEnabled: 0
     - _SliceGlowWidth: 0.06
     - _Smoothness: 0.5
@@ -238,8 +238,8 @@ Material:
     - _EmissionColor: {r: 0.3915094, g: 1, b: 0.7341048, a: 1}
     - _FaceForward: {r: 0, g: 0, b: 1, a: 0}
     - _FaceRight: {r: 1, g: 0, b: 0, a: 0}
-    - _GhostGlowColor: {r: 3.6389918, g: 0, b: 3.9999995, a: 1}
-    - _GhostRimColor: {r: 2.085745, g: 0, b: 2.065452, a: 1}
+    - _GhostGlowColor: {r: 0.34070957, g: 0, b: 0.3745098, a: 1}
+    - _GhostRimColor: {r: 0.37450978, g: 0, b: 0.37086603, a: 1}
     - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 0.80666065, g: 0, b: 1, a: 1}
     - _ShadowColor: {r: 0.62, g: 0.56999993, b: 0.72, a: 1}
