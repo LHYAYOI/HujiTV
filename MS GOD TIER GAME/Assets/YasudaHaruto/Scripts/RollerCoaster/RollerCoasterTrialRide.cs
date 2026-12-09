@@ -38,6 +38,7 @@ namespace YasudaHaruto.RollerCoaster
         private Quaternion m_landingRotation;
         private Quaternion m_fallHeading;
         private SplineContainer m_stageSpline;
+        private Matrix4x4 m_stageTransfer = Matrix4x4.identity;
         private float m_stageLength;
         private float m_stageEntryLength;
         private float m_courseEntryLength;
@@ -59,6 +60,8 @@ namespace YasudaHaruto.RollerCoaster
         public float Progress => m_length > 0f && m_cart != null
             ? Mathf.Clamp01(Mathf.Max(CourseDistance / m_length, m_stageProgressFloor))
             : 0f;
+
+        internal float StageEndOvershoot => m_cart.SplineOffset - m_stageLength;
 
         public bool IsStageRide => m_stageSpline != null;
 
@@ -156,6 +159,11 @@ namespace YasudaHaruto.RollerCoaster
         internal void PrepareStageRide()
         {
             var course = m_course.Spline;
+            // 再入場時は前回の着地点の進行度を引き継がず、入口から新しい走行を始める。
+            if (m_stageSpline != null)
+                Destroy(m_stageSpline.gameObject);
+            m_stageProgressFloor = 0f;
+            m_stageTransfer = Matrix4x4.identity;
             var spline = new Spline(course.Spline);
             Transform frame = course.transform;
             Vector3 entrance = frame.InverseTransformPoint(m_cart.transform.position);
@@ -172,6 +180,20 @@ namespace YasudaHaruto.RollerCoaster
             m_stageEntryLength = spline.GetCurveLength(0) / spline.GetLength() * m_stageLength;
             m_courseEntryLength = course.Spline.GetCurveLength(0) / course.Spline.GetLength() * course.CalculateLength();
             m_entrySpeed = m_cart.Speed;
+        }
+
+        // 移すのは車両が走るスプラインと乗車姿勢だけ。速度、距離、カメラや効果音の状態を維持する。
+        internal void TransferStageRide(Matrix4x4 transfer)
+        {
+            var frame = m_stageSpline.transform;
+            frame.SetPositionAndRotation(transfer.MultiplyPoint3x4(frame.position), transfer.rotation * frame.rotation);
+            Vector3 previousPosition = m_cart.transform.position;
+            if (TryGetComponent<RollerCoasterBrakeSparks>(out var sparks))
+                sparks.TransferParticles(transfer);
+            CinemachineCore.OnTargetObjectWarped(m_cart.transform,
+                transfer.MultiplyPoint3x4(previousPosition) - previousPosition);
+            m_stageTransfer = transfer;
+            ApplyPose(Progress);
         }
 
         internal void PlaceAtCourseProgress(float progress)
@@ -229,7 +251,6 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_finished = true;
                 m_cart.SetSpeed(0f);
-                m_stageWagon = null;
             }
         }
 
@@ -247,7 +268,7 @@ namespace YasudaHaruto.RollerCoaster
             if (m_storyboard != null && m_storyboard.enabled)
                 position += m_storyboard.WheelPivotOffset(parameter);
             // 既存の回転Lerp遅延を、この確認用車両に限って補正する。
-            m_cart.transform.SetPositionAndRotation(position, EvaluateRideRotation(parameter));
+            m_cart.transform.SetPositionAndRotation(m_stageTransfer.MultiplyPoint3x4(position), m_stageTransfer.rotation * EvaluateRideRotation(parameter));
         }
 
 
@@ -358,6 +379,7 @@ namespace YasudaHaruto.RollerCoaster
             {
                 m_stageWagon.localPosition = m_stageWagonBasePosition;
                 m_stageWagon.localScale = m_stageWagonBaseScale;
+                m_stageWagon = null;
             }
             if (!IsStageRide && m_cameraMotion != null)
                 m_cameraMotion.EndRide();
@@ -415,6 +437,7 @@ namespace YasudaHaruto.RollerCoaster
 
         private void ApplyStageWagon(float progress)
         {
+            // 座席と車体を同じ距離・同じ割合で戻し、出口でも車体の縁を乗客の前に保つ。
             float weight = m_cameraMotion.StagePresentationWeight(progress, m_length);
             m_stageWagon.localPosition = Vector3.Lerp(m_stageWagonBasePosition, m_stageWagonRidePosition, weight);
             m_stageWagon.localScale = Vector3.Lerp(m_stageWagonBaseScale, m_stageWagonRideScale, weight);

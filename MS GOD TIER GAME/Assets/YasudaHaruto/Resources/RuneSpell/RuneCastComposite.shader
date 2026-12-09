@@ -57,7 +57,7 @@ Shader "YasudaHaruto/Rune Cast Composite"
                 #if defined(RUNE_VIGNETTE)
                     float2 offset = (input.uv - _Vignette.xy) / _Vignette.zw;
                     float edge = smoothstep(0.12, 1.05, length(offset));
-                    return fixed4(0, 0, 0, saturate(input.color.a * lerp(0.78, 1.12, edge)));
+                    return fixed4(0, 0, 0, saturate(input.color.a * lerp(0.08, 1.18, edge)));
                 #endif
                 fixed4 sampleColor = tex2D(_MainTex, input.uv);
                 #if defined(RUNE_BOOK_OVERLAY)

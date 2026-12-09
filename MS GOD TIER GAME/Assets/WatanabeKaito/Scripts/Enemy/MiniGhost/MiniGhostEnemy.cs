@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using TeamToon;
 using UnityEngine;
 using UnityEngine.Splines;
@@ -42,6 +43,9 @@ public class MiniGhostEnemy : SplineMoveEnemy
     [Header("効く魔法の種類")]
     [SerializeField] private MAGIC_TYPE m_effectiveMagicType = MAGIC_TYPE.NONE;
 
+    [Header("振り向き時のびっくりマーク演出")]
+    [SerializeField] private DetectedAlertEffect m_detectedAlertEffect;
+
     private MiniGhostIdleState m_idleState;     // 待機ステート
     private MiniGhostSpawnState m_spawnState;   // 出現ステート
     private MiniGhostMoveState m_moveState;     // 移動ステート
@@ -55,6 +59,34 @@ public class MiniGhostEnemy : SplineMoveEnemy
     private bool m_timeLimitStarted;    // 制限時間開始フラグ
     private bool m_isDying;             // 死亡中フラグ
 
+    private bool m_stealthModeFlag;             // ステルス戦闘モードか
+    private bool m_stealthUseSplineFlag;        // ステルス中にスプライン移動を使うか
+    private bool m_hasStealthSplineMoveSpeedFlag; // ステルス用スプライン速度の上書きがあるか
+    private float m_stealthSplineMoveSpeed = 0.5f; // ステルス中のスプライン移動速度
+    private bool m_stealthDetectedFlag;         // ステルス中にプレイヤーへ気づいたか
+    private bool m_stealthAllowHitFlag;         // ステルス中の攻撃ヒット許可フラグ
+    private bool m_keepBulletsOnDyingFlag;      // 死亡/ドロン消滅時に発射済み弾を維持するか
+    private bool m_skipDeadAnimationOnDyingFlag; // ドロン退場時にやられアニメーションを再生しないか
+    private Vector3 m_stealthHoverCenter;       // ステルス中の左右フヨフヨ基準位置
+    private Vector3 m_stealthHoverRightAxis;    // ステルス中の左右移動軸
+    private Vector3 m_stealthIdleFacing;        // ステルス未発見時の基準向き
+    private float m_stealthHoverAmplitude = 0.6f;       // 左右移動の片側幅
+    private float m_stealthHoverSpeed = 1.4f;           // 左右移動の角速度
+    private float m_stealthVerticalAmplitude = 0.12f;   // 上下揺れの片側幅
+    private float m_stealthVerticalSpeed = 2.0f;        // 上下揺れの角速度
+    private float m_stealthPhaseOffset;                 // 位相オフセット
+    private float m_stealthHoverElapsed;                // フヨフヨ経過時間
+    private float m_stealthYawSwayAngle = 15f;          // 未発見時の左右揺れ角度
+    private Action m_onVanishCompleted;                 // ドロン消滅完了通知
+
+    public bool StealthModeFlag => m_stealthModeFlag;
+    public bool StealthUseSplineFlag => m_stealthUseSplineFlag;
+    public bool HasStealthSplineMoveSpeedFlag => m_hasStealthSplineMoveSpeedFlag;
+    public float StealthSplineMoveSpeed => m_stealthSplineMoveSpeed;
+    public bool StealthDetectedFlag => m_stealthDetectedFlag;
+    public bool KeepBulletsOnDyingFlag => m_keepBulletsOnDyingFlag;
+    public bool SkipDeadAnimationOnDyingFlag => m_skipDeadAnimationOnDyingFlag;
+
 
     public override void Initialize()
     {
@@ -66,6 +98,10 @@ public class MiniGhostEnemy : SplineMoveEnemy
         }
 
         m_isInitialized = true;
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
+        }
         ResolveStateComponents();
         InitializeStateComponents();
         ChangeState(MINI_GHOST_STATE_TYPE.SPAWN);
@@ -101,8 +137,11 @@ public class MiniGhostEnemy : SplineMoveEnemy
             m_currentState.UpdateState();
         }
 
-        // プレイヤーの方向を向く
-        TurnToPlayer();
+        // プレイヤーの方向を向く（ステルス未発見時はプレイヤーに気付かないため向かない）
+        if (!m_stealthModeFlag || m_stealthDetectedFlag)
+        {
+            TurnToPlayer();
+        }
     }
 
     // プレイヤーの方向を向く
@@ -367,7 +406,19 @@ public class MiniGhostEnemy : SplineMoveEnemy
 
     public void OnMiniGhostHit(HitData hitData)
     {
-        if (!m_timeLimitStarted || m_isDying)
+        if (m_isDying)
+        {
+            return;
+        }
+
+        if (m_stealthModeFlag)
+        {
+            if (!m_stealthAllowHitFlag)
+            {
+                return;
+            }
+        }
+        else if (!m_timeLimitStarted)
         {
             return;
         }
@@ -383,5 +434,230 @@ public class MiniGhostEnemy : SplineMoveEnemy
                 }
             }
         }
+    }
+
+    // ステルス戦闘用のスプライン移動待機モードを設定する（進行方向を向いてスプライン上を移動）
+    public void ConfigureStealthSplinePatrol(
+        float initialProgress = 0f,
+        float splineMoveSpeed = -1f,
+        bool randomizeDirectionFlag = true)
+    {
+        m_stealthModeFlag = true;
+        m_stealthUseSplineFlag = m_targetSpline != null;
+        m_hasStealthSplineMoveSpeedFlag = splineMoveSpeed >= 0f;
+        if (m_hasStealthSplineMoveSpeedFlag)
+        {
+            m_stealthSplineMoveSpeed = splineMoveSpeed;
+        }
+        m_stealthDetectedFlag = false;
+        m_stealthAllowHitFlag = false;
+        m_keepBulletsOnDyingFlag = false;
+        m_skipDeadAnimationOnDyingFlag = false;
+
+        if (randomizeDirectionFlag)
+        {
+            float randomDirection = UnityEngine.Random.Range(0, 2) == 0 ? 1f : -1f;
+            SetMoveDirection(randomDirection);
+        }
+
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(false);
+        }
+
+        if (m_toonMaterialBlend != null)
+        {
+            m_toonMaterialBlend.blend = 0f;
+        }
+
+        m_rotateWithSplineFlag = true;
+        if (m_targetSpline != null)
+        {
+            float clampedProgress = Mathf.Repeat(initialProgress, 1f);
+            SetSplinePosition(clampedProgress);
+            Vector3 initialTangent = m_targetSpline.EvaluateTangent(clampedProgress);
+            ApplyTravelDirectionRotation(initialTangent, true);
+        }
+
+        // スポーン移動を経ずにスプライン上で進行方向を向いて待機移動させる
+        ChangeState(MINI_GHOST_STATE_TYPE.MOVE);
+    }
+
+    // ステルス戦闘用の左右フヨフヨ待機モードを設定する
+    public void ConfigureStealthHover(
+        Vector3 hoverCenter,
+        Vector3 hoverRightAxis,
+        Vector3 idleFacingDirection,
+        float horizontalAmplitude,
+        float horizontalSpeed,
+        float verticalAmplitude,
+        float verticalSpeed,
+        float phaseOffset)
+    {
+        m_stealthModeFlag = true;
+        m_stealthUseSplineFlag = false;
+        m_stealthDetectedFlag = false;
+        m_stealthAllowHitFlag = false;
+        m_keepBulletsOnDyingFlag = false;
+        m_skipDeadAnimationOnDyingFlag = false;
+        m_stealthHoverCenter = hoverCenter;
+        m_stealthHoverRightAxis = hoverRightAxis.sqrMagnitude > 0.0001f ? hoverRightAxis.normalized : Vector3.right;
+        m_stealthIdleFacing = idleFacingDirection.sqrMagnitude > 0.0001f ? idleFacingDirection.normalized : Vector3.forward;
+        m_stealthHoverAmplitude = horizontalAmplitude;
+        m_stealthHoverSpeed = horizontalSpeed;
+        m_stealthVerticalAmplitude = verticalAmplitude;
+        m_stealthVerticalSpeed = verticalSpeed;
+        m_stealthPhaseOffset = phaseOffset;
+        m_stealthHoverElapsed = 0f;
+
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(false);
+        }
+
+        if (m_toonMaterialBlend != null)
+        {
+            m_toonMaterialBlend.blend = 0f;
+        }
+
+        transform.position = m_stealthHoverCenter;
+        transform.rotation = Quaternion.LookRotation(-m_stealthIdleFacing, Vector3.up);
+
+        // スポーン移動を経ずに図2位置で左右フヨフヨ待機させる
+        ChangeState(MINI_GHOST_STATE_TYPE.MOVE);
+    }
+
+    // スプライン移動時の回転更新（MiniGhostモデルはローカル-Zが正面のため進行方向へ顔を向ける）
+    protected override void UpdateRotation(Vector3 tangent)
+    {
+        if (m_stealthModeFlag && !m_stealthDetectedFlag)
+        {
+            ApplyTravelDirectionRotation(tangent, false);
+            return;
+        }
+
+        base.UpdateRotation(tangent);
+    }
+
+    private void ApplyTravelDirectionRotation(Vector3 tangent, bool immediateFlag)
+    {
+        float directionSign = MoveDirection < 0f ? -1f : 1f;
+        Vector3 travelDirection = tangent * directionSign;
+        travelDirection.y = 0f;
+
+        if (travelDirection.sqrMagnitude <= 0.0001f)
+        {
+            return;
+        }
+
+        // モデル正面（ローカル-Z）を実際の進行方向へ向ける
+        Quaternion targetRotation = Quaternion.LookRotation(-travelDirection.normalized, Vector3.up);
+        if (immediateFlag)
+        {
+            transform.rotation = targetRotation;
+        }
+        else
+        {
+            transform.rotation = Quaternion.RotateTowards(
+                transform.rotation,
+                targetRotation,
+                Mathf.Max(m_turnSpeed * 3f, 180f) * Time.deltaTime);
+        }
+    }
+
+    // ステルス中の左右フヨフヨ移動を更新する
+    public void UpdateStealthHoverMove()
+    {
+        if (!m_stealthModeFlag || m_isDying)
+        {
+            return;
+        }
+
+        m_stealthHoverElapsed += Time.deltaTime;
+        float horizontalOffset = Mathf.Sin(m_stealthHoverElapsed * m_stealthHoverSpeed + m_stealthPhaseOffset) * m_stealthHoverAmplitude;
+        float verticalOffset = Mathf.Sin(m_stealthHoverElapsed * m_stealthVerticalSpeed + m_stealthPhaseOffset * 1.3f) * m_stealthVerticalAmplitude;
+
+        transform.position = m_stealthHoverCenter
+            + m_stealthHoverRightAxis * horizontalOffset
+            + Vector3.up * verticalOffset;
+
+        if (!m_stealthDetectedFlag)
+        {
+            float swayAngle = Mathf.Cos(m_stealthHoverElapsed * m_stealthHoverSpeed + m_stealthPhaseOffset) * m_stealthYawSwayAngle;
+            Quaternion baseRotation = Quaternion.LookRotation(-m_stealthIdleFacing, Vector3.up);
+            transform.rotation = baseRotation * Quaternion.Euler(0f, swayAngle, 0f);
+        }
+    }
+
+    // ステルス中の照準とヒット受付を切り替える
+    public void SetStealthTargetable(bool targetableFlag)
+    {
+        if (m_isDying)
+        {
+            return;
+        }
+
+        m_stealthAllowHitFlag = targetableFlag;
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(targetableFlag);
+        }
+    }
+
+    // 時間切れでプレイヤーに気づき、1発投擲したあとにその場でドロンと消える
+    public void TriggerDetectedThrowAndVanish(float staggerDelay, float postThrowDelay, Action onCompleted)
+    {
+        if (m_isDying)
+        {
+            onCompleted?.Invoke();
+            return;
+        }
+
+        m_stealthDetectedFlag = true;
+        m_stealthAllowHitFlag = false;
+        m_keepBulletsOnDyingFlag = true;
+        m_skipDeadAnimationOnDyingFlag = true;
+        m_onVanishCompleted = onCompleted;
+
+        // 振り向き開始タイミングで頭上のびっくりマーク演出を再生する
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
+        }
+        if (m_detectedAlertEffect != null)
+        {
+            m_detectedAlertEffect.PlayDetectedAlerts();
+        }
+
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(false);
+        }
+
+        if (m_attackState == null)
+        {
+            BeginDying();
+            return;
+        }
+
+        // MOVE状態から切り替えて専用投擲1発ルーチンを実行する
+        ChangeState(MINI_GHOST_STATE_TYPE.IDLE);
+        m_attackState.StartDetectedThrowOnce(staggerDelay, postThrowDelay, OnDetectedThrowCompleted);
+    }
+
+    private void OnDetectedThrowCompleted()
+    {
+        if (!m_isDying)
+        {
+            BeginDying();
+        }
+    }
+
+    // 死亡/ドロン消滅の完了を外部へ通知する
+    public void NotifyDyingFinished()
+    {
+        Action callback = m_onVanishCompleted;
+        m_onVanishCompleted = null;
+        callback?.Invoke();
     }
 }

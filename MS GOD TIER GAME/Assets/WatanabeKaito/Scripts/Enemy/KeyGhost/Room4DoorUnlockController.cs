@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -34,6 +35,12 @@ public class Room4DoorUnlockController : MonoBehaviour
     [SerializeField, Min(0f)] private float m_stopDecelerationDuration = 1.0f;
     [SerializeField, Min(0f)] private float m_resumeAccelerationDuration = 1.5f;
 
+    [Header("カギオバケ視界内での減速設定")]
+    [SerializeField, Min(0f)] private float m_viewSlowCartSpeed = 0.5f;
+    [SerializeField, Min(0f)] private float m_viewSlowDecelerationDuration = 0.6f;
+    [SerializeField, Min(0f)] private float m_viewSlowRestoreDuration = 0.8f;
+    [SerializeField] private bool m_skipViewSlowWhenUnlockedFlag = true;
+
     private Vector3 m_closedLocalPosition;
     private Quaternion m_closedLocalRotation;
     private Vector3 m_hingeLocalPosition;
@@ -49,6 +56,10 @@ public class Room4DoorUnlockController : MonoBehaviour
     private Coroutine m_speedChangeCoroutine;
     private Coroutine m_exitSequenceCoroutine;
 
+    private CartController m_cartController;
+    private readonly HashSet<KeyGhostManager> m_activeSlowKeyGhosts = new HashSet<KeyGhostManager>();
+    private bool m_viewSlowActiveFlag = false;
+
     public bool UnlockedFlag => m_unlockedFlag;
     public float RoomCartSpeed => m_roomCartSpeed;
     public float StopDecelerationDuration => m_stopDecelerationDuration;
@@ -57,16 +68,21 @@ public class Room4DoorUnlockController : MonoBehaviour
     private void Awake()
     {
         InitializeDoorHinge();
+        m_cartController = ResolveCartController();
     }
 
     private void OnEnable()
     {
         KeyGhostManager.OnAnyKeyGhostDefeated += HandleKeyGhostDefeated;
+        KeyGhostManager.OnAnyKeyGhostViewSlowChanged += HandleKeyGhostViewSlowChanged;
     }
 
     private void OnDisable()
     {
         KeyGhostManager.OnAnyKeyGhostDefeated -= HandleKeyGhostDefeated;
+        KeyGhostManager.OnAnyKeyGhostViewSlowChanged -= HandleKeyGhostViewSlowChanged;
+        m_activeSlowKeyGhosts.Clear();
+        m_viewSlowActiveFlag = false;
     }
 
     private void Update()
@@ -99,7 +115,10 @@ public class Room4DoorUnlockController : MonoBehaviour
 
     private void HandleKeyGhostDefeated(KeyGhostManager keyGhost)
     {
-        UnlockDoor();
+        if (keyGhost != null && keyGhost.UnlockDoorOnDefeatFlag)
+        {
+            UnlockDoor();
+        }
     }
 
     public void UnlockDoor()
@@ -115,6 +134,125 @@ public class Room4DoorUnlockController : MonoBehaviour
         {
             m_lockObject.SetActive(false);
         }
+
+        if (m_skipViewSlowWhenUnlockedFlag && m_viewSlowActiveFlag && !m_exitSequenceStartedFlag && !m_routeSwitchedFlag)
+        {
+            m_activeSlowKeyGhosts.Clear();
+            m_viewSlowActiveFlag = false;
+            RestoreCartSpeedFromViewSlow();
+        }
+    }
+
+    private void HandleKeyGhostViewSlowChanged(KeyGhostManager keyGhost, bool inViewFlag)
+    {
+        if (keyGhost == null)
+        {
+            return;
+        }
+
+        if (inViewFlag)
+        {
+            if (m_exitSequenceStartedFlag || m_routeSwitchedFlag)
+            {
+                return;
+            }
+
+            if (m_skipViewSlowWhenUnlockedFlag && m_unlockedFlag)
+            {
+                return;
+            }
+
+            m_activeSlowKeyGhosts.Add(keyGhost);
+        }
+        else
+        {
+            m_activeSlowKeyGhosts.Remove(keyGhost);
+        }
+
+        m_activeSlowKeyGhosts.RemoveWhere(ghost => ghost == null || ghost.DefeatedFlag);
+
+        bool shouldSlowFlag = m_activeSlowKeyGhosts.Count > 0 &&
+                              !m_exitSequenceStartedFlag &&
+                              !m_routeSwitchedFlag &&
+                              !(m_skipViewSlowWhenUnlockedFlag && m_unlockedFlag);
+
+        if (shouldSlowFlag == m_viewSlowActiveFlag)
+        {
+            return;
+        }
+
+        m_viewSlowActiveFlag = shouldSlowFlag;
+
+        if (m_viewSlowActiveFlag)
+        {
+            ApplyViewSlowSpeed();
+        }
+        else
+        {
+            RestoreCartSpeedFromViewSlow();
+        }
+    }
+
+    private void ApplyViewSlowSpeed()
+    {
+        CartController cart = ResolveCartController();
+        if (cart == null)
+        {
+            return;
+        }
+
+        CancelSpeedChange();
+
+        if (m_viewSlowDecelerationDuration <= 0f)
+        {
+            cart.SetSpeed(m_viewSlowCartSpeed);
+            return;
+        }
+
+        m_speedChangeCoroutine = StartCoroutine(
+            ChangeSpeedCoroutine(cart, m_viewSlowCartSpeed, m_viewSlowDecelerationDuration, false)
+        );
+    }
+
+    private void RestoreCartSpeedFromViewSlow()
+    {
+        CartController cart = ResolveCartController();
+        if (cart == null)
+        {
+            return;
+        }
+
+        CancelSpeedChange();
+
+        if (m_viewSlowRestoreDuration <= 0f)
+        {
+            cart.SetSpeed(m_roomCartSpeed);
+            return;
+        }
+
+        m_speedChangeCoroutine = StartCoroutine(
+            ChangeSpeedCoroutine(cart, m_roomCartSpeed, m_viewSlowRestoreDuration, true)
+        );
+    }
+
+    private CartController ResolveCartController()
+    {
+        if (m_cartController != null)
+        {
+            return m_cartController;
+        }
+
+        if (m_cartTransform != null)
+        {
+            m_cartController = m_cartTransform.GetComponent<CartController>();
+            if (m_cartController != null)
+            {
+                return m_cartController;
+            }
+        }
+
+        m_cartController = FindFirstObjectByType<CartController>();
+        return m_cartController;
     }
 
     public void OnDoorApproachHit(HitData hitData)
@@ -144,6 +282,9 @@ public class Room4DoorUnlockController : MonoBehaviour
             return;
         }
 
+        m_cartController = cart;
+        m_activeSlowKeyGhosts.Clear();
+        m_viewSlowActiveFlag = false;
         m_exitSequenceStartedFlag = true;
 
         if (m_exitSequenceCoroutine != null)
@@ -282,6 +423,9 @@ public class Room4DoorUnlockController : MonoBehaviour
             return;
         }
 
+        m_cartController = cart;
+        m_activeSlowKeyGhosts.Clear();
+        m_viewSlowActiveFlag = false;
         CancelSpeedChange();
         cart.SetSpeed(m_roomCartSpeed);
     }

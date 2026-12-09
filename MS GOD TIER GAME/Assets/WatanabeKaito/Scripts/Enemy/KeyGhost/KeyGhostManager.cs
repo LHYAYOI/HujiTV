@@ -5,6 +5,10 @@ using UnityEngine;
 public class KeyGhostManager : EnemyBase, IMagicReceiver
 {
     public static event Action<KeyGhostManager> OnAnyKeyGhostDefeated;
+    public static event Action<KeyGhostManager, bool> OnAnyKeyGhostViewSlowChanged;
+
+    public event Action<KeyGhostManager> OnEmergedCompleted;
+    public event Action<KeyGhostManager> OnDefeated;
 
     [Header("TargetableObject")]
     [SerializeField] private TargetableObject m_targetableObject;
@@ -51,6 +55,21 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     [Header("撃破時パーティクルの破棄時間（秒）")]
     [SerializeField] private float m_deathParticleDestroyDelay = 3.0f;
 
+    [Header("視界内にいる間トロッコを減速させるか")]
+    [SerializeField] private bool m_slowCartWhileInViewFlag = false;
+
+    [Header("撃破時にドアのロックを解除するか（本物のみtrue）")]
+    [SerializeField] private bool m_unlockDoorOnDefeatFlag = false;
+
+    [Header("撃破時にトイレのふたを残すか")]
+    [SerializeField] private bool m_keepLidOnDefeatFlag = false;
+
+    [Header("残したトイレのふたを撃破後に滑らかに閉じるか（falseで開いたまま残す）")]
+    [SerializeField] private bool m_closeLidOnDefeatFlag = false;
+
+    [Header("残したトイレのふたを閉じる時間（秒）")]
+    [SerializeField, Min(0f)] private float m_closeLidOnDefeatDuration = 0.6f;
+
 
     private Camera m_targetCamera;          // 視界判定用のカメラ
     private Renderer m_visibilityRenderer;  // 視界判定用のRenderer
@@ -71,6 +90,17 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     private bool m_isTargetableEnabled = false; // ターゲットを有効化したかどうか
 
     private bool m_defeatedFlag = false; // 撃破済みフラグ
+    private bool m_externalMovementControlFlag = false; // 外部コントローラーが移動を制御中か
+    private bool m_inCameraViewForSlowFlag = false; // 視界内減速を通知中か
+
+    public GameObject MovableObject => m_movableObject;
+    public Transform MoveTarget => m_moveTarget;
+    public TargetableObject TargetableObject => m_targetableObject;
+    public Camera TargetCamera => m_targetCamera;
+    public bool StartedBattleFlag => m_startedBattle;
+    public bool DefeatedFlag => m_defeatedFlag;
+    public bool UnlockDoorOnDefeatFlag => m_unlockDoorOnDefeatFlag;
+    public Vector3 OriginalLocalPosition => m_originalPosition;
 
     // 現在の状態
     private enum KEY_GHOST_STATE
@@ -87,6 +117,16 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
     private void Start()
     {
         Initialize();
+    }
+
+    private void OnDisable()
+    {
+        UpdateViewSlowState(false);
+    }
+
+    private void OnDestroy()
+    {
+        UpdateViewSlowState(false);
     }
 
 
@@ -163,6 +203,87 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
         m_maxViewDepth = maxViewDepth;
     }
 
+    public void SetExternalMovementControl(bool enabledFlag)
+    {
+        m_externalMovementControlFlag = enabledFlag;
+    }
+
+    public void SetViewSlowStateFromExternal(bool inViewFlag)
+    {
+        UpdateViewSlowState(inViewFlag);
+    }
+
+    public void SetTargetableState(bool targetableFlag)
+    {
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(targetableFlag);
+        }
+
+        m_isTargetableEnabled = targetableFlag;
+    }
+
+    // 任意の余白・最大奥行でカメラ視界内にあるか判定する
+    public bool IsVisibleInViewport(float marginX, float marginY, float maxDepth)
+    {
+        if (m_targetCamera == null || m_visibilityRenderer == null)
+        {
+            return false;
+        }
+
+        Vector3 viewportPosition = m_targetCamera.WorldToViewportPoint(
+            m_visibilityRenderer.bounds.center
+        );
+
+        if (viewportPosition.z < m_targetCamera.nearClipPlane ||
+            viewportPosition.z > m_targetCamera.farClipPlane ||
+            viewportPosition.z > maxDepth)
+        {
+            return false;
+        }
+
+        float minX = marginX;
+        float maxX = 1.0f - marginX;
+        float minY = marginY;
+        float maxY = 1.0f - marginY;
+
+        return viewportPosition.x >= minX &&
+               viewportPosition.x <= maxX &&
+               viewportPosition.y >= minY &&
+               viewportPosition.y <= maxY;
+    }
+
+    // 本棚など初期の隠れ状態へ戻す
+    public void ResetToHiddenState()
+    {
+        UpdateViewSlowState(false);
+        m_externalMovementControlFlag = false;
+        m_moveTimer = 0f;
+        m_stayTimer = 0f;
+        m_isMovingUp = true;
+        m_isLidOpening = false;
+        m_currentState = KEY_GHOST_STATE.HIDE;
+
+        if (m_movableObject != null)
+        {
+            m_movableObject.transform.localPosition = m_originalPosition;
+        }
+
+        SetTargetableState(false);
+    }
+
+    private void UpdateViewSlowState(bool inViewFlag)
+    {
+        bool desiredFlag = m_slowCartWhileInViewFlag && inViewFlag && !m_defeatedFlag;
+        if (m_inCameraViewForSlowFlag == desiredFlag)
+        {
+            return;
+        }
+
+        m_inCameraViewForSlowFlag = desiredFlag;
+        OnAnyKeyGhostViewSlowChanged?.Invoke(this, m_inCameraViewForSlowFlag);
+    }
+
 
     private void Update()
     {
@@ -172,13 +293,15 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             m_movableObject == null ||
             m_targetableObject == null ||
             !m_startedBattle ||
-            m_defeatedFlag)
+            m_defeatedFlag ||
+            m_externalMovementControlFlag)
         {
             return;
         }
 
         // カメラの視界内に入っているか判定
         bool isInCameraView = IsInCameraView();
+        UpdateViewSlowState(isInCameraView);
 
         // 状態の切り替え
         switch (m_currentState)
@@ -368,6 +491,8 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
                 m_currentState = KEY_GHOST_STATE.STAY;
 
                 m_isLidOpening = false;
+
+                OnEmergedCompleted?.Invoke(this);
             }
             else
             {
@@ -516,6 +641,7 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
         }
 
         m_defeatedFlag = true;
+        UpdateViewSlowState(false);
 
         if (m_targetableObject != null)
         {
@@ -529,11 +655,33 @@ public class KeyGhostManager : EnemyBase, IMagicReceiver
             m_activeEnemyManager.RemoveActiveEnemy(this);
         }
 
+        OnDefeated?.Invoke(this);
         OnAnyKeyGhostDefeated?.Invoke(this);
+
+        DetachLidIfNeeded();
 
         Destroy(gameObject);
 
         return true;
+    }
+
+    // 撃破時にトイレのふたを残す設定なら親から切り離す
+    private void DetachLidIfNeeded()
+    {
+        if (!m_keepLidOnDefeatFlag || m_lidController == null)
+        {
+            return;
+        }
+
+        if (m_lidController.transform.IsChildOf(transform))
+        {
+            m_lidController.transform.SetParent(transform.parent, true);
+        }
+
+        if (m_closeLidOnDefeatFlag)
+        {
+            m_lidController.CloseSmoothly(m_closeLidOnDefeatDuration);
+        }
     }
 
     // 撃破時パーティクルを生成して再生する

@@ -1,0 +1,219 @@
+using UnityEngine;
+
+namespace YasudaHaruto.WallRoom
+{
+    /// <summary>☆を0、ワゴンの目の前を6として、壁と照準を同じ座標系で動かす。</summary>
+    public sealed class WallGhostPresentation : MonoBehaviour
+    {
+        [SerializeField] private Transform m_star;
+        [SerializeField] private Transform m_attackPoint;
+        [SerializeField] private Transform m_wall;
+        [SerializeField] private Animator m_animator;
+        [SerializeField] private Transform m_bodyPivot;
+        [SerializeField] private TargetableObject m_target;
+        [SerializeField] private GameObject m_stepDust;
+        [SerializeField, Min(0f)] private float m_ceilingDustPerSecond = 3f;
+        private GameObject m_ceilingDust;
+        [SerializeField] private CameraShake m_shake;
+        [SerializeField, Min(0f)] private float m_pushShake = .45f;
+        [SerializeField, Min(0f)] private float m_playerHitShake = 1.8f;
+        [SerializeField, Min(0f)] private float m_retreatShake = .65f;
+        // 元のCrushingWallEnemyで使用している距離減衰カーブ。横軸は5～30 mの距離率。
+        private readonly AnimationCurve m_retreatFalloff = new AnimationCurve(
+            new Keyframe(0f, 1f, 0f, -1.8f),
+            new Keyframe(.5f, .28f, -.9f, -.9f),
+            new Keyframe(1f, 0f, -.3f, 0f));
+        [Tooltip("壁が1段後退するのにかかる秒数。火の押し戻しと攻撃後の退避で共通。")]
+        [SerializeField, Min(.1f)] private float m_stepSeconds = 1.1f;
+        [SerializeField, Min(.1f)] private float m_advanceSeconds = .8f / 3f;
+        [SerializeField, Min(.1f)] private float m_advanceMotionSeconds = 1.65f;
+        [SerializeField, Range(.1f, 1f)] private float m_advanceAnimationSpeed = .55f;
+        private static readonly int AttackState = Animator.StringToHash("Base Layer.attack");
+
+        public GameObject LookPoint => m_target.gameObject;
+        public bool IsMoving => m_elapsed < m_duration;
+        public float Position { get; private set; }
+
+        private float m_from, m_to, m_elapsed, m_duration, m_travelDuration;
+        private float m_recoilTime;
+        private float m_nextRetreatDustStep;
+        private float m_nextRetreatShakeTime;
+
+        public void Place(float step)
+        {
+            m_elapsed = m_duration = 0f;
+            SetPosition(step);
+            SetTarget(false);
+        }
+
+        public void MoveTo(float step)
+        {
+            // 連続着弾などで後退先が更新されても、同じ場所に煙を重ねない。
+            bool continuingRetreat = IsMoving && m_to < m_from;
+            if (step < Position && !continuingRetreat)
+            {
+                m_nextRetreatDustStep = Position;
+                m_nextRetreatShakeTime = Time.time;
+            }
+            m_from = Position;
+            m_to = step;
+            m_elapsed = 0f;
+            bool advancing = m_to > m_from;
+            // 移動後も踏み込みモーションは最後まで再生する。
+            m_travelDuration = advancing ? m_advanceSeconds : Mathf.Max(.1f, Mathf.Abs(m_to - m_from) * m_stepSeconds);
+            m_duration = advancing ? Mathf.Max(m_travelDuration, m_advanceMotionSeconds) : m_travelDuration;
+            m_animator.SetFloat("fSpeed", advancing ? m_advanceAnimationSpeed : 1f);
+            m_animator.SetBool("bMove", true);
+        }
+
+        private void Update()
+        {
+            if (m_recoilTime > 0f)
+            {
+                m_recoilTime = Mathf.Max(0f, m_recoilTime - Time.deltaTime);
+                float recoil = Mathf.Sin(Mathf.PI * m_recoilTime / .35f);
+                m_bodyPivot.localRotation = Quaternion.Euler(-12f * recoil, 0f, 0f);
+                m_bodyPivot.localPosition = Vector3.up * (.18f * recoil);
+            }
+            if (!IsMoving) return;
+            float previousElapsed = m_elapsed;
+            m_elapsed = Mathf.Min(m_elapsed + Time.deltaTime, m_duration);
+            SetPosition(Mathf.SmoothStep(m_from, m_to, m_elapsed / m_travelDuration));
+            // 壁が前進先に到達したフレームで、土煙と衝撃を一度だけ出す。
+            if (m_to > m_from && previousElapsed < m_travelDuration && m_elapsed >= m_travelDuration)
+            {
+                ShowStepDust();
+                if (m_shake) m_shake.ShakeCamera(.45f, .24f);
+            }
+            if (m_to < m_from && IsMoving && Time.time >= m_nextRetreatShakeTime)
+            {
+                ShakeDuringRetreat();
+                m_nextRetreatShakeTime = Time.time + .16f;
+            }
+            if (m_to < m_from && Position <= m_nextRetreatDustStep)
+            {
+                ShowStepDust();
+                m_nextRetreatDustStep = Position - 1f;
+            }
+            if (IsMoving) return;
+
+            m_animator.SetBool("bMove", false);
+        }
+
+        private void ShakeDuringRetreat()
+        {
+            var camera = Camera.main;
+            if (!camera || !CameraManager.Instance || m_retreatShake <= 0f) return;
+            float distance = Vector3.Distance(m_wall.position, camera.transform.position);
+            float rate = m_retreatFalloff.Evaluate(Mathf.InverseLerp(5f, 30f, distance));
+            // 短い揺れを重ねる。再発進でカメラが切り替わっても現在の乗車視点に届く。
+            CameraManager.Instance.ShakeCamera(.4f, m_retreatShake * Mathf.Lerp(.05f, 1f, rate));
+        }
+
+        public void StartCeilingDust()
+        {
+            if (m_ceilingDust || !m_stepDust || m_ceilingDustPerSecond <= 0f) return;
+            // プレイヤーが見ている廊下の天井に固定し、壁が遠いときも手前に砂埃が落ちるようにする。
+            Vector3 source = m_attackPoint.position + m_wall.forward * 1.5f + m_wall.up * 4.8f;
+            m_ceilingDust = Instantiate(m_stepDust, source, m_wall.rotation, transform);
+            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
+            {
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = particles.main;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.loop = true;
+                main.startSpeed = 0f;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 3.2f);
+                main.startSize = new ParticleSystem.MinMaxCurve(.12f, .34f);
+                main.gravityModifier = .07f;
+                var limit = particles.limitVelocityOverLifetime;
+                limit.enabled = false;
+                var velocity = particles.velocityOverLifetime;
+                velocity.space = ParticleSystemSimulationSpace.World;
+                velocity.x = new ParticleSystem.MinMaxCurve(-.18f, .18f);
+                velocity.y = new ParticleSystem.MinMaxCurve(-.9f, -.55f);
+                velocity.z = new ParticleSystem.MinMaxCurve(-.12f, .12f);
+                var shape = particles.shape;
+                shape.scale = new Vector3(3.8f, .08f, 1.2f);
+                var emission = particles.emission;
+                emission.SetBursts(System.Array.Empty<ParticleSystem.Burst>());
+                emission.rateOverTime = m_ceilingDustPerSecond;
+                particles.Play(false);
+            }
+        }
+
+        public void StopCeilingDust()
+        {
+            if (!m_ceilingDust) return;
+            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(m_ceilingDust, 3.3f);
+            m_ceilingDust = null;
+        }
+
+        private void OnDisable() => StopCeilingDust();
+
+        private void ShowStepDust()
+        {
+            if (!m_stepDust) return;
+            Destroy(Instantiate(m_stepDust, m_wall.position + m_wall.forward, m_wall.rotation), 4f);
+            // 下辺は従来の床煙と両端の小煙を維持し、残り3辺は細い帯に少量ずつ出す。
+            ShowDustStrip(0f, 4.85f, 180f, 4.65f, 8);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                ShowDustStrip(side * 2.32f, .3f, 0f, .45f, 12);
+                ShowDustStrip(side * 2.32f, 2.55f, side * 90f, 4.55f, 8);
+            }
+        }
+
+        private void ShowDustStrip(float x, float y, float angle, float width, short count)
+        {
+            Vector3 position = m_wall.TransformPoint(new Vector3(x, y, 1f));
+            Quaternion rotation = m_wall.rotation * Quaternion.Euler(0f, 0f, angle);
+            var cloud = Instantiate(m_stepDust, position, rotation);
+            foreach (var particles in cloud.GetComponentsInChildren<ParticleSystem>())
+            {
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var shape = particles.shape;
+                shape.scale = new Vector3(width, .22f, .35f);
+                var main = particles.main;
+                main.startSizeMultiplier *= .55f;
+                var emission = particles.emission;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, count) });
+                particles.Play(false);
+            }
+            Destroy(cloud, 4f);
+        }
+
+        private void SetPosition(float step)
+        {
+            Position = step;
+            m_wall.position = Vector3.Lerp(m_star.position, m_attackPoint.position,
+                step / WallGhostEncounter.AttackStep);
+        }
+
+        public void SetTarget(bool active) => m_target.SetTargetable(active);
+        public void Attack() => m_animator.SetTrigger("tAttack");
+
+        // トリガーから実際のステート開始までは遷移待ちがあり得る。攻撃自身の再生位置で判定する。
+        public bool HasReachedImpact(float clipSeconds)
+        {
+            var state = m_animator.GetCurrentAnimatorStateInfo(0);
+            return state.fullPathHash == AttackState &&
+                state.normalizedTime * state.length >= Mathf.Min(clipSeconds, state.length);
+        }
+
+        public bool IsAttackPlaying => m_animator.GetCurrentAnimatorStateInfo(0).fullPathHash == AttackState;
+        public void Flinch()
+        {
+            m_recoilTime = .35f;
+            if (m_shake) m_shake.ShakeCamera(m_pushShake, .18f);
+        }
+
+        public void ShakeOnPlayerHit()
+        {
+            if (m_shake) m_shake.ShakeCamera(m_playerHitShake, .4f);
+        }
+
+    }
+}

@@ -67,13 +67,14 @@ namespace YasudaHaruto.BookValidation
 
             bool training = networkClient != null && networkClient.LessonStep != 0;
             var lesson = training ? Tutorial.RideLesson.Load() : null;
-            var rolePages = m_pageDatabase.GetRolePages(networkClient != null ? networkClient.PlayerSlot : BookRoles.SpellSlot);
+            var initialPages = m_pageDatabase.GetInitialPages();
             PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
-                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), rolePages))
+                     m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), initialPages,
+                separateCatalogs: m_showPageTabs && !training))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;
@@ -86,6 +87,7 @@ namespace YasudaHaruto.BookValidation
             m_obstacleController = gameObject.AddComponent<BookObstacleController>();
             m_obstacleController.Initialize(m_gameController, m_gameDragInput, m_obstacleSettings, m_rightObstacleArea);
             m_networkClient = networkClient;
+            gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
             if (m_networkClient != null)
             {
                 gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,

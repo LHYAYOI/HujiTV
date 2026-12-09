@@ -211,10 +211,45 @@ public class CartController : MonoBehaviour
         m_state = CartState.Switch;
     }
     
+    public SplineContainer CurrentSpline => m_spline;
     public float SplineOffset => m_distance - m_splineAnchor;
 
+    public bool IsMoving => m_state == CartState.Move;
     public float BaseSpeed => m_baseSpeed;
     public float Speed => m_speed;
+
+    /// <summary>
+    /// 指定秒数後のトロッコの予測位置を返す（停止中やスプライン未設定時は現在位置）
+    /// </summary>
+    public Vector3 PredictPositionAfter(float seconds)
+    {
+        if (m_spline == null || m_state != CartState.Move || seconds <= 0.0f || Mathf.Approximately(m_speed, 0.0f))
+        {
+            return transform.position;
+        }
+
+        float length = m_spline.CalculateLength();
+        if (length <= 0.0001f)
+        {
+            return transform.position;
+        }
+
+        float predictedOffset = SplineOffset + m_speed * seconds;
+        if (m_loopFlag)
+        {
+            predictedOffset = Mathf.Repeat(predictedOffset, length);
+        }
+        else
+        {
+            predictedOffset = Mathf.Clamp(predictedOffset, 0.0f, length);
+        }
+
+        float value = predictedOffset / length;
+        float3 position, tangent, up;
+        m_spline.Evaluate(0, value, out position, out tangent, out up);
+
+        return position;
+    }
     public void SetSpeed(float speed)
     {
         m_speed = speed;

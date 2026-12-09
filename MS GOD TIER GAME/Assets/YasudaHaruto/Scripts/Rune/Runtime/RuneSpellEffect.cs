@@ -7,10 +7,14 @@ public sealed class RuneSpellEffect : MonoBehaviour
 {
     private enum PHASE
     {
-        HIDDEN, GATHERING, READY, FLYING, ACTIVATING
+        HIDDEN, GATHERING, READY, RETURNING, FLYING, ACTIVATING
     }
 
+    private const float TransformDuration = 0.18f;
     private const float ActivationDuration = 0.25f;
+    private const float ReturnDuration = 0.25f;
+    private Vector2 m_returnOffset;
+    private float m_returnMorph;
     private MAGIC_CAST_TYPE m_castType;
     private PHASE m_phase;
     private RuneSpellSettings m_settings;
@@ -21,7 +25,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
     private Rect m_source;
     private Vector2 m_pivot;
     private float m_traceExtent;
-    private float m_elapsed, m_sideAngle;
+    private float m_elapsed, m_sideAngle, m_transformProgress;
     private bool m_dragging;
     private Color m_traceColor;
     private Vector2 m_drag, m_launchStart, m_launchDirection, m_center;
@@ -81,7 +85,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
         m_trace.enabled = true;
 
         var catalog = Resources.Load<RuneBulletPreviewCatalog>("RuneSpell/BulletPreviews");
-        MagicBulletController bullet = m_castType == MAGIC_CAST_TYPE.PROJECTILE && catalog != null ? catalog.Find(magic) : null;
+        MagicBulletController bullet = catalog != null ? catalog.Find(magic) : null;
         if (bullet != null)
         {
             m_preview = new GameObject("Rune Bullet Preview").AddComponent<RuneBulletPreview>();
@@ -102,15 +106,25 @@ public sealed class RuneSpellEffect : MonoBehaviour
         if (!IsReady)
             return;
         m_dragging = true;
-        m_drag = m_castType == MAGIC_CAST_TYPE.INSTANT ? Vector2.zero : offset;
+        m_drag = offset;
     }
 
 
-    public void CancelDrag()
+    public void CancelDrag(bool animateReturn = false)
     {
         if (!IsReady)
             return;
         m_dragging = false;
+        if (animateReturn && m_drag.sqrMagnitude > 0f)
+        {
+            m_returnOffset = m_drag;
+            m_returnMorph = m_transformProgress;
+            m_phase = PHASE.RETURNING;
+            m_elapsed = 0f;
+            Advance(0f);
+            return;
+        }
+        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         m_preview?.Hide();
         Advance(0f);
@@ -123,7 +137,6 @@ public sealed class RuneSpellEffect : MonoBehaviour
             return;
         if (m_castType == MAGIC_CAST_TYPE.INSTANT)
         {
-            m_drag = Vector2.zero;
             m_elapsed = 0f;
             m_phase = PHASE.ACTIVATING;
             Advance(0f);
@@ -163,8 +176,22 @@ public sealed class RuneSpellEffect : MonoBehaviour
 
         if (m_phase == PHASE.GATHERING && progress >= 1f)
             m_phase = PHASE.READY;
-        // 照準中は手書きの形のまま横移動し、指を離した時だけ弾の表示に切り替える。
-        float morph = IsFlying ? 1f : 0f;
+        if (m_phase == PHASE.RETURNING)
+        {
+            // 中央下へ減速しながら戻り、魔法弾から手書きの姿に戻す。
+            float remaining = 1f - Mathf.Clamp01(m_elapsed / ReturnDuration);
+            m_drag = m_returnOffset * (remaining * remaining);
+            m_transformProgress = m_returnMorph * remaining;
+            if (remaining == 0f)
+            {
+                m_preview?.Hide();
+                m_phase = PHASE.READY;
+            }
+        }
+        // ルーンをつかんでいる間に魔法弾へ変化させ、位置は指に追従させる。
+        if (m_dragging && IsReady)
+            m_transformProgress = Mathf.MoveTowards(m_transformProgress, 1f, Mathf.Max(0f, deltaTime) / TransformDuration);
+        float morph = IsFlying ? 1f : Mathf.SmoothStep(0f, 1f, m_transformProgress);
         m_center = home + m_drag;
         // The opaque part of the glow spans about 91% of its image height.
         float scale = height * RuneSpellSettings.GlowHeightRatio * 0.91f * 0.75f / m_traceExtent;
@@ -209,8 +236,12 @@ public sealed class RuneSpellEffect : MonoBehaviour
         if (hasBullet)
             traceTint.a *= 1f - morph;
         m_trace.color = traceTint;
-        if (hasBullet && m_dragging)
-            m_preview.Draw(local, height * m_settings.CoreSize * 18f * Mathf.Lerp(0.6f, 1f, morph), morph);
+        if (hasBullet && (m_dragging || m_phase == PHASE.RETURNING || IsActivating))
+        {
+            float activationFade = IsActivating ? Mathf.Clamp01(m_elapsed / ActivationDuration) : 0f;
+            m_preview.Draw(local, height * m_settings.CoreSize * 18f * Mathf.Lerp(0.6f, 1f, morph),
+                morph * (1f - activationFade));
+        }
     }
 
 
@@ -231,6 +262,7 @@ public sealed class RuneSpellEffect : MonoBehaviour
     {
         m_phase = PHASE.HIDDEN;
         m_dragging = false;
+        m_transformProgress = 0f;
         m_drag = Vector2.zero;
         if (m_trace != null)
             m_trace.Clear();

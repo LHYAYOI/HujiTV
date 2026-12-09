@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0348284d6c830c745b43a7bc4bbddec7, type: 3}
+  m_Name: PD_Jumon_Dark
+  m_EditorClassIdentifier: Assembly-CSharp::PageData
+  m_pageId: 11
+  m_insertType: 0
+  m_displayName: Dark
+  m_pageType: 0
+  m_interaction:
+    m_type: 1
+    m_runeData: {fileID: 11400000, guid: 68c49bd9ef434bdab44c7b83014f1b1d, type: 2}
+    m_runeImageIndex: -1
+  m_action:
+    m_type: 1
+    m_magicData: {fileID: 11400000, guid: 0a3d25cb19394d369dfef9f801457276, type: 2}
+  m_leftVisualData: {fileID: 11400000, guid: e5a40768e0894c66adef3b0fa361af49, type: 2}
+  m_rightVisualData: {fileID: 11400000, guid: 27391408f58045da9b9670fa36d3c559, type: 2}

@@ -6,37 +6,37 @@ using UnityEngine;
 public class MiniGhostAttackState : MiniGhostState
 {
 
-    [Header("’e‚ÌƒvƒŒƒnƒuƒŠƒXƒg")]
+    [Header("å¼¾ã®ãƒ—ãƒ¬ãƒãƒ–ãƒªã‚¹ãƒˆ")]
     [SerializeField] private List<GameObject> m_bulletPrefabs = new List<GameObject>();
 
-    [Header("’e‚Ì‘¬“x")]
+    [Header("å¼¾ã®é€Ÿåº¦")]
     [SerializeField] private float m_bulletSpeed = 10f;
 
-    [Header("’e‚Ì”­ËŠp“xi“x”j")]
+    [Header("å¼¾ã®ç™ºå°„è§’åº¦ï¼ˆåº¦æ•°ï¼‰")]
     [SerializeField] private float m_bulletAngle = 45f;
 
-    [Header("Æ€ˆÊ’u‚Ì•â³")]
+    [Header("ç…§æº–ä½ç½®ã®è£œæ­£")]
     [SerializeField] private float m_targetHeightOffset = -0.1f;
 
-    [Header("‚‚³‚Ì·‚É‰‚¶‚½•â³—¦")]
+    [Header("é«˜ã•ã®å·®ã«å¿œã˜ãŸè£œæ­£ç‡")]
     [SerializeField] private float m_heightCorrectionRate = 0.1f;
 
-    [Header("R‚è‚Ì’e‚ğ¶¬‚µ‚Ä‚©‚ç”­Ë‚·‚é‚Ü‚Å‚ÌŠÔi•bj")]
+    [Header("è¹´ã‚Šã®å¼¾ã‚’ç”Ÿæˆã—ã¦ã‹ã‚‰ç™ºå°„ã™ã‚‹ã¾ã§ã®æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_kickBulletDelay = 2f;
 
-    [Header("“Š‚°‚Ì’e‚ğ¶¬‚µ‚Ä‚©‚ç”­Ë‚·‚é‚Ü‚Å‚ÌŠÔi•bj")]
+    [Header("æŠ•ã’ã®å¼¾ã‚’ç”Ÿæˆã—ã¦ã‹ã‚‰ç™ºå°„ã™ã‚‹ã¾ã§ã®æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_throwBulletDelay = 1.7f;
 
-    [Header("”­ËŒã‚©‚çˆÚ“®‚Ü‚Å‚Ì‘Ò‚¿ŠÔi•bj")]
+    [Header("ç™ºå°„å¾Œã‹ã‚‰ç§»å‹•ã¾ã§ã®å¾…ã¡æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_postShootDelay = 2.0f;
 
-    [Header("U‚èŒü‚«‚É‚©‚©‚éŠÔi•bj")]
+    [Header("æŒ¯ã‚Šå‘ãã«ã‹ã‹ã‚‹æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_turnDuration = 1f;
 
-    private Animator m_animator;    // AnimatorƒRƒ“ƒ|[ƒlƒ“ƒg
-    private Quaternion m_originalRotation;  // Œ³‚ÌŒü‚«‚ğ•Û‚·‚é•Ï”
-    private Coroutine m_attackCoroutine;    // Às’†‚ÌUŒ‚ƒRƒ‹[ƒ`ƒ“
-    private readonly List<GameObject> m_spawnedBullets = new List<GameObject>();    // ¶¬‚³‚ê‚½’e‚ÌƒŠƒXƒg
+    private Animator m_animator;    // Animatorã‚³ãƒ³ãƒãƒ¼ãƒãƒ³ãƒˆ
+    private Quaternion m_originalRotation;  // å…ƒã®å‘ãã‚’ä¿æŒã™ã‚‹å¤‰æ•°
+    private Coroutine m_attackCoroutine;    // å®Ÿè¡Œä¸­ã®æ”»æ’ƒã‚³ãƒ«ãƒ¼ãƒãƒ³
+    private readonly List<GameObject> m_spawnedBullets = new List<GameObject>();    // ç”Ÿæˆã•ã‚ŒãŸå¼¾ã®ãƒªã‚¹ãƒˆ
 
     public override void InitializeState(MiniGhostEnemy owner)
     {
@@ -62,21 +62,95 @@ public class MiniGhostAttackState : MiniGhostState
 
     public override void ExitState()
     {
-        // ó‘Ô‚ğ”²‚¯‚½ê‡‚ÍUŒ‚‚ÌƒRƒ‹[ƒ`ƒ“‚ğ’â~
+        // çŠ¶æ…‹ã‚’æŠœã‘ãŸå ´åˆã¯æ”»æ’ƒã®ã‚³ãƒ«ãƒ¼ãƒãƒ³ã‚’åœæ­¢
         if (m_attackCoroutine != null)
         {
             StopCoroutine(m_attackCoroutine);
             m_attackCoroutine = null;
         }
 
-        // €–S‚µ‚½ê‡‚Í¶¬‚µ‚½’e‚ğíœ
-        if (m_owner != null && m_owner.GetIsDying())
+        // æ­»äº¡ã—ãŸå ´åˆã¯ç”Ÿæˆã—ãŸå¼¾ã‚’å‰Šé™¤ï¼ˆã‚¹ãƒ†ãƒ«ã‚¹åæ’ƒå¾Œã®ãƒ‰ãƒ­ãƒ³æ¶ˆæ»…æ™‚ã¯ç™ºå°„æ¸ˆã¿å¼¾ã‚’æ®‹ã™ï¼‰
+        if (m_owner != null && m_owner.GetIsDying() && !m_owner.KeepBulletsOnDyingFlag)
         {
             DestroySpawnedBullets();
         }
     }
 
-    // UŒ‚‚ÌƒRƒ‹[ƒ`ƒ“
+    // ã‚¹ãƒ†ãƒ«ã‚¹ç™ºè¦‹å¾Œã®1ç™ºæ”»æ’ƒï¼ˆæŠ•ã’ãƒ»è¹´ã‚Šã‚’ãƒ©ãƒ³ãƒ€ãƒ é¸æŠï¼‰ã‚’å®Ÿè¡Œã—ã€å®Œäº†æ™‚ã«ã‚³ãƒ¼ãƒ«ãƒãƒƒã‚¯ã‚’å‘¼ã¶
+    public void StartDetectedThrowOnce(float startDelay, float postThrowDelay, System.Action onThrowCompleted)
+    {
+        if (m_attackCoroutine != null)
+        {
+            StopCoroutine(m_attackCoroutine);
+            m_attackCoroutine = null;
+        }
+
+        m_attackCoroutine = StartCoroutine(DetectedThrowOnceRoutine(startDelay, postThrowDelay, onThrowCompleted));
+    }
+
+    private IEnumerator DetectedThrowOnceRoutine(float startDelay, float postThrowDelay, System.Action onThrowCompleted)
+    {
+        if (startDelay > 0f)
+        {
+            yield return new WaitForSeconds(startDelay);
+        }
+
+        if (m_owner == null || m_owner.GetIsDying())
+        {
+            m_attackCoroutine = null;
+            yield break;
+        }
+
+        yield return TurnRoutine(true);
+        if (m_owner == null || m_owner.GetIsDying())
+        {
+            m_attackCoroutine = null;
+            yield break;
+        }
+
+        bool kickFlag = Random.Range(0, 2) == 0;
+        Transform firePoint = kickFlag ? m_owner.GetKickFirePoint() : m_owner.GetThrowFirePoint();
+        float bulletDelay = kickFlag ? m_kickBulletDelay : m_throwBulletDelay;
+        GameObject bulletPrefab = GetRandomBulletPrefab();
+
+        if (m_animator != null)
+        {
+            m_animator.SetTrigger(kickFlag ? "tKick" : "tThrow");
+        }
+
+        if (firePoint != null && bulletPrefab != null)
+        {
+            yield return new WaitForSeconds(bulletDelay);
+            if (m_owner == null || m_owner.GetIsDying())
+            {
+                m_attackCoroutine = null;
+                yield break;
+            }
+
+            GameObject bulletObject = Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);
+            m_spawnedBullets.Add(bulletObject);
+
+            MiniGhostEnemyBullet bullet = bulletObject.GetComponent<MiniGhostEnemyBullet>();
+            if (bullet != null)
+            {
+                Vector3 spawnPosition = firePoint.position;
+                Vector3 targetPosition = m_owner.GetPlayerPosition();
+                Vector3 correctedTargetPosition = GetCorrectedTargetPosition(targetPosition, spawnPosition);
+                bullet.SetTarget(correctedTargetPosition, m_bulletSpeed, m_bulletAngle);
+                bullet.SetAttackValue(m_owner.GetEnemyData().m_attack);
+            }
+        }
+
+        if (postThrowDelay > 0f)
+        {
+            yield return new WaitForSeconds(postThrowDelay);
+        }
+
+        m_attackCoroutine = null;
+        onThrowCompleted?.Invoke();
+    }
+
+    // æ”»æ’ƒã®ã‚³ãƒ«ãƒ¼ãƒãƒ³
     private IEnumerator AttackRoutine()
     {
         bool isKick = Random.Range(0, 2) == 0;
@@ -140,7 +214,7 @@ public class MiniGhostAttackState : MiniGhostState
         }
         else
         {
-            // “Š‚°‚Å‚Íw’èŠÔ‘Ò‚Á‚Ä‚©‚ç’e‚ğ¶¬‚·‚éB
+            // æŠ•ã’ã§ã¯æŒ‡å®šæ™‚é–“å¾…ã£ã¦ã‹ã‚‰å¼¾ã‚’ç”Ÿæˆã™ã‚‹ã€‚
             yield return new WaitForSeconds(m_throwBulletDelay);
             if (m_owner.GetIsDying())
             {
@@ -184,7 +258,7 @@ public class MiniGhostAttackState : MiniGhostState
         FinishAttack();
     }
 
-    // UŒ‚I—¹ˆ—
+    // æ”»æ’ƒçµ‚äº†å‡¦ç†
     private void FinishAttack()
     {
         m_attackCoroutine = null;
@@ -195,7 +269,7 @@ public class MiniGhostAttackState : MiniGhostState
         }
     }
 
-    // ƒ‰ƒ“ƒ_ƒ€‚É’e‚ÌƒvƒŒƒnƒu‚ğæ“¾‚·‚é
+    // ãƒ©ãƒ³ãƒ€ãƒ ã«å¼¾ã®ãƒ—ãƒ¬ãƒãƒ–ã‚’å–å¾—ã™ã‚‹
     private GameObject GetRandomBulletPrefab()
     {
         if (m_bulletPrefabs == null || m_bulletPrefabs.Count == 0)
@@ -207,7 +281,7 @@ public class MiniGhostAttackState : MiniGhostState
         return m_bulletPrefabs[randomIndex];
     }
 
-    // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ÉU‚èŒü‚­ƒRƒ‹[ƒ`ƒ“
+    // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®æ–¹å‘ã«æŒ¯ã‚Šå‘ãã‚³ãƒ«ãƒ¼ãƒãƒ³
     private IEnumerator TurnRoutine(bool turnToPlayer)
     {
         Vector3 playerPosition = m_owner.GetPlayerPosition();
@@ -279,13 +353,13 @@ public class MiniGhostAttackState : MiniGhostState
         }
     }
 
-    // –Ú•WˆÊ’u‚Ì‚‚³‚ğ•â³‚·‚é
+    // ç›®æ¨™ä½ç½®ã®é«˜ã•ã‚’è£œæ­£ã™ã‚‹
     private Vector3 GetCorrectedTargetPosition(Vector3 targetPosition, Vector3 spawnPosition)
     {
-        // ”­ËˆÊ’u‚©‚çŒ©‚½–Ú•WˆÊ’u‚Ì‚‚³‚Ì·
+        // ç™ºå°„ä½ç½®ã‹ã‚‰è¦‹ãŸç›®æ¨™ä½ç½®ã®é«˜ã•ã®å·®
         float heightDifference = targetPosition.y - spawnPosition.y;
 
-        // ‚‚³‚Ì·‚É‰‚¶‚Ä•â³‚·‚é
+        // é«˜ã•ã®å·®ã«å¿œã˜ã¦è£œæ­£ã™ã‚‹
         float correction = m_targetHeightOffset + heightDifference * m_heightCorrectionRate;
 
         targetPosition.y += correction;
@@ -293,7 +367,7 @@ public class MiniGhostAttackState : MiniGhostState
         return targetPosition;
     }
 
-    // ¶¬‚µ‚½’e‚ğíœ‚·‚é
+    // ç”Ÿæˆã—ãŸå¼¾ã‚’å‰Šé™¤ã™ã‚‹
     private void DestroySpawnedBullets()
     {
         foreach (GameObject bullet in m_spawnedBullets)

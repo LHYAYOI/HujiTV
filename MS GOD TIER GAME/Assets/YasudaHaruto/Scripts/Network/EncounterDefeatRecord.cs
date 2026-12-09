@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace YasudaHaruto
+{
+    // Stable gameplay identities. The reward screen can map each species to its illustration.
+    public enum ENCOUNTER_SPECIES { MINI_GHOST, CHARGING_SWARM, MAESTRO, SPIDER }
+
+    /// <summary>上画面の1プレイ分の撃破記録。結果シーンからも参照できる。</summary>
+    [RequireComponent(typeof(BattleManager))]
+    public sealed class EncounterDefeatRecord : MonoBehaviour
+    {
+        private static readonly HashSet<ENCOUNTER_SPECIES> s_defeated = new();
+        private BattleManager m_battles;
+
+        public static bool WasDefeated(ENCOUNTER_SPECIES species) => s_defeated.Contains(species);
+
+        // The main gameplay scene is loaded once per new game, including a server restart.
+        private void Awake()
+        {
+            s_defeated.Clear();
+            m_battles = GetComponent<BattleManager>();
+        }
+
+        private void OnEnable()
+        {
+            m_battles.EnemiesCleared += OnEnemiesCleared;
+            GroupLeader.SwarmDefeated += OnSwarmDefeated;
+        }
+
+        private void OnDisable()
+        {
+            m_battles.EnemiesCleared -= OnEnemiesCleared;
+            GroupLeader.SwarmDefeated -= OnSwarmDefeated;
+        }
+
+        private static void OnEnemiesCleared(IReadOnlyList<EnemyBase> participants)
+        {
+            // Objects killed early may already have finished their destruction animation.
+            // These flags are managed fields and remain readable on the captured C# instances.
+            if (participants.Count == 1 && participants[0] is ConductorGhostManager maestro && maestro.WasDefeated)
+            {
+                Record(ENCOUNTER_SPECIES.MAESTRO);
+                return;
+            }
+
+            if (participants.Count == 0)
+                return;
+            foreach (var enemy in participants)
+                if (!(enemy is MiniGhostEnemy mini) || !mini.GetIsDying())
+                    return;
+
+            Record(ENCOUNTER_SPECIES.MINI_GHOST);
+        }
+
+        private void OnSwarmDefeated(GroupLeader leader)
+        {
+            if (leader.gameObject.scene == gameObject.scene)
+                Record(ENCOUNTER_SPECIES.CHARGING_SWARM);
+        }
+
+        // Bound to SpiderController.m_onDeadFinished on the normal route.
+        public void RecordSpiderDefeat() => Record(ENCOUNTER_SPECIES.SPIDER);
+
+        internal static void Record(ENCOUNTER_SPECIES species)
+        {
+            if (s_defeated.Add(species))
+                Debug.Log($"Encounter defeated: {species}");
+        }
+    }
+}
