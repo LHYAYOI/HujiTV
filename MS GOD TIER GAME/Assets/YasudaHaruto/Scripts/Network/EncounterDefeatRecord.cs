@@ -25,13 +25,13 @@ namespace YasudaHaruto
         private void OnEnable()
         {
             m_battles.EnemiesCleared += OnEnemiesCleared;
-            GroupLeader.SwarmDefeated += OnSwarmDefeated;
+            //GroupLeader.SwarmDefeated += OnSwarmDefeated;
         }
 
         private void OnDisable()
         {
             m_battles.EnemiesCleared -= OnEnemiesCleared;
-            GroupLeader.SwarmDefeated -= OnSwarmDefeated;
+            //GroupLeader.SwarmDefeated -= OnSwarmDefeated;
         }
 
         private static void OnEnemiesCleared(IReadOnlyList<EnemyBase> participants)
