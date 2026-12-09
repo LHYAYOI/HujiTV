@@ -137,7 +137,7 @@ Material:
     - _ClearCoatSmoothness: 0
     - _ColorPreservation: 0
     - _ControlEnabled: 0
-    - _CoreAlpha: 0.35
+    - _CoreAlpha: 0.5
     - _Cull: 2
     - _Cutoff: 0.5
     - _DeepSoftness: 0.035
@@ -160,7 +160,7 @@ Material:
     - _FaceSDFEnabled: 0
     - _GhostGlowEnabled: 1
     - _GhostGlowFalloff: 0.32
-    - _GhostGlowWidth: 0.022
+    - _GhostGlowWidth: 0.01
     - _GhostRimPower: 3
     - _GlossMapScale: 0
     - _Glossiness: 0
@@ -199,7 +199,7 @@ Material:
     - _RimEnabled: 1
     - _RimLightAlignment: 0
     - _RimPower: 5.45
-    - _RimStrength: 1.961
+    - _RimStrength: 0.3
     - _Roughness: 0.5
     - _SSAOReceive: 1
     - _ShadeMode: 0
@@ -239,8 +239,8 @@ Material:
     - _EmissionColor: {r: 0.3915094, g: 1, b: 0.7341048, a: 1}
     - _FaceForward: {r: 0, g: 0, b: 1, a: 0}
     - _FaceRight: {r: 1, g: 0, b: 0, a: 0}
-    - _GhostGlowColor: {r: 0, g: 0.1250277, b: 1.5920174, a: 1}
-    - _GhostRimColor: {r: 0.084326744, g: 0, b: 2, a: 1}
+    - _GhostGlowColor: {r: 0, g: 0.08318914, b: 1.0592737, a: 1}
+    - _GhostRimColor: {r: 0.04466255, g: 0, b: 1.0592737, a: 1}
     - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 0, g: 0.0031387806, b: 1, a: 1}
     - _ShadowColor: {r: 0.62, g: 0.56999993, b: 0.72, a: 1}

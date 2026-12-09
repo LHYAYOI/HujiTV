@@ -43,6 +43,9 @@ public class MiniGhostEnemy : SplineMoveEnemy
     [Header("効く魔法の種類")]
     [SerializeField] private MAGIC_TYPE m_effectiveMagicType = MAGIC_TYPE.NONE;
 
+    [Header("振り向き時のびっくりマーク演出")]
+    [SerializeField] private DetectedAlertEffect m_detectedAlertEffect;
+
     private MiniGhostIdleState m_idleState;     // 待機ステート
     private MiniGhostSpawnState m_spawnState;   // 出現ステート
     private MiniGhostMoveState m_moveState;     // 移動ステート
@@ -95,6 +98,10 @@ public class MiniGhostEnemy : SplineMoveEnemy
         }
 
         m_isInitialized = true;
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
+        }
         ResolveStateComponents();
         InitializeStateComponents();
         ChangeState(MINI_GHOST_STATE_TYPE.SPAWN);
@@ -611,6 +618,16 @@ public class MiniGhostEnemy : SplineMoveEnemy
         m_keepBulletsOnDyingFlag = true;
         m_skipDeadAnimationOnDyingFlag = true;
         m_onVanishCompleted = onCompleted;
+
+        // 振り向き開始タイミングで頭上のびっくりマーク演出を再生する
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
+        }
+        if (m_detectedAlertEffect != null)
+        {
+            m_detectedAlertEffect.PlayDetectedAlerts();
+        }
 
         if (m_targetableObject != null)
         {
