@@ -70,14 +70,14 @@ MonoBehaviour:
   m_text: "<sprite name=\"WaterDamage_00\">\u306F\u5ACC\u3060"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 51fb504a83b2f71498d2ba030bb51281, type: 2}
-  m_sharedMaterial: {fileID: -7620758955441790178, guid: 51fb504a83b2f71498d2ba030bb51281, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: e9a4c2b8f5d1473a9b6e2d4c8a1f5032, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
-    rgba: 16777215
-  m_fontColor: {r: 1, g: 1, b: 1, a: 0}
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -118,7 +118,7 @@ MonoBehaviour:
   parentLinkedComponent: {fileID: 0}
   m_enableKerning: 0
   m_ActiveFontFeatures: 6e72656b
-  m_enableExtraPadding: 0
+  m_enableExtraPadding: 1
   checkPaddingRequired: 0
   m_isRichText: 1
   m_EmojiFallbackSupport: 1
