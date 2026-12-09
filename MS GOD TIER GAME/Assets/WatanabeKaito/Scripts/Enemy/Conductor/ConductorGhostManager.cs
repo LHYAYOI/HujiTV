@@ -31,6 +31,10 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
 
     private bool m_battleEndFlag = false; // 戦闘終了フラグ
 
+    private bool m_wasDefeatedFlag = false; // 撃破完了フラグ
+
+    public bool WasDefeated => m_wasDefeatedFlag;
+
     protected override void Awake()
     {
         base.Awake();
@@ -120,6 +124,7 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
         }
 
         m_battleEndFlag = true;
+        m_wasDefeatedFlag = true;
 
         if (m_activeEnemyManager != null)
         {
