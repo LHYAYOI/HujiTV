@@ -1,0 +1,503 @@
+//-----------------------------------------------
+// OyoguSwarmPatrolRoute.cs
+// 制作日：2026/12/07
+// 概要：SplineContainer の巡回経路に沿って OyoguSwarmGhostA〜E を等速ループ巡回させるコンポーネント
+//-----------------------------------------------
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Splines;
+
+[RequireComponent(typeof(SplineContainer))]
+public class OyoguSwarmPatrolRoute : MonoBehaviour
+{
+    private const int DISTANCE_TABLE_SAMPLE_COUNT = 256;
+    private const int GIZMO_SAMPLE_COUNT = 96;
+    private const int GIZMO_ARROW_COUNT = 4;
+
+    private class PatrolGhostEntry
+    {
+        public OyoguSwarmGhost Ghost;
+        public float CurrentDistance;
+        public float Speed;
+        public float LateralOffset;
+        public float VerticalOffset;
+        public float BobPhase;
+        public float RollAngle;
+    }
+
+    [Header("巡回経路")]
+    [Tooltip("巡回に使用する SplineContainer（未設定時は同一 GameObject から自動取得）")]
+    [SerializeField] private SplineContainer m_patrolSpline;
+
+    [Header("出現させるオバケ設定（OyoguSwarmGhostA〜E）")]
+    [SerializeField] private List<OyoguSwarmGhost> m_ghostPrefabs = new List<OyoguSwarmGhost>();
+
+    [Tooltip("この巡回経路に出現させるオバケの数")]
+    [SerializeField, Min(0)] private int m_ghostCount = 12;
+
+    [Header("移動速度・方向設定")]
+    [Tooltip("この巡回経路の基本移動速度（m/s）")]
+    [SerializeField, Min(0.1f)] private float m_moveSpeed = 3.5f;
+
+    [Tooltip("個体ごとの移動速度のランダム揺らぎ（±m/s。0で全員同一速度）")]
+    [SerializeField, Min(0f)] private float m_speedJitter = 0.0f;
+
+    [Tooltip("進行方向を反転するか")]
+    [SerializeField] private bool m_reverseDirectionFlag = false;
+
+    [Tooltip("進行方向への旋回追従速度（度/秒）")]
+    [SerializeField, Min(30f)] private float m_turnFollowSpeed = 360f;
+
+    [Tooltip("モデルの向き補正（オイラー角）")]
+    [SerializeField] private Vector3 m_rotationOffset = Vector3.zero;
+
+    [Header("並び方・泳ぎのばらつき設定")]
+    [Tooltip("等間隔配置に対する前後距離のランダム揺らぎ（±m）")]
+    [SerializeField, Min(0f)] private float m_positionSpacingJitter = 0.6f;
+
+    [Tooltip("経路中心からの左右ばらつき幅（±m）")]
+    [SerializeField, Min(0f)] private float m_lateralSpread = 0.45f;
+
+    [Tooltip("経路中心からの上下ばらつき幅（±m）")]
+    [SerializeField, Min(0f)] private float m_verticalSpread = 0.35f;
+
+    [Tooltip("泳ぎの上下ふわふわ振幅（m）")]
+    [SerializeField, Min(0f)] private float m_bobAmplitude = 0.16f;
+
+    [Tooltip("泳ぎの上下ふわふわ周波数（Hz）")]
+    [SerializeField, Min(0f)] private float m_bobFrequency = 0.7f;
+
+    [Tooltip("泳ぎ時のZ軸傾き揺らぎ（±度）")]
+    [SerializeField, Range(0f, 45f)] private float m_rollAngleMax = 12f;
+
+    [Tooltip("個体スケールのランダム倍率（X=最小, Y=最大）")]
+    [SerializeField] private Vector2 m_scaleRange = new Vector2(0.88f, 1.12f);
+
+    [Header("開始タイミング・軽量化設定")]
+    [Tooltip("Start() で自動出現して巡回を開始するか（OFF時は外部から StartPatrol() で開始）")]
+    [SerializeField] private bool m_spawnOnStartFlag = true;
+
+    [Tooltip("生成した巡回オバケのみ影の投影・受影をOFFにして負荷を軽減するか")]
+    [SerializeField] private bool m_disableShadowsOnSpawnedGhostsFlag = true;
+
+    [Header("Scene View ギズモ表示")]
+    [SerializeField] private bool m_drawGizmosFlag = true;
+    [SerializeField] private Color m_gizmoColor = new Color(1.0f, 0.12f, 0.12f, 0.95f);
+
+    private readonly List<PatrolGhostEntry> m_entries = new List<PatrolGhostEntry>();
+    private Vector3[] m_samplePositions;
+    private float[] m_distanceTable;
+    private float m_totalLength = 0f;
+    private bool m_isPatrollingFlag = false;
+
+    public int GhostCount => m_ghostCount;
+    public float MoveSpeed => m_moveSpeed;
+    public bool IsPatrollingFlag => m_isPatrollingFlag;
+
+    private void Awake()
+    {
+        if (m_patrolSpline == null)
+        {
+            m_patrolSpline = GetComponent<SplineContainer>();
+        }
+    }
+
+    private void Start()
+    {
+        if (m_spawnOnStartFlag)
+        {
+            StartPatrol();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        ClearPatrolGhosts();
+    }
+
+    private void Update()
+    {
+        if (!m_isPatrollingFlag || m_patrolSpline == null || m_totalLength <= 0.001f)
+        {
+            return;
+        }
+
+        float deltaTime = Time.deltaTime;
+        float directionSign = m_reverseDirectionFlag ? -1f : 1f;
+        float timeNow = Time.time;
+
+        for (int i = m_entries.Count - 1; i >= 0; i--)
+        {
+            PatrolGhostEntry entry = m_entries[i];
+            if (entry.Ghost == null)
+            {
+                m_entries.RemoveAt(i);
+                continue;
+            }
+
+            entry.CurrentDistance = WrapDistance(entry.CurrentDistance + entry.Speed * directionSign * deltaTime);
+            UpdateEntryTransform(entry, timeNow, deltaTime, false);
+        }
+    }
+
+    // 巡回を開始する（未生成なら個体群を生成）
+    public void StartPatrol()
+    {
+        if (m_patrolSpline == null)
+        {
+            m_patrolSpline = GetComponent<SplineContainer>();
+        }
+
+        if (m_patrolSpline == null || m_patrolSpline.Spline == null || m_patrolSpline.Spline.Count < 2)
+        {
+            Debug.LogWarning("[OyoguSwarmPatrolRoute] 有効な SplineContainer が設定されていません。", this);
+            return;
+        }
+
+        RebuildDistanceTable();
+        if (m_totalLength <= 0.001f)
+        {
+            return;
+        }
+
+        if (m_entries.Count == 0 && m_ghostCount > 0)
+        {
+            SpawnPatrolGhosts();
+        }
+
+        m_isPatrollingFlag = true;
+    }
+
+    // HitReceiverController 等の UnityEvent から巡回開始するための受け口
+    public void StartPatrolOnHit(HitData hitData)
+    {
+        StartPatrol();
+    }
+
+    // 巡回を停止する（必要に応じて生成済み個体を削除）
+    public void StopPatrol(bool clearGhostsFlag = false)
+    {
+        m_isPatrollingFlag = false;
+        if (clearGhostsFlag)
+        {
+            ClearPatrolGhosts();
+        }
+    }
+
+    // 巡回中のオバケをすべて削除する
+    public void ClearPatrolGhosts()
+    {
+        for (int i = 0; i < m_entries.Count; i++)
+        {
+            if (m_entries[i].Ghost != null)
+            {
+                Destroy(m_entries[i].Ghost.gameObject);
+            }
+        }
+
+        m_entries.Clear();
+        m_isPatrollingFlag = false;
+    }
+
+    // 実行時にこの経路の移動速度を変更する
+    public void SetMoveSpeed(float newSpeed)
+    {
+        m_moveSpeed = Mathf.Max(0.1f, newSpeed);
+        for (int i = 0; i < m_entries.Count; i++)
+        {
+            m_entries[i].Speed = ResolveIndividualSpeed();
+        }
+    }
+
+    // 実行時にこの経路のオバケ数を変更して再配置する
+    public void SetGhostCount(int newCount)
+    {
+        m_ghostCount = Mathf.Max(0, newCount);
+        if (m_isPatrollingFlag)
+        {
+            ClearPatrolGhosts();
+            StartPatrol();
+        }
+    }
+
+    private void SpawnPatrolGhosts()
+    {
+        List<OyoguSwarmGhost> validPrefabs = CollectValidPrefabs();
+        if (validPrefabs.Count == 0)
+        {
+            Debug.LogWarning("[OyoguSwarmPatrolRoute] OyoguSwarmGhost Prefab リストが空です。", this);
+            return;
+        }
+
+        float baseStep = m_totalLength / Mathf.Max(1, m_ghostCount);
+        float maxJitter = Mathf.Min(m_positionSpacingJitter, baseStep * 0.45f);
+        float minScale = Mathf.Max(0.1f, Mathf.Min(m_scaleRange.x, m_scaleRange.y));
+        float maxScale = Mathf.Max(minScale, Mathf.Max(m_scaleRange.x, m_scaleRange.y));
+        float timeNow = Time.time;
+
+        for (int i = 0; i < m_ghostCount; i++)
+        {
+            OyoguSwarmGhost prefab = validPrefabs[Random.Range(0, validPrefabs.Count)];
+            OyoguSwarmGhost ghost = Instantiate(prefab, transform);
+
+            float scaleMul = Random.Range(minScale, maxScale);
+            ghost.transform.localScale *= scaleMul;
+
+            if (m_disableShadowsOnSpawnedGhostsFlag)
+            {
+                DisableShadowsOnInstance(ghost.gameObject);
+            }
+
+            RandomizeSwimAnimationPhase(ghost.gameObject);
+
+            float jitter = maxJitter > 0f ? Random.Range(-maxJitter, maxJitter) : 0f;
+            float startDistance = WrapDistance(baseStep * i + jitter);
+
+            PatrolGhostEntry entry = new PatrolGhostEntry
+            {
+                Ghost = ghost,
+                CurrentDistance = startDistance,
+                Speed = ResolveIndividualSpeed(),
+                LateralOffset = m_lateralSpread > 0f ? Random.Range(-m_lateralSpread, m_lateralSpread) : 0f,
+                VerticalOffset = m_verticalSpread > 0f ? Random.Range(-m_verticalSpread, m_verticalSpread) : 0f,
+                BobPhase = Random.Range(0f, Mathf.PI * 2f),
+                RollAngle = m_rollAngleMax > 0f ? Random.Range(-m_rollAngleMax, m_rollAngleMax) : 0f
+            };
+
+            UpdateEntryTransform(entry, timeNow, 0f, true);
+            m_entries.Add(entry);
+        }
+    }
+
+    private void UpdateEntryTransform(PatrolGhostEntry entry, float timeNow, float deltaTime, bool immediateRotationFlag)
+    {
+        float t = GetNormalizedTFromDistance(entry.CurrentDistance);
+        Vector3 splinePosition = m_patrolSpline.EvaluatePosition(t);
+        Vector3 tangent = m_patrolSpline.EvaluateTangent(t);
+
+        if (m_reverseDirectionFlag)
+        {
+            tangent = -tangent;
+        }
+
+        Vector3 forward = tangent.sqrMagnitude > 0.0001f ? tangent.normalized : entry.Ghost.transform.forward;
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        if (right.sqrMagnitude <= 0.0001f)
+        {
+            right = Vector3.right;
+        }
+        else
+        {
+            right.Normalize();
+        }
+
+        float bobY = m_bobAmplitude > 0f && m_bobFrequency > 0f
+            ? Mathf.Sin(timeNow * m_bobFrequency * Mathf.PI * 2f + entry.BobPhase) * m_bobAmplitude
+            : 0f;
+
+        Vector3 targetPosition = splinePosition
+            + right * entry.LateralOffset
+            + Vector3.up * (entry.VerticalOffset + bobY);
+
+        entry.Ghost.transform.position = targetPosition;
+
+        Quaternion lookRotation = Quaternion.LookRotation(forward, Vector3.up);
+        Quaternion targetRotation = lookRotation
+            * Quaternion.Euler(m_rotationOffset)
+            * Quaternion.Euler(0f, 0f, entry.RollAngle);
+
+        if (immediateRotationFlag || deltaTime <= 0f)
+        {
+            entry.Ghost.transform.rotation = targetRotation;
+        }
+        else
+        {
+            entry.Ghost.transform.rotation = Quaternion.RotateTowards(
+                entry.Ghost.transform.rotation,
+                targetRotation,
+                m_turnFollowSpeed * deltaTime);
+        }
+    }
+
+    private void RebuildDistanceTable()
+    {
+        m_samplePositions = new Vector3[DISTANCE_TABLE_SAMPLE_COUNT + 1];
+        m_distanceTable = new float[DISTANCE_TABLE_SAMPLE_COUNT + 1];
+        m_totalLength = 0f;
+
+        for (int i = 0; i <= DISTANCE_TABLE_SAMPLE_COUNT; i++)
+        {
+            float t = i / (float)DISTANCE_TABLE_SAMPLE_COUNT;
+            m_samplePositions[i] = m_patrolSpline.EvaluatePosition(t);
+
+            if (i > 0)
+            {
+                m_totalLength += Vector3.Distance(m_samplePositions[i - 1], m_samplePositions[i]);
+            }
+
+            m_distanceTable[i] = m_totalLength;
+        }
+    }
+
+    private float GetNormalizedTFromDistance(float distance)
+    {
+        if (m_distanceTable == null || m_totalLength <= 0.001f)
+        {
+            return 0f;
+        }
+
+        float clamped = Mathf.Clamp(distance, 0f, m_totalLength);
+        int low = 0;
+        int high = DISTANCE_TABLE_SAMPLE_COUNT;
+
+        while (low < high)
+        {
+            int mid = (low + high) / 2;
+            if (m_distanceTable[mid] < clamped)
+            {
+                low = mid + 1;
+            }
+            else
+            {
+                high = mid;
+            }
+        }
+
+        int upperIndex = low;
+        int lowerIndex = Mathf.Max(0, upperIndex - 1);
+        float segmentLength = m_distanceTable[upperIndex] - m_distanceTable[lowerIndex];
+        float ratio = segmentLength > 0.0001f
+            ? (clamped - m_distanceTable[lowerIndex]) / segmentLength
+            : 0f;
+
+        float lowerT = lowerIndex / (float)DISTANCE_TABLE_SAMPLE_COUNT;
+        float upperT = upperIndex / (float)DISTANCE_TABLE_SAMPLE_COUNT;
+        return Mathf.Lerp(lowerT, upperT, ratio);
+    }
+
+    private float WrapDistance(float distance)
+    {
+        if (m_totalLength <= 0.001f)
+        {
+            return 0f;
+        }
+
+        float wrapped = distance % m_totalLength;
+        if (wrapped < 0f)
+        {
+            wrapped += m_totalLength;
+        }
+
+        return wrapped;
+    }
+
+    private float ResolveIndividualSpeed()
+    {
+        float jitter = m_speedJitter > 0f ? Random.Range(-m_speedJitter, m_speedJitter) : 0f;
+        return Mathf.Max(0.1f, m_moveSpeed + jitter);
+    }
+
+    private List<OyoguSwarmGhost> CollectValidPrefabs()
+    {
+        List<OyoguSwarmGhost> validList = new List<OyoguSwarmGhost>();
+        if (m_ghostPrefabs == null)
+        {
+            return validList;
+        }
+
+        for (int i = 0; i < m_ghostPrefabs.Count; i++)
+        {
+            if (m_ghostPrefabs[i] != null)
+            {
+                validList.Add(m_ghostPrefabs[i]);
+            }
+        }
+
+        return validList;
+    }
+
+    private static void DisableShadowsOnInstance(GameObject ghostObject)
+    {
+        Renderer[] renderers = ghostObject.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].shadowCastingMode = ShadowCastingMode.Off;
+            renderers[i].receiveShadows = false;
+        }
+    }
+
+    private static void RandomizeSwimAnimationPhase(GameObject ghostObject)
+    {
+        Animator animator = ghostObject.GetComponent<Animator>();
+        if (animator == null)
+        {
+            animator = ghostObject.GetComponentInChildren<Animator>();
+        }
+
+        if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null)
+        {
+            AnimatorStateInfo stateInfo = animator.GetCurrentAnimatorStateInfo(0);
+            animator.Play(stateInfo.fullPathHash, 0, Random.value);
+        }
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (!m_drawGizmosFlag)
+        {
+            return;
+        }
+
+        SplineContainer spline = m_patrolSpline != null ? m_patrolSpline : GetComponent<SplineContainer>();
+        if (spline == null || spline.Spline == null || spline.Spline.Count < 2)
+        {
+            return;
+        }
+
+        Gizmos.color = m_gizmoColor;
+
+        Vector3 prevPoint = spline.EvaluatePosition(0f);
+        for (int i = 1; i <= GIZMO_SAMPLE_COUNT; i++)
+        {
+            float t = i / (float)GIZMO_SAMPLE_COUNT;
+            Vector3 currPoint = spline.EvaluatePosition(t);
+            Gizmos.DrawLine(prevPoint, currPoint);
+            prevPoint = currPoint;
+        }
+
+        // 進行方向が判別しやすいように矢印を描画
+        for (int i = 0; i < GIZMO_ARROW_COUNT; i++)
+        {
+            float t = (i + 0.25f) / GIZMO_ARROW_COUNT;
+            Vector3 pos = spline.EvaluatePosition(t);
+            Vector3 tangent = spline.EvaluateTangent(t);
+            if (m_reverseDirectionFlag)
+            {
+                tangent = -tangent;
+            }
+
+            if (tangent.sqrMagnitude <= 0.0001f)
+            {
+                continue;
+            }
+
+            Vector3 dir = tangent.normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, dir);
+            if (side.sqrMagnitude <= 0.0001f)
+            {
+                side = Vector3.right;
+            }
+            else
+            {
+                side.Normalize();
+            }
+
+            const float ARROW_LENGTH = 1.2f;
+            const float ARROW_HALF_WIDTH = 0.55f;
+            Vector3 backPos = pos - dir * ARROW_LENGTH;
+            Gizmos.DrawLine(pos, backPos + side * ARROW_HALF_WIDTH);
+            Gizmos.DrawLine(pos, backPos - side * ARROW_HALF_WIDTH);
+        }
+    }
+}
