@@ -1,5 +1,21 @@
 # Project Status
 
+## 2026-12-09　統合シーンの被弾に垂れる墨を接続
+
+- 本人の了承を得て PlayerController.TakeDamage に DamageTaken 通知を追加。Yasuda_Swarm_GameScene の BattleManager に設定した BookDrippingInk が被弾ごとに乗車画面へ5秒間表示し、同じ一時汚れを接続中の本へ送信する。連続被弾は最後の着弾から演出を再生する。
+- Unityの検証コピーで寝室2戦・廊下を時間切れまで走行。ミニお化けの投擲5回と群れの突進1回の被弾、乗車画面の墨8枚の表示と解除、ローカルの本クライアントで通知6回を確認（Logs/ThreeDoors/SwarmDamageCheck.txt）。実機タブレットでの表示は未確認。
+
+## 2026-12-09　統合シーンの寝室・廊下のラフネス比較
+
+- Yasuda_Swarm_GameScene の BedRoom・Hallway 配下の17レンダラーに Materials/SwarmBuilding の9材質を割り当てた。元のMetalness画像のRGBを保持し、アルファに255－Roughnessを格納。URP/LitのSmoothnessは1、参照元はMetallic Mapのアルファ。全9枚で元画像と画素単位で照合し、Yasuda_GameScene と VsSwarmGhostScene から専用材質への参照がないことを確認。
+- Unityで保存・再読込後、同じ乗車フレームを左に修正前、右に修正後として収録。寝室先頭から廊下59 mまで、約2分9秒（1600×450、20 fps、音声なし）。Logs/ThreeDoors/SwarmRough.mp4、比較静止画 SwarmRough-comparison.jpg。
+
+## 2026-12-09　Watanabe版の寝室・廊下を統合した別シーン
+
+- Scenes/Yasuda_Swarm_GameScene.unity を追加。Yasuda_GameScene をベースに、VsSwarmGhostScene の寝室・廊下の配置、スプライン、敵の出現位置、見つかった際の反撃、ページ報酬と群れ戦を移した。開始は寝室の先頭、廊下の次はYasuda版の3ドア分岐。スポーン番号はYasuda側に合わせ、Watanabe版の寝室2体目を8、廊下の群れを7に割り当てた。
+- Unity検証コピーで寝室のステルス戦2回、廊下の群れの発見・突進・戦闘終了、同じワゴンで Sp_Bunki 到達を確認（Logs/ThreeDoors/SwarmRoute.txt）。シャンデリア撃破ルートと分岐以降は今回の通し確認の対象外。
+- 寝室・廊下の有効なレンダラーで使用しているマテリアルのうち、対応する Roughness PNG を特定した9材質を確認。いずれもSmoothnessに利用するテクスチャのアルファが全面255で、デザイナー画像の値を反映していない。床0.842、天井0.14、壁0.5、窓0などの設定値で一様。材質の変更はしていない。対応表は Logs/ThreeDoors/Swarm-roughness.tsv。
+
 ## 2026-12-09　階段のステルスボスの登場と開眼
 
 - Yasuda_GameScene の Floating Portrait を額縁ごと1.18倍にした。肖像画の前の暖色の点光源が上昇時に強まり、下の霧へ戻ると弱まる。乗客のランタンとボスの発見判定は従来どおり。
