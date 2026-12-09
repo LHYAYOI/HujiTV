@@ -31,9 +31,9 @@ Star - retreat destination と Attack point が壁の移動範囲。Spiral door 
 攻撃クリップを更新したら、汚れの発生時刻 Impact Delay を腕の着地に合わせ直す。
 
 ■ Yasuda_GameScene の分岐
-指揮者戦の先で、第1はカギの小部屋用、第2は壁オバケ、第3は踊り場。分岐だけ試したい場合は StageSpline の開始レールに Sp_Bunki を指定する。分岐で停車してから既存の選択操作（PCデバッグなら数字の2）で壁の廊下に進む。
+指揮者戦の先で、第1はカギの小部屋用、第2は壁オバケ、第3は踊り場。現在の直接再生は Sp_Bunki から開始する。分岐で本の「開ける」を描き、行きたい扉を狙って放す。乗車視点では右が第1、中央が第2、左が第3。PCの数字キー1～3でも選べる。選んだ扉が開いてからワゴンが出発する。
 本編の配置は StageSpline (2) / Room4_Odoriba / WallBranchRoom。部屋本体は Data/WallRoom/WallBranchRoom.prefab にあり、専用シーンから取り出した時点の形状・配置を持つ。配置や扉の変更を本編に反映する場合はこのPrefabを編集する。敵の進行や演出のスクリプトは専用シーンと共通。
-第2の進入レール Sp_Bunki_Door2 (1) の SwitchPoint が部屋の Wagon route の始点につなぐ。WallRoomBranch は第2選択時だけ部屋を表示し、同じ場所にある他の部屋や切替判定を無効にする。第2の進入レール自体は有効に保つ。RideのCartとCameraには本編の参照を設定し、Start Hereはオフ。ワゴンは出口の扉を抜けた先のレール終端まで進む。
+中央扉の Sp_Bunki_Door2 の SwitchPoint が、扉の軸に合わせた WallBranchRoom の Wagon route に直結する。WallRoomBranch の Routes で、各ドアの行先スプライン、扉のアニメーション、部屋と進入レールを指定する。選択時に部屋を配置してから扉を開き、通過中は位置を固定する。RideのCartとCameraには本編の参照を設定し、Start Hereはオフ。ワゴンは出口の扉を抜けた先のレール終端まで進む。
 
 ■ 複製元
 Assets/WatanabeKaito/Scenes/CrushingWallEnemyScene.unity、Prefabs/Enemy/CrushingWall/CrushingWallEnemy.prefab。
