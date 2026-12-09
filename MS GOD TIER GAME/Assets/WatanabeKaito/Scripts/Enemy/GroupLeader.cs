@@ -49,6 +49,8 @@ public class GroupLeader : MonoBehaviour
 
     public event System.Action OnAllGhostsDefeated;
 
+    public static event System.Action<GroupLeader> SwarmDefeated;
+
     public bool IsDeadFlag => m_isDead;
 
     public bool IsChargingFlag => m_isChargingFlag;
@@ -357,7 +359,15 @@ public class GroupLeader : MonoBehaviour
             return;
         }
 
+        bool firstDefeatFlag = m_activeSwarmGhostList.Count > 0
+            && (!m_isSpawningFlag || m_activeSwarmGhostList.Count == m_spawnCount);
+
         m_isDead = true;
+
+        if (firstDefeatFlag)
+        {
+            SwarmDefeated?.Invoke(this);
+        }
 
         if (m_spawnCoroutine != null)
         {

@@ -3,6 +3,7 @@
 public class PlayerController : MonoBehaviour
 {
     public static PlayerController Instance { get; private set; }
+    public event System.Action DamageTaken;
 
     [SerializeField] private MagicBulletManager m_bulletManager;
     [SerializeField] private MagicDatabase m_magicDatabase;
@@ -122,6 +123,7 @@ public class PlayerController : MonoBehaviour
         }
 
         //ダメージエフェクト
+        DamageTaken?.Invoke();
         m_screenEffectManager.DoDamageScreen();
 
         //シェイク

@@ -4,445 +4,686 @@ using UnityEngine;
 
 public class ConductorGhost : MonoBehaviour
 {
-    [Header("ã‚Ìˆø‚«o‚µ‚ÌTargetable")]
+    [Header("å·¦ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®Targetable")]
     [SerializeField] private TargetableObject m_upperDrawerTargetable;
 
-    [Header("‰º‚Ìˆø‚«o‚µ‚ÌTargetable")]
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®Targetable")]
+    [SerializeField] private TargetableObject m_rightUpperDrawerTargetable;
+
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸‹ã®å¼•ãå‡ºã—ã®Targetable")]
     [SerializeField] private TargetableObject m_lowerDrawerTargetable;
 
-    [Header("ŒQ‚ê‚¨‰»‚¯‚Ìƒ}ƒl[ƒWƒƒ[")]
+    [Header("ç¾¤ã‚ŒãŠåŒ–ã‘ã®ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼")]
     [SerializeField] private SwarmGhostManager m_swarmGhostManager;
 
-    [Header("‰E‚Ìƒ^ƒ“ƒX")]
+    [Header("å³ã®ã‚¿ãƒ³ã‚¹")]
     [SerializeField] private ChestShaker n_rightChestShaker;
 
-    [Header("¶‚Ìƒ^ƒ“ƒX")]
+    [Header("å·¦ã®ã‚¿ãƒ³ã‚¹")]
     [SerializeField] private ChestShaker n_leftChestShaker;
 
-    [Header("ƒAƒjƒ[ƒ^[")]
+    [Header("ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚¿ãƒ¼")]
     [SerializeField] private Animator m_animator;
 
-    [Header("ƒJƒƒ‰‚ğŒü‚­‚‚³‚Ì•â³")]
+    [Header("ã‚«ãƒ¡ãƒ©ã‚’å‘ãé«˜ã•ã®è£œæ­£")]
     [SerializeField] private float m_cameraHeightOffset = 1.5f;
 
-    [Header("–ˆƒtƒŒ[ƒ€ƒvƒŒƒCƒ„[‚ÉŒü‚­Šp“x")]
+    [Header("æ¯ãƒ•ãƒ¬ãƒ¼ãƒ å›è»¢ã™ã‚‹è§’åº¦")]
     [SerializeField] private float m_turnSpeed = 60f;
 
-    [Header("ã‚Ìˆø‚«o‚µ")]
+    [Header("å‡ºç¾æ™‚ã«å‘ãå³ã‚¿ãƒ³ã‚¹æ–¹å‘ã®ã‚¿ãƒ¼ã‚²ãƒƒãƒˆï¼ˆæœªè¨­å®šæ™‚ã¯å³ã‚¿ãƒ³ã‚¹ã‚’ä½¿ç”¨ï¼‰")]
+    [SerializeField] private Transform m_rightChestLookTarget;
+
+    [Header("å·¦ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—")]
     [SerializeField] private ChestDrawer m_upperChestDrawer;
 
-    [Header("ã‚Ìˆø‚«o‚µ‚Ì‰B‚ê‚éˆÊ’u")]
+    [Header("å·¦ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®éš ã‚Œã‚‹ä½ç½®")]
     [SerializeField] private Transform m_upperHidePosition;
 
-    [Header("‰º‚Ìˆø‚«o‚µ")]
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—")]
+    [SerializeField] private ChestDrawer m_rightUpperChestDrawer;
+
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸Šã®å¼•ãå‡ºã—ã®æ¹§ãå‡ºã—ä½ç½®")]
+    [SerializeField] private Transform m_rightUpperEmergePosition;
+
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸‹ã®å¼•ãå‡ºã—")]
     [SerializeField] private ChestDrawer m_lowerChestDrawer;
 
-    [Header("‰º‚Ìˆø‚«o‚µ‚Ì‰B‚ê‚éˆÊ’u")]
+    [Header("å³ã‚¿ãƒ³ã‚¹ä¸‹ã®å¼•ãå‡ºã—ã®éš ã‚Œã‚‹ä½ç½®ï¼ˆæ¹§ãå‡ºã—ä½ç½®å…¼ç”¨ï¼‰")]
     [SerializeField] private Transform m_lowerHidePosition;
 
-    [Header("o‚Ä‚«‚½‚©‚ç‰B‚ê‚é‚Ü‚Å‚ÌƒfƒBƒŒƒC")]
+    [Header("å‡ºã¦ãã¦ã‹ã‚‰éš ã‚Œã‚‹ã¾ã§ã®ãƒ‡ã‚£ãƒ¬ã‚¤")]
     [SerializeField] private float m_hideDelay = 1.0f;
 
-    [Header("Šg‘å‚É‚©‚©‚éŠÔi•bj")]
+    [Header("æ‹¡å¤§ã«ã‹ã‹ã‚‹æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_expandDuration = 1.0f;
 
-    [Header("k¬‚É‚©‚©‚éŠÔi•bj")]
+    [Header("ç¸®å°ã«ã‹ã‹ã‚‹æ™‚é–“ï¼ˆç§’ï¼‰")]
     [SerializeField] private float m_shrinkDuration = 0.5f;
 
-    [Header("ŒQ‚ê‚¨‰»‚¯‚ğŒÄ‚Ño‚·ŠÔŠu")]
-    [SerializeField] private float m_callMiniGhostInterval = 10.0f;
+    private Vector3 m_originalScale = Vector3.one; // å…ƒã®ã‚¹ã‚±ãƒ¼ãƒ«
 
-    private bool m_callMiniGhostFlag = false; // ŒQ‚ê‚¨‰»‚¯‚ğŒÄ‚Ño‚·ƒtƒ‰ƒO
+    private GameObject m_visualObject; // è¦‹ãŸç›®ãƒ«ãƒ¼ãƒˆã®GameObject
 
-    private float m_callMiniGhostTimer = 0.0f; // ŒQ‚ê‚¨‰»‚¯‚ğŒÄ‚Ño‚·ƒ^ƒCƒ}[
+    private Renderer[] m_renderers; // è‡ªèº«ã®æç”»ã‚³ãƒ³ãƒãƒ¼ãƒãƒ³ãƒˆä¸€è¦§
 
-    private Vector3 m_originalScale; // Œ³‚ÌƒXƒP[ƒ‹
+    private bool m_initializedFlag = false; // åˆæœŸåŒ–æ¸ˆã¿ãƒ•ãƒ©ã‚°
 
-    private Vector3 m_originalRotation; // Œ³‚Ì‰ñ“]
+    private bool m_battleStartRequestedFlag = false; // æˆ¦é—˜é–‹å§‹å‡¦ç†ãŒå‘¼ã°ã‚ŒãŸã‹ã©ã†ã‹
 
-    private bool m_isUpperVisibleFlag = false;   // ã‚É‚Ép‚ğŒ»‚í‚µ‚Ä‚¢‚é‚©‚Ç‚¤‚©
+    private bool m_isUpperVisibleFlag = false;   // å·¦ã®ä¸Šæ®µã«å§¿ã‚’ç¾ã‚ã—ã¦ã„ã‚‹ã‹ã©ã†ã‹
 
-    private bool m_isLowerVisibleFlag = false;    // ‰º‚Ép‚ğŒ»‚í‚µ‚Ä‚¢‚é‚©‚Ç‚¤‚©
+    private bool m_isLowerVisibleFlag = false;   // ä¸‹ã«å§¿ã‚’ç¾ã‚ã—ã¦ã„ã‚‹ã‹ã©ã†ã‹ï¼ˆæ–°ä»•æ§˜ã§ã¯å¸¸ã«falseï¼‰
 
-    private bool m_isBattleStartedFlag = false; // í“¬‚ªn‚Ü‚Á‚½‚©‚Ç‚¤‚©
+    private bool m_isBattleStartedFlag = false; // æˆ¦é—˜ãŒå§‹ã¾ã£ãŸã‹ã©ã†ã‹
 
-    private bool m_upperDrawerLockedFlag = false; // ã‚Ìˆø‚«o‚µ‚ª•Â‚Ü‚Á‚½‚©‚Ç‚¤‚©
+    private bool m_battleEndedFlag = false; // æˆ¦é—˜ãŒçµ‚äº†ï¼ˆã¾ãŸã¯ã‚¯ãƒªã‚¢é€€æ•£ä¸­ï¼‰ã‹ã©ã†ã‹
 
-    private bool m_lowerDrawerLockedFlag = false; // ‰º‚Ìˆø‚«o‚µ‚ª•Â‚Ü‚Á‚½‚©‚Ç‚¤‚©
+    private bool m_upperDrawerLockedFlag = false; // å·¦ã‚¿ãƒ³ã‚¹ä¸Šæ®µã®å¼•ãå‡ºã—ãŒé–‰ã¾ã£ã¦ã„ã‚‹ã‹
 
-    private bool m_isExpandingFlag = false; // Šg‘å’†‚©‚Ç‚¤‚©
+    private bool m_rightUpperDrawerLockedFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µã®å¼•ãå‡ºã—ãŒé–‰ã¾ã£ã¦ã„ã‚‹ã‹
 
-    private bool m_isShrinkingFlag = false; // k¬’†‚©‚Ç‚¤‚©
+    private bool m_lowerDrawerLockedFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µã®å¼•ãå‡ºã—ãŒé–‰ã¾ã£ã¦ã„ã‚‹ã‹
+
+    private bool m_leftUpperClosingFlag = false; // å·¦ã‚¿ãƒ³ã‚¹ä¸Šæ®µãŒé–‰é–ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹
+
+    private bool m_rightUpperMovingFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µãŒé–‹é–‰ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹
+
+    private bool m_rightUpperClosingFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µãŒé–‰é–ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹
+
+    private bool m_lowerMovingFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µãŒé–‹é–‰ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹
+
+    private bool m_lowerClosingFlag = false; // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µãŒé–‰é–ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ä¸­ã‹
+
+    private bool m_reopeningRightDrawersFlag = false; // å³ã‚¿ãƒ³ã‚¹é–‹ã‘ç›´ã—æ¼”å‡ºä¸­ã‹
+
+    private bool m_isExpandingFlag = false; // æ‹¡å¤§ä¸­ã‹ã©ã†ã‹
+
+    private bool m_isShrinkingFlag = false; // ç¸®å°ä¸­ã‹ã©ã†ã‹
+
+    private Coroutine m_introCoroutine; // å°å…¥æ¼”å‡ºã‚³ãƒ«ãƒ¼ãƒãƒ³
+
+    private Coroutine m_reopenCoroutine; // å³ã‚¿ãƒ³ã‚¹é–‹ã‘ç›´ã—ã‚³ãƒ«ãƒ¼ãƒãƒ³
+
+    private Coroutine m_scaleCoroutine; // æ‹¡å¤§ãƒ»ç¸®å°ã‚³ãƒ«ãƒ¼ãƒãƒ³
+
+    private void Awake()
+    {
+        CacheVisualReferences();
+
+        // ãƒãƒˆãƒ«é–‹å§‹ã¾ã§ã¯å…¨ã¦ã®ã‚¿ãƒ¼ã‚²ãƒƒãƒˆã‚’OFFã«ã—ã¦ãŠã
+        SetTargetableSafe(m_upperDrawerTargetable, false);
+        SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+        SetTargetableSafe(m_lowerDrawerTargetable, false);
+    }
 
     private void Start()
     {
-        TurnToPlayerImmediately();
+        EnsureInitialized();
+    }
 
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğ~‚ß‚é
-        m_animator.SetFloat("fSpeed", 0f);
+    private void CacheVisualReferences()
+    {
+        if (m_visualObject == null)
+        {
+            if (m_animator != null && m_animator.gameObject != gameObject)
+            {
+                m_visualObject = m_animator.gameObject;
+            }
+            else
+            {
+                Transform visualTransform = transform.Find("Visual");
+                if (visualTransform != null)
+                {
+                    m_visualObject = visualTransform.gameObject;
+                }
+            }
+        }
 
-        // ã‚Ìˆø‚«o‚µ‚ÌˆÊ’u‚ÉˆÚ“®
-        transform.position = m_upperHidePosition.position;
-        //transform.position = m_lowerHidePosition.position;
+        if (m_renderers == null || m_renderers.Length == 0)
+        {
+            m_renderers = GetComponentsInChildren<Renderer>(true);
+        }
+    }
 
-        // ˆø‚«o‚µ‚ÌqƒIƒuƒWƒFƒNƒg‚É‚·‚é
-        transform.SetParent(m_upperChestDrawer.transform);
-        //transform.SetParent(m_lowerChestDrawer.transform);
+    private void EnsureInitialized()
+    {
+        if (m_initializedFlag)
+        {
+            return;
+        }
 
-        // Œ³‚ÌƒXƒP[ƒ‹‚ğ•Û‘¶
-        m_originalScale = transform.localScale;
+        m_initializedFlag = true;
+        CacheVisualReferences();
 
-        // Å‰‚Í¬‚³‚­‚µ‚Ä‚¨‚­
+        // å·¦ã®ä¸Šã®å¼•ãå‡ºã—ã®ä½ç½®ã«ç§»å‹•ã—ã¦å­ã‚ªãƒ–ã‚¸ã‚§ã‚¯ãƒˆã«ã™ã‚‹
+        if (m_upperHidePosition != null)
+        {
+            transform.position = m_upperHidePosition.position;
+        }
+
+        if (m_upperChestDrawer != null)
+        {
+            transform.SetParent(m_upperChestDrawer.transform);
+        }
+
+        // å…ƒã®ã‚¹ã‚±ãƒ¼ãƒ«ã‚’ä¿å­˜ã—ã¦æœ€åˆã¯å®Œå…¨ã«éè¡¨ç¤ºã«ã™ã‚‹
+        if (transform.localScale.sqrMagnitude > 0.0001f)
+        {
+            m_originalScale = transform.localScale;
+        }
+
+        HideConductorImmediately();
+
+        // åˆæœŸçŠ¶æ…‹: å·¦ä¸Šãƒ»å³ä¸Šãƒ»å³ä¸‹ã®3ã‚«æ‰€ã®å¼•ãå‡ºã—ã‚’é–‹ã‘ãŸçŠ¶æ…‹ã«ã—ã¦ãŠã
+        if (m_upperChestDrawer != null)
+        {
+            m_upperChestDrawer.transform.localPosition = m_upperChestDrawer.GetTargetPosition();
+        }
+
+        if (m_rightUpperChestDrawer != null)
+        {
+            m_rightUpperChestDrawer.transform.localPosition = m_rightUpperChestDrawer.GetTargetPosition();
+        }
+
+        if (m_lowerChestDrawer != null)
+        {
+            m_lowerChestDrawer.transform.localPosition = m_lowerChestDrawer.GetTargetPosition();
+        }
+
+        // å‡ºç¾æ™‚ã¯å³ã®ã‚¿ãƒ³ã‚¹æ–¹å‘ã‚’å‘ã
+        TurnToRightChestImmediately();
+
+        // åˆæœŸç…§æº–ã‚’åŒæœŸï¼ˆãƒãƒˆãƒ«é–‹å§‹ã¾ã§ã¯å…¨ã¦OFFï¼‰
+        UpdateDrawerTargetables();
+
+        // æ¹§ãå‡ºã—å…ƒã‚’è¨­å®šã—ã€åˆæœŸå¸¸é§æ•°ï¼ˆ0ä½“ãªã‚‰ç”Ÿæˆãªã—ï¼‰ã‚’é©ç”¨
+        if (m_swarmGhostManager != null)
+        {
+            m_swarmGhostManager.SetRightEmergePoints(m_rightUpperEmergePosition, m_lowerHidePosition);
+            m_swarmGhostManager.SpawnInitialResidentGhosts();
+        }
+    }
+
+    // è¦‹ãŸç›®ï¼ˆVisualãƒ»Rendererï¼‰ã®è¡¨ç¤ºï¼éè¡¨ç¤ºã‚’åˆ‡ã‚Šæ›¿ãˆã‚‹
+    private void SetVisualVisible(bool visibleFlag)
+    {
+        CacheVisualReferences();
+
+        if (m_visualObject != null)
+        {
+            m_visualObject.SetActive(visibleFlag);
+        }
+
+        if (m_renderers != null)
+        {
+            for (int i = 0; i < m_renderers.Length; i++)
+            {
+                if (m_renderers[i] != null)
+                {
+                    m_renderers[i].enabled = visibleFlag;
+                }
+            }
+        }
+    }
+
+    // æŒ‡æ®è€…ã‚ªãƒã‚±ã‚’å³åº§ã«å®Œå…¨éè¡¨ç¤ºï¼ˆã‚¹ã‚±ãƒ¼ãƒ«0ï¼‹Visual/Rendererç„¡åŠ¹ï¼‰ã«ã™ã‚‹
+    private void HideConductorImmediately()
+    {
+        if (m_scaleCoroutine != null)
+        {
+            StopCoroutine(m_scaleCoroutine);
+            m_scaleCoroutine = null;
+        }
+
+        m_isExpandingFlag = false;
+        m_isShrinkingFlag = false;
+
+        if (m_animator != null && m_animator.isActiveAndEnabled)
+        {
+            m_animator.SetFloat("fSpeed", 0f);
+        }
+
         transform.localScale = Vector3.zero;
-
-        // ˆø‚«o‚µ‚ğŠJ‚¯‚½ó‘Ô‚É‚µ‚Ä‚¨‚­
-        m_upperChestDrawer.transform.localPosition = m_upperChestDrawer.GetTargetPosition();
-        m_lowerChestDrawer.transform.localPosition = m_lowerChestDrawer.GetTargetPosition();
+        SetVisualVisible(false);
+        m_isUpperVisibleFlag = false;
     }
 
     private void Update()
     {
-        TurnToPlayer();
-
-        if (m_isBattleStartedFlag)
+        if (m_isUpperVisibleFlag)
         {
-            UpdateCallTimer();
+            TurnToRightChest();
+        }
+
+        UpdateDrawerTargetables();
+    }
+
+    private void SetTargetableSafe(TargetableObject targetable, bool targetableFlag)
+    {
+        if (targetable != null)
+        {
+            targetable.SetTargetable(targetableFlag);
         }
     }
 
-    private void UpdateCallTimer()
+    // ç¾åœ¨ã®é–‹é–‰ãƒ»å‡ºç¾çŠ¶æ…‹ã«åˆã‚ã›ã¦å„å¼•ãå‡ºã—ã®ç…§æº–ã‚’åŒæœŸã™ã‚‹
+    public void UpdateDrawerTargetables()
     {
-        // ‚·‚Å‚ÉŒQ‚ê‚¨‰»‚¯‚ğŒÄ‚Ño‚µ‚Ä‚¢‚éê‡‚Í‰½‚à‚µ‚È‚¢
-        if (m_callMiniGhostFlag)
+        // ãƒãƒˆãƒ«é–‹å§‹ï¼ˆåˆç™»å ´å®Œäº†ï¼‰å¾Œã€ã‹ã¤æŒ‡æ®è€…ã‚ªãƒã‚±ãŒç™»å ´ã—ã¦ã„ãªã„æ™‚ã ã‘ã‚¿ãƒ¼ã‚²ãƒƒãƒˆON
+        bool canTargetDrawerFlag = m_isBattleStartedFlag
+            && !m_battleEndedFlag
+            && !m_isUpperVisibleFlag;
+
+        // å·¦ã‚¿ãƒ³ã‚¹ä¸Šæ®µï¼ˆæŒ‡æ®è€…ã‚ªãƒã‚±ã®ã‚¿ãƒ³ã‚¹ï¼‰: é–‹ã„ã¦ãŠã‚Šé–‰é–ä¸­ã§ãªã„æ™‚ã«ç…§æº–å¯
+        bool leftUpperTargetableFlag = canTargetDrawerFlag
+            && !m_upperDrawerLockedFlag
+            && !m_leftUpperClosingFlag;
+        SetTargetableSafe(m_upperDrawerTargetable, leftUpperTargetableFlag);
+
+        // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µ: é–‹ã„ã¦ãŠã‚Šç§»å‹•ä¸­ã§ãªã„æ™‚ã«ç…§æº–å¯
+        bool rightUpperTargetableFlag = canTargetDrawerFlag
+            && !m_rightUpperDrawerLockedFlag
+            && !m_rightUpperMovingFlag;
+        SetTargetableSafe(m_rightUpperDrawerTargetable, rightUpperTargetableFlag);
+
+        // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µ: å³ä¸Šæ®µãŒé–‰ã¾ã£ãŸå¾Œã«è‡ªå‹•çš„ã«ç…§æº–ãŒç§»ã‚‹
+        bool rightLowerTargetableFlag = canTargetDrawerFlag
+            && m_rightUpperDrawerLockedFlag
+            && !m_lowerDrawerLockedFlag
+            && !m_lowerMovingFlag;
+        SetTargetableSafe(m_lowerDrawerTargetable, rightLowerTargetableFlag);
+    }
+
+    // å³ã®ã‚¿ãƒ³ã‚¹ã®æ¹§ãå‡ºã—çŠ¶æ…‹ã‚’ç¾åœ¨ã®å¼•ãå‡ºã—é–‹é–‰çŠ¶æ…‹ã¨åŒæœŸã™ã‚‹
+    private void SyncRightEmergeDrawerStates()
+    {
+        if (m_swarmGhostManager == null)
         {
             return;
         }
 
-        // —¼•û‚Ìˆø‚«o‚µ‚ªƒƒbƒN‚³‚ê‚Ä‚¢‚éê‡‚Ü‚½‚ÍŒQ‚ê‚¨‰»‚¯‚Ì‘Ì—Í‚ªÅ‘å‚Ìê‡‚Íƒ^ƒCƒ}[‚ğƒŠƒZƒbƒg
-        if ((m_upperDrawerLockedFlag && m_lowerDrawerLockedFlag)
-            || m_swarmGhostManager.GetCurrentHealth() >= m_swarmGhostManager.GetMaxHealth())
+        bool rightUpperOpenFlag = !m_rightUpperDrawerLockedFlag && !m_rightUpperClosingFlag;
+        bool rightLowerOpenFlag = !m_lowerDrawerLockedFlag && !m_lowerClosingFlag;
+        m_swarmGhostManager.UpdateEmergeDrawerStates(rightUpperOpenFlag, rightLowerOpenFlag);
+    }
+
+    // åˆç™»å ´æ™‚ã¨2å›ç›®ä»¥é™ã§å®Œå…¨ã«åŒä¸€ã®ç™»å ´ã€œã‚¢ã‚¯ã‚·ãƒ§ãƒ³ã€œç¸®å°éè¡¨ç¤ºãƒ•ãƒ­ãƒ¼ã‚’å®Ÿè¡Œã™ã‚‹
+    private IEnumerator PlayConductorAppearSequenceCoroutine(System.Action onMidAction)
+    {
+        if (m_upperHidePosition != null)
         {
-            m_callMiniGhostTimer = 0f;
-            return;
+            transform.position = m_upperHidePosition.position;
         }
 
-        m_callMiniGhostTimer += Time.deltaTime;
-
-        if (m_callMiniGhostTimer < m_callMiniGhostInterval)
+        if (m_upperChestDrawer != null)
         {
-            return;
+            transform.SetParent(m_upperChestDrawer.transform);
         }
 
-        bool openUpper;
+        m_isUpperVisibleFlag = true;
+        UpdateDrawerTargetables();
+        TurnToRightChestImmediately();
 
-        // ã‚ªƒƒbƒN‚³‚ê‚Ä‚¢‚éê‡‚Í‰º‚ğŠJ‚¯‚é
-        if (m_upperDrawerLockedFlag)
+        Coroutine expandCoroutine = StartExpandSequence();
+
+        // ã‚¢ãƒ‹ãƒ¡ãƒ¼ã‚·ãƒ§ãƒ³ã‚’å†ç”Ÿ
+        if (m_animator != null && m_animator.isActiveAndEnabled)
         {
-            openUpper = false;
-        }
-        // ‰º‚ªƒƒbƒN‚³‚ê‚Ä‚¢‚éê‡‚Íã‚ğŠJ‚¯‚é
-        else if (m_lowerDrawerLockedFlag)
-        {
-            openUpper = true;
-        }
-        // —¼•ûŠJ‚¯‚ç‚ê‚éê‡‚Íƒ‰ƒ“ƒ_ƒ€
-        else
-        {
-            openUpper = Random.value < 0.5f;
+            m_animator.SetFloat("fSpeed", 1f);
+            m_animator.Play("swing", 0, 0f);
+            m_animator.Update(0f);
         }
 
-        // ŒÄ‚Ño‚µ’†‚Ìƒtƒ‰ƒO‚ğæ‚É—§‚Ä‚é
-        m_callMiniGhostFlag = true;
-        m_callMiniGhostTimer = 0f;
+        yield return expandCoroutine;
 
-        if (openUpper)
+        yield return new WaitForSeconds(m_hideDelay * 0.4f);
+
+        if (!m_battleEndedFlag)
         {
-            StartCoroutine(OpenAndCloseUpperChest());
+            onMidAction?.Invoke();
         }
-        else
-        {
-            StartCoroutine(OpenAndCloseLowerChest());
-        }
+
+        yield return new WaitForSeconds(m_hideDelay * 0.4f);
+
+        yield return StartShrinkSequence();
+
+        // ç¸®ã¿å®Œäº†ã¨åŒæ™‚ã«å®Œå…¨éè¡¨ç¤ºã«ã™ã‚‹
+        HideConductorImmediately();
     }
 
     public void StartBattle()
     {
-        StartCoroutine(StartBattleCoroutine());
+        if (m_battleStartRequestedFlag || m_battleEndedFlag)
+        {
+            return;
+        }
+
+        m_battleStartRequestedFlag = true;
+        EnsureInitialized();
+        m_introCoroutine = StartCoroutine(StartBattleCoroutine());
     }
 
     public IEnumerator StartBattleCoroutine()
     {
-        m_upperDrawerTargetable.SetTargetable(false);
-        m_lowerDrawerTargetable.SetTargetable(false);
+        SetTargetableSafe(m_upperDrawerTargetable, false);
+        SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+        SetTargetableSafe(m_lowerDrawerTargetable, false);
 
-        m_isUpperVisibleFlag = true;
+        // æ—¢ã«å·¦ã®å¼•ãå‡ºã—ãŒé–‰ã¾ã£ã¦ã„ã‚‹å ´åˆã¯æŒ‡æ®è€…ã‚ªãƒã‚±ã‚’ç™»å ´ã•ã›ãªã„
+        if (m_upperDrawerLockedFlag || m_leftUpperClosingFlag)
+        {
+            HideConductorImmediately();
+            StartSwarmEmergeAndAttacks();
 
-        StartCoroutine(ExpandCoroutine());
+            m_isBattleStartedFlag = true;
+            m_introCoroutine = null;
+            UpdateDrawerTargetables();
+            yield break;
+        }
 
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğÄ¶
-        m_animator.SetFloat("fSpeed", 1f);
-        m_animator.Play("swing", 0, 0f);
-
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        // ŒQ‚ê‚¨‰»‚¯‚ğoŒ»‚³‚¹‚é
-        StartCoroutine(m_swarmGhostManager.SpawnAllSwarmGhostCoroutine());
-
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        StartCoroutine(ShrinkCoroutine());
-
-        yield return new WaitForSeconds(m_hideDelay * 0.2f);
-
-        // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        //StartCoroutine(CloseUpperChest());
-
-        // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        //yield return StartCoroutine(CloseLowerChest());
-
-        m_isUpperVisibleFlag = false;
+        yield return StartCoroutine(PlayConductorAppearSequenceCoroutine(StartSwarmEmergeAndAttacks));
 
         m_isBattleStartedFlag = true;
+        m_introCoroutine = null;
 
-        m_upperDrawerTargetable.SetTargetable(true);
-        m_lowerDrawerTargetable.SetTargetable(true);
+        UpdateDrawerTargetables();
     }
 
-    // ã‚Ìˆø‚«o‚µ‚ğŠJ‚¯‚ÄA•Â‚ß‚é
-    public IEnumerator OpenAndCloseUpperChest()
+    private void StartSwarmEmergeAndAttacks()
     {
-        m_upperDrawerTargetable.SetTargetable(false);
-
-        m_isUpperVisibleFlag = true;
-
-        // ã‚Ìˆø‚«o‚µ‚ÉˆÚ“®‚µ‚ÄŠJ‚¯‚é
-        yield return StartCoroutine(MoveToUpperChestAndOpen());
-
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        if (!m_upperDrawerLockedFlag)
+        if (m_swarmGhostManager == null || m_battleEndedFlag)
         {
-            // ŒQ‚ê‚¨‰»‚¯‚ğoŒ»‚³‚¹‚é
-            StartCoroutine(m_swarmGhostManager.SpawnAllSwarmGhostCoroutine());
+            return;
         }
 
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        StartCoroutine(ShrinkCoroutine());
-
-        yield return new WaitForSeconds(m_hideDelay * 0.2f);
-
-        // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        yield return StartCoroutine(CloseUpperChest());
-
-        m_upperDrawerTargetable.SetTargetable(true);
+        m_swarmGhostManager.SetRightEmergePoints(m_rightUpperEmergePosition, m_lowerHidePosition);
+        m_swarmGhostManager.SpawnInitialResidentGhosts();
+        m_swarmGhostManager.StartContinuousEmerge(
+            !m_rightUpperDrawerLockedFlag,
+            !m_lowerDrawerLockedFlag);
+        m_swarmGhostManager.StartResidentAttacks();
     }
 
-    // ‰º‚Ìˆø‚«o‚µ‚ğŠJ‚¯‚ÄA•Â‚ß‚é
-    public IEnumerator OpenAndCloseLowerChest()
-    {
-        m_lowerDrawerTargetable.SetTargetable(false);
-
-        m_isLowerVisibleFlag = true;
-
-        // ‰º‚Ìˆø‚«o‚µ‚ÉˆÚ“®‚µ‚ÄŠJ‚¯‚é
-        yield return StartCoroutine(MoveToLowerChestAndOpen());
-
-      
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        if(!m_lowerDrawerLockedFlag)
-        {
-            // ŒQ‚ê‚¨‰»‚¯‚ğoŒ»‚³‚¹‚é
-            StartCoroutine(m_swarmGhostManager.SpawnAllSwarmGhostCoroutine());
-        }
-
-        yield return new WaitForSeconds(m_hideDelay * 0.4f);
-
-        StartCoroutine(ShrinkCoroutine());
-
-        yield return new WaitForSeconds(m_hideDelay * 0.2f);
-
-        // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        yield return StartCoroutine(CloseLowerChest());
-
-        m_lowerDrawerTargetable.SetTargetable(true);
-    }
-
-    // ã‚Ìˆø‚«o‚µ‚ÉˆÚ“®‚µ‚ÄŠJ‚¯‚é
-    private IEnumerator MoveToUpperChestAndOpen()
-    {
-        // ã‚Ìˆø‚«o‚µ‚ÌˆÊ’u‚ÉˆÚ“®
-        transform.position = m_upperHidePosition.position;
-
-        // ˆø‚«o‚µ‚ÌqƒIƒuƒWƒFƒNƒg‚É‚·‚é
-        transform.SetParent(m_upperChestDrawer.transform);
-
-        // ã‚Ìˆø‚«o‚µ‚ğŠJ‚¯‚é
-        //m_upperChestDrawer.OpenDrawer();
-
-        //yield return new WaitUntil(() => m_upperChestDrawer.IsMoveCoroutineFinished());
-
-       
-
-        StartCoroutine(ExpandCoroutine());
-
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğÄ¶
-        m_animator.SetFloat("fSpeed", 1f);
-        m_animator.Play("swing", 0, 0f);
-
-        yield return null;
-    }
-
-    // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-    private IEnumerator CloseUpperChest()
-    {
-        // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        //m_upperChestDrawer.CloseDrawer();
-
-        //StartCoroutine(ShrinkCoroutine());
-
-        //yield return new WaitUntil(() => m_upperChestDrawer.IsMoveCoroutineFinished());
-
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğ~‚ß‚é
-        m_animator.SetFloat("fSpeed", 0f);
-
-        m_callMiniGhostFlag = false;
-        m_callMiniGhostTimer = 0.0f;
-
-        m_isUpperVisibleFlag = false;
-
-        // ƒ^ƒ“ƒX‚ğ—h‚ç‚·
-        //m_chestShaker.StartUpperChestAnimation();
-
-        yield return null;
-    }
-
-    // ‰º‚Ìˆø‚«o‚µ‚ÉˆÚ“®‚µ‚ÄŠJ‚¯‚é
-    private IEnumerator MoveToLowerChestAndOpen()
-    {
-        // ‰º‚Ìˆø‚«o‚µ‚ÌˆÊ’u‚ÉˆÚ“®
-        transform.position = m_lowerHidePosition.position;
-
-        // ˆø‚«o‚µ‚ÌqƒIƒuƒWƒFƒNƒg‚É‚·‚é
-        transform.SetParent(m_lowerChestDrawer.transform);
-
-        // ‰º‚Ìˆø‚«o‚µ‚ğŠJ‚¯‚é
-        //m_lowerChestDrawer.OpenDrawer();
-
-        //yield return new WaitUntil(() => m_lowerChestDrawer.IsMoveCoroutineFinished());
-
-        StartCoroutine(ExpandCoroutine());
-
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğÄ¶
-        m_animator.SetFloat("fSpeed", 1f);
-        m_animator.Play("swing", 0, 0f);
-
-        yield return null;
-    }
-
-    // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-    private IEnumerator CloseLowerChest()
-    {
-        // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        //m_lowerChestDrawer.CloseDrawer();
-
-        //yield return new WaitUntil(() => m_lowerChestDrawer.IsMoveCoroutineFinished());
-        // ƒAƒjƒ[ƒVƒ‡ƒ“‚ğ~‚ß‚é
-        m_animator.SetFloat("fSpeed", 0f);
-
-        // Œ³‚Ì‰ñ“]‚É–ß‚·
-        transform.eulerAngles = m_originalRotation;
-
-        m_callMiniGhostFlag = false;
-        m_callMiniGhostTimer = 0.0f;
-
-        m_isLowerVisibleFlag = false;
-
-        // ƒ^ƒ“ƒX‚ğ—h‚ç‚·
-        //m_chestShaker.StartLowerChestAnimation();
-
-        yield return null;
-    }
-
-    // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚ÄAƒƒbƒN‚·‚é
-    public IEnumerator LockLowerChest()
-    {
-        if (m_lowerDrawerLockedFlag)
-        {
-            yield break;
-        }
-
-        // ‰º‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        m_lowerChestDrawer.CloseDrawer();
-        yield return new WaitUntil(() => m_lowerChestDrawer.IsMoveCoroutineFinished());
-       
-        // ƒ^ƒ“ƒX‚ğ—h‚ç‚·
-        n_rightChestShaker.StartLowerChestAnimation();
-
-        m_lowerDrawerLockedFlag = true;
-
-    }
-
-    // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚ÄAƒƒbƒN‚·‚é
+    // å·¦ã‚¿ãƒ³ã‚¹ä¸Šæ®µã‚’é–‰ã‚ã¦ãƒ­ãƒƒã‚¯ã™ã‚‹
     public IEnumerator LockUpperChest()
     {
-        if (m_upperDrawerLockedFlag)
+        if (m_upperDrawerLockedFlag || m_leftUpperClosingFlag || m_isUpperVisibleFlag || m_battleEndedFlag)
         {
             yield break;
         }
 
-        // ã‚Ìˆø‚«o‚µ‚ğ•Â‚ß‚é
-        m_upperChestDrawer.CloseDrawer();
-        yield return new WaitUntil(() => m_upperChestDrawer.IsMoveCoroutineFinished());
-  
-        // ƒ^ƒ“ƒX‚ğ—h‚ç‚·
-        n_leftChestShaker.StartUpperChestAnimation();
+        m_leftUpperClosingFlag = true;
 
+        // å¾…æ©Ÿä¸­ãƒ»é€²è¡Œä¸­ã®å†å‡ºç¾ï¼å°å…¥ã‚³ãƒ«ãƒ¼ãƒãƒ³ã‚’åœæ­¢ã—ã€å·¦é–‰é–å¾Œã¯äºŒåº¦ã¨ç™»å ´ã•ã›ãªã„
+        if (m_reopenCoroutine != null)
+        {
+            StopCoroutine(m_reopenCoroutine);
+            m_reopenCoroutine = null;
+        }
+        m_reopeningRightDrawersFlag = false;
+
+        if (m_introCoroutine != null)
+        {
+            StopCoroutine(m_introCoroutine);
+            m_introCoroutine = null;
+        }
+
+        HideConductorImmediately();
+        UpdateDrawerTargetables();
+
+        // å·¦ã®ä¸Šã®å¼•ãå‡ºã—ã‚’é–‰ã‚ã‚‹
+        if (m_upperChestDrawer != null)
+        {
+            m_upperChestDrawer.CloseDrawer();
+            yield return new WaitUntil(() => m_upperChestDrawer.IsMoveCoroutineFinished());
+        }
+
+        // å·¦ã®ã‚¿ãƒ³ã‚¹ã‚’æºã‚‰ã™
+        if (n_leftChestShaker != null)
+        {
+            n_leftChestShaker.StartUpperChestAnimation();
+        }
+
+        m_leftUpperClosingFlag = false;
         m_upperDrawerLockedFlag = true;
 
+        UpdateDrawerTargetables();
     }
 
-    // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚Ö‘¦À‚ÉŒü‚­
-    private void TurnToPlayerImmediately()
+    // å³ã‚¿ãƒ³ã‚¹ä¸Šæ®µã‚’é–‰ã‚ã‚‹
+    public IEnumerator LockRightUpperChest()
     {
-        Vector3 playerPosition = Camera.main.transform.position;
+        if (m_rightUpperDrawerLockedFlag || m_rightUpperMovingFlag || m_battleEndedFlag)
+        {
+            yield break;
+        }
 
-        // ƒvƒŒƒCƒ„[‚Ì‘_‚¤ˆÊ’u‚ğ’²®
-        playerPosition.y -= m_cameraHeightOffset;
+        m_rightUpperMovingFlag = true;
+        m_rightUpperClosingFlag = true;
+        UpdateDrawerTargetables();
+        SyncRightEmergeDrawerStates();
 
-        Vector3 direction = playerPosition - transform.position;
+        if (m_rightUpperChestDrawer != null)
+        {
+            m_rightUpperChestDrawer.CloseDrawer();
+            yield return new WaitUntil(() => m_rightUpperChestDrawer.IsMoveCoroutineFinished());
+        }
 
-        // •ûŒüƒxƒNƒgƒ‹‚ª‚Ù‚Úƒ[ƒ‚È‚ç‰ñ“]‚µ‚È‚¢
+        // é–‰ã˜ã¦ã„ã‚‹é€”ä¸­ã§ãƒã‚¨ã‚¹ãƒˆãƒ­ã«é–‹ã‘ç›´ã•ã‚ŒãŸå ´åˆã¯é–‰é–å®Œäº†æ‰±ã„ã«ã—ãªã„
+        if (!m_rightUpperClosingFlag || m_battleEndedFlag)
+        {
+            yield break;
+        }
+
+        if (n_rightChestShaker != null)
+        {
+            n_rightChestShaker.StartUpperChestAnimation();
+        }
+
+        m_rightUpperClosingFlag = false;
+        m_rightUpperMovingFlag = false;
+        m_rightUpperDrawerLockedFlag = true;
+
+        SyncRightEmergeDrawerStates();
+
+        // å·¦ã®ã‚¿ãƒ³ã‚¹ãŒé–‰ã¾ã£ã¦ã„ãªã‘ã‚Œã°æŒ‡æ®è€…ã‚ªãƒã‚±ãŒç™»å ´ã—ã¦å³ã®ã‚¿ãƒ³ã‚¹ã‚’é–‹ã‘ç›´ã™
+        TryTriggerReopenRightDrawers();
+        UpdateDrawerTargetables();
+    }
+
+    // å³ã‚¿ãƒ³ã‚¹ä¸‹æ®µã‚’é–‰ã‚ã‚‹
+    public IEnumerator LockLowerChest()
+    {
+        if (m_lowerDrawerLockedFlag || m_lowerMovingFlag || m_battleEndedFlag)
+        {
+            yield break;
+        }
+
+        m_lowerMovingFlag = true;
+        m_lowerClosingFlag = true;
+        UpdateDrawerTargetables();
+        SyncRightEmergeDrawerStates();
+
+        // å³ã®ä¸‹ã®å¼•ãå‡ºã—ã‚’é–‰ã‚ã‚‹
+        if (m_lowerChestDrawer != null)
+        {
+            m_lowerChestDrawer.CloseDrawer();
+            yield return new WaitUntil(() => m_lowerChestDrawer.IsMoveCoroutineFinished());
+        }
+
+        // é–‰ã˜ã¦ã„ã‚‹é€”ä¸­ã§ãƒã‚¨ã‚¹ãƒˆãƒ­ã«é–‹ã‘ç›´ã•ã‚ŒãŸå ´åˆã¯é–‰é–å®Œäº†æ‰±ã„ã«ã—ãªã„
+        if (!m_lowerClosingFlag || m_battleEndedFlag)
+        {
+            yield break;
+        }
+
+        // å³ã®ã‚¿ãƒ³ã‚¹ã‚’æºã‚‰ã™
+        if (n_rightChestShaker != null)
+        {
+            n_rightChestShaker.StartLowerChestAnimation();
+        }
+
+        m_lowerClosingFlag = false;
+        m_lowerMovingFlag = false;
+        m_lowerDrawerLockedFlag = true;
+
+        SyncRightEmergeDrawerStates();
+
+        // å·¦ã®ã‚¿ãƒ³ã‚¹ãŒé–‰ã¾ã£ã¦ã„ãªã‘ã‚Œã°æŒ‡æ®è€…ã‚ªãƒã‚±ãŒç™»å ´ã—ã¦å³ã®ã‚¿ãƒ³ã‚¹ã‚’é–‹ã‘ç›´ã™
+        TryTriggerReopenRightDrawers();
+        UpdateDrawerTargetables();
+    }
+
+    // å·¦ã®å¼•ãå‡ºã—ãŒé–‹ã„ã¦ã„ã¦å³ãŒ1æ®µä»¥ä¸Šé–‰ã¾ã£ã¦ã„ã‚‹æ™‚ã®ã¿ã€å·¦ã®å¼•ãå‡ºã—ã‹ã‚‰ã‚ªãƒã‚±ãƒã‚¨ã‚¹ãƒˆãƒ­ã‚’å†å‡ºç¾ã•ã›ã‚‹
+    private void TryTriggerReopenRightDrawers()
+    {
+        if (m_battleEndedFlag || m_upperDrawerLockedFlag || m_leftUpperClosingFlag)
+        {
+            return;
+        }
+
+        bool anyRightDrawerClosedFlag = m_rightUpperDrawerLockedFlag
+            || m_rightUpperClosingFlag
+            || m_lowerDrawerLockedFlag
+            || m_lowerClosingFlag;
+
+        if (!anyRightDrawerClosedFlag)
+        {
+            return;
+        }
+
+        if (m_reopeningRightDrawersFlag || m_isUpperVisibleFlag)
+        {
+            return;
+        }
+
+        m_reopenCoroutine = StartCoroutine(ReopenRightDrawersCoroutine());
+    }
+
+    // åˆç™»å ´æ™‚ã¨åŒã˜å‹•ãã§å·¦ã‹ã‚‰ç™»å ´ã—ã€é–‰ã¾ã£ã¦ã„ã‚‹å³ã®å¼•ãå‡ºã—ï¼ˆ1æ®µã®ã¿ãªã‚‰ãã®1æ®µã€ä¸Šä¸‹ä¸¡æ–¹ãªã‚‰ä¸¡æ–¹ï¼‰ã‚’é–‹ã‘ç›´ã™
+    private IEnumerator ReopenRightDrawersCoroutine()
+    {
+        m_reopeningRightDrawersFlag = true;
+
+        yield return StartCoroutine(PlayConductorAppearSequenceCoroutine(TriggerReopenClosedRightDrawers));
+
+        m_reopeningRightDrawersFlag = false;
+        m_reopenCoroutine = null;
+
+        UpdateDrawerTargetables();
+    }
+
+    // é–‰ã¾ã£ã¦ã„ã‚‹å³ã®å¼•ãå‡ºã—ã‚’éãƒ–ãƒ­ãƒƒã‚­ãƒ³ã‚°ã§é–‹ã‘ç›´ã™ï¼ˆæŒ‡æ®è€…ã‚ªãƒã‚±ã®ç¸®å°ã‚¿ã‚¤ãƒŸãƒ³ã‚°ã‚’åˆç™»å ´æ™‚ã¨å®Œå…¨ä¸€è‡´ã•ã›ã‚‹ï¼‰
+    private void TriggerReopenClosedRightDrawers()
+    {
+        if (m_battleEndedFlag || m_upperDrawerLockedFlag || m_leftUpperClosingFlag)
+        {
+            return;
+        }
+
+        bool reopenRightUpperFlag = m_rightUpperDrawerLockedFlag || m_rightUpperClosingFlag;
+        bool reopenRightLowerFlag = m_lowerDrawerLockedFlag || m_lowerClosingFlag;
+
+        if (reopenRightUpperFlag && m_rightUpperChestDrawer != null)
+        {
+            m_rightUpperClosingFlag = false;
+            m_rightUpperDrawerLockedFlag = false;
+            m_rightUpperMovingFlag = true;
+            m_rightUpperChestDrawer.OpenDrawer();
+            StartCoroutine(FinishRightUpperOpenCoroutine());
+        }
+
+        if (reopenRightLowerFlag && m_lowerChestDrawer != null)
+        {
+            m_lowerClosingFlag = false;
+            m_lowerDrawerLockedFlag = false;
+            m_lowerMovingFlag = true;
+            m_lowerChestDrawer.OpenDrawer();
+            StartCoroutine(FinishRightLowerOpenCoroutine());
+        }
+
+        SyncRightEmergeDrawerStates();
+    }
+
+    private IEnumerator FinishRightUpperOpenCoroutine()
+    {
+        if (m_rightUpperChestDrawer != null)
+        {
+            yield return new WaitUntil(() => m_rightUpperChestDrawer.IsMoveCoroutineFinished());
+        }
+
+        if (!m_rightUpperClosingFlag)
+        {
+            m_rightUpperMovingFlag = false;
+            SyncRightEmergeDrawerStates();
+            UpdateDrawerTargetables();
+        }
+    }
+
+    private IEnumerator FinishRightLowerOpenCoroutine()
+    {
+        if (m_lowerChestDrawer != null)
+        {
+            yield return new WaitUntil(() => m_lowerChestDrawer.IsMoveCoroutineFinished());
+        }
+
+        if (!m_lowerClosingFlag)
+        {
+            m_lowerMovingFlag = false;
+            SyncRightEmergeDrawerStates();
+            UpdateDrawerTargetables();
+        }
+    }
+
+    private Vector3 GetRightChestLookTargetPosition()
+    {
+        if (m_rightChestLookTarget != null)
+        {
+            return m_rightChestLookTarget.position;
+        }
+
+        if (m_rightUpperChestDrawer != null)
+        {
+            return m_rightUpperChestDrawer.transform.position;
+        }
+
+        if (n_rightChestShaker != null)
+        {
+            return n_rightChestShaker.transform.position;
+        }
+
+        return transform.position + Vector3.right;
+    }
+
+    // å³ã®ã‚¿ãƒ³ã‚¹ã®æ–¹å‘ã¸å³åº§ã«å‘ã
+    private void TurnToRightChestImmediately()
+    {
+        Vector3 direction = GetRightChestLookTargetPosition() - transform.position;
+        direction.y = 0f;
+
         if (direction.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚Ö‘¦À‚É‰ñ“]
+        // Visual ãŒ Y=180 å›è»¢ã—ã¦ã„ã‚‹ãŸã‚ -direction å´ãŒãƒ¢ãƒ‡ãƒ«æ­£é¢
         transform.rotation = Quaternion.LookRotation(-direction.normalized, Vector3.up);
     }
 
-    // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ğŒü‚­
-    private void TurnToPlayer()
+    // å³ã®ã‚¿ãƒ³ã‚¹ã®æ–¹å‘ã¸æ»‘ã‚‰ã‹ã«å‘ã
+    private void TurnToRightChest()
     {
-        Vector3 playerPosition = Camera.main.transform.position;
+        Vector3 direction = GetRightChestLookTargetPosition() - transform.position;
+        direction.y = 0f;
 
-        // ƒvƒŒƒCƒ„[‚Ì‘_‚¤ˆÊ’u‚ğ’²®
-        playerPosition.y -= m_cameraHeightOffset;
-
-        Vector3 direction = playerPosition - transform.position;
-
-        // •ûŒüƒxƒNƒgƒ‹‚ª‚Ù‚Úƒ[ƒ‚È‚ç‰ñ“]‚µ‚È‚¢
         if (direction.sqrMagnitude <= 0.0001f)
         {
             return;
         }
 
-        // ƒvƒŒƒCƒ„[‚Ì•ûŒü‚ğŒü‚­‰ñ“]
         Quaternion targetRotation = Quaternion.LookRotation(-direction.normalized, Vector3.up);
 
-        // –ˆƒtƒŒ[ƒ€­‚µ‚¸‚Â‰ñ“]‚·‚é
         transform.rotation = Quaternion.RotateTowards(
             transform.rotation,
             targetRotation,
@@ -450,33 +691,47 @@ public class ConductorGhost : MonoBehaviour
         );
     }
 
-    // ³–Ê•ûŒü‚ğŒü‚­
-    private void TurnToFront()
+    private Coroutine StartExpandSequence()
     {
-        // ³–Ê•ûŒü‚ğŒü‚­‰ñ“]
-        Quaternion targetRotation = Quaternion.Euler(m_originalRotation);
-        // –ˆƒtƒŒ[ƒ€­‚µ‚¸‚Â‰ñ“]‚·‚é
-        transform.rotation = Quaternion.RotateTowards(
-            transform.rotation,
-            targetRotation,
-            m_turnSpeed * Time.deltaTime * 2
-        );
-    }
-
-    // Šg‘å‚ÌƒRƒ‹[ƒ`ƒ“
-    private IEnumerator ExpandCoroutine()
-    {
-        if(m_isExpandingFlag)
+        if (m_scaleCoroutine != null)
         {
-            yield break;
+            StopCoroutine(m_scaleCoroutine);
+            m_scaleCoroutine = null;
         }
 
+        m_isExpandingFlag = false;
+        m_isShrinkingFlag = false;
+        transform.localScale = Vector3.zero;
+        SetVisualVisible(true);
+        m_scaleCoroutine = StartCoroutine(ExpandCoroutine());
+        return m_scaleCoroutine;
+    }
+
+    private Coroutine StartShrinkSequence()
+    {
+        if (m_scaleCoroutine != null)
+        {
+            StopCoroutine(m_scaleCoroutine);
+            m_scaleCoroutine = null;
+        }
+
+        m_isExpandingFlag = false;
+        m_isShrinkingFlag = false;
+        m_scaleCoroutine = StartCoroutine(ShrinkCoroutine());
+        return m_scaleCoroutine;
+    }
+
+    // æ‹¡å¤§ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³
+    private IEnumerator ExpandCoroutine()
+    {
         m_isExpandingFlag = true;
 
         float elapsed = 0f;
         if (m_expandDuration <= 0f)
         {
             transform.localScale = m_originalScale;
+            m_isExpandingFlag = false;
+            m_scaleCoroutine = null;
             yield break;
         }
         while (elapsed < m_expandDuration)
@@ -490,24 +745,22 @@ public class ConductorGhost : MonoBehaviour
         transform.localScale = m_originalScale;
 
         m_isExpandingFlag = false;
+        m_scaleCoroutine = null;
     }
 
-
-    // k¬‚ÌƒRƒ‹[ƒ`ƒ“
+    // ç¸®å°ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³
     private IEnumerator ShrinkCoroutine()
     {
-        if (m_isShrinkingFlag)
-        {
-            yield break;
-        }
-
         m_isShrinkingFlag = true;
-   
+
+        Vector3 startScale = transform.localScale;
         float elapsed = 0f;
 
         if (m_shrinkDuration <= 0f)
         {
             transform.localScale = Vector3.zero;
+            m_isShrinkingFlag = false;
+            m_scaleCoroutine = null;
             yield break;
         }
 
@@ -516,30 +769,121 @@ public class ConductorGhost : MonoBehaviour
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / m_shrinkDuration);
             float easedT = Easing.EaseInSine(t);
-            transform.localScale = Vector3.Lerp(m_originalScale, Vector3.zero, easedT);
+            transform.localScale = Vector3.Lerp(startScale, Vector3.zero, easedT);
             yield return null;
         }
 
         transform.localScale = Vector3.zero;
 
         m_isShrinkingFlag = false;
+        m_scaleCoroutine = null;
     }
 
-    // ŒQ‚ê‚¨‰»‚¯‚ğ‘S‚Äíœ‚·‚é
+    // ãƒãƒˆãƒ«çµ‚äº†ï¼ã‚¯ãƒªã‚¢é–‹å§‹æ™‚ã®ãƒ­ãƒƒã‚¯ãƒ»ç…§æº–åœæ­¢å‡¦ç†
+    public void PrepareBattleClear()
+    {
+        m_battleEndedFlag = true;
+        m_reopeningRightDrawersFlag = false;
+
+        if (m_introCoroutine != null)
+        {
+            StopCoroutine(m_introCoroutine);
+            m_introCoroutine = null;
+        }
+
+        if (m_reopenCoroutine != null)
+        {
+            StopCoroutine(m_reopenCoroutine);
+            m_reopenCoroutine = null;
+        }
+
+        HideConductorImmediately();
+
+        SetTargetableSafe(m_upperDrawerTargetable, false);
+        SetTargetableSafe(m_rightUpperDrawerTargetable, false);
+        SetTargetableSafe(m_lowerDrawerTargetable, false);
+
+        if (m_swarmGhostManager != null)
+        {
+            m_swarmGhostManager.StopContinuousEmerge();
+        }
+    }
+
+    // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’æ®µéšçš„ã«é€€æ•£ã•ã›ã‚‹
+    public IEnumerator DisperseAllSwarmGhostsCoroutine(System.Action onPathClearedCallback = null)
+    {
+        if (m_swarmGhostManager == null)
+        {
+            onPathClearedCallback?.Invoke();
+            yield break;
+        }
+
+        yield return StartCoroutine(m_swarmGhostManager.DisperseAllSwarmGhostsCoroutine(onPathClearedCallback));
+    }
+
+    // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å…¨ã¦å‰Šé™¤ã™ã‚‹
     public void RemoveAllSwarmGhosts()
     {
-        m_swarmGhostManager.RemoveAllSwarmGhosts();
+        if (m_swarmGhostManager != null)
+        {
+            m_swarmGhostManager.RemoveAllSwarmGhosts();
+        }
     }
 
-    // ŒQ‚ê‚¨‰»‚¯‚ğ‘S‚Ä”ñƒAƒNƒeƒBƒu‚É‚·‚é
+    // ç¾¤ã‚ŒãŠåŒ–ã‘ã‚’å…¨ã¦éã‚¢ã‚¯ãƒ†ã‚£ãƒ–ã«ã™ã‚‹
     public void DeactivateAllSwarmGhosts()
     {
-        m_swarmGhostManager.DeactivateAllSwarmGhosts();
+        if (m_swarmGhostManager != null)
+        {
+            m_swarmGhostManager.DeactivateAllSwarmGhosts();
+        }
+    }
+
+    public bool AreAllDrawersClosedFlag()
+    {
+        return m_isBattleStartedFlag
+            && !m_reopeningRightDrawersFlag
+            && m_upperDrawerLockedFlag
+            && m_rightUpperDrawerLockedFlag
+            && m_lowerDrawerLockedFlag;
+    }
+
+    public bool CanCloseLeftUpperDrawerFlag()
+    {
+        return m_isBattleStartedFlag
+            && !m_battleEndedFlag
+            && !m_upperDrawerLockedFlag
+            && !m_leftUpperClosingFlag
+            && !m_isUpperVisibleFlag;
+    }
+
+    public bool CanCloseRightUpperDrawerFlag()
+    {
+        return m_isBattleStartedFlag
+            && !m_battleEndedFlag
+            && !m_isUpperVisibleFlag
+            && !m_rightUpperDrawerLockedFlag
+            && !m_rightUpperMovingFlag;
+    }
+
+    public bool CanCloseRightLowerDrawerFlag()
+    {
+        return m_isBattleStartedFlag
+            && !m_battleEndedFlag
+            && !m_isUpperVisibleFlag
+            && m_rightUpperDrawerLockedFlag
+            && !m_lowerDrawerLockedFlag
+            && !m_lowerMovingFlag;
     }
 
     public void SetUpperDrawerLockedFlag(bool flag)
     {
         m_upperDrawerLockedFlag = flag;
+    }
+
+    public void SetRightUpperDrawerLockedFlag(bool flag)
+    {
+        m_rightUpperDrawerLockedFlag = flag;
     }
 
     public void SetLowerDrawerLockedFlag(bool flag)
@@ -550,6 +894,11 @@ public class ConductorGhost : MonoBehaviour
     public bool GetUpperDrawerLockedFlag()
     {
         return m_upperDrawerLockedFlag;
+    }
+
+    public bool GetRightUpperDrawerLockedFlag()
+    {
+        return m_rightUpperDrawerLockedFlag;
     }
 
     public bool GetLowerDrawerLockedFlag()
@@ -569,6 +918,6 @@ public class ConductorGhost : MonoBehaviour
 
     public int GetSwarmGhostCurrentHealth()
     {
-        return m_swarmGhostManager.GetCurrentHealth();
+        return m_swarmGhostManager != null ? m_swarmGhostManager.GetCurrentHealth() : 0;
     }
 }

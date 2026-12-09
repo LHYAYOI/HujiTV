@@ -59,16 +59,24 @@ public class SwarmGhost : MonoBehaviour
     private Coroutine m_shrinkCoroutine;    // 縮小コルーチンの参照
     private Coroutine m_chargeCoroutine;    // 突撃コルーチンの参照
     private Coroutine m_returnCoroutine;    // 帰還コルーチンの参照
+    private Coroutine m_emergeCoroutine;    // 湧き出し移動コルーチンの参照
+    private Coroutine m_disperseCoroutine;  // 退散移動コルーチンの参照
+    private Coroutine m_materialBlendCoroutine; // マテリアルブレンドコルーチンの参照
 
     private Animator m_animator;    // Animatorの参照
 
     private bool m_isDying = false; // 死亡中かどうかのフラグ
 
     private Vector3 m_initialPosition; // 初期位置を保存
+    private Vector3 m_originalScale = Vector3.one; // 初期スケールを保存
 
     private bool m_isChargingFlag = false; // 突撃中フラグ
 
     private bool m_turnToPlayerFlag = true; // プレイヤーの方向を向くフラグ
+
+    private bool m_emergeMoveFlag = false; // 湧き出し移動中フラグ
+
+    private bool m_disperseFlag = false; // 退散中フラグ
 
     private SwarmGhostManager m_swarmGhostManager;  // 群れお化けマネージャーの参照
 
@@ -77,10 +85,14 @@ public class SwarmGhost : MonoBehaviour
     private void Awake()
     {
         m_initialPosition = transform.position;
+        m_originalScale = transform.localScale;
 
         m_animator = GetComponentInChildren<Animator>();
 
-        m_target = Camera.main.transform;
+        if (Camera.main != null)
+        {
+            m_target = Camera.main.transform;
+        }
 
         if (m_animator != null)
         {
@@ -99,7 +111,7 @@ public class SwarmGhost : MonoBehaviour
         //    StartCharge();
         //}
 
-        if(!m_isChargingFlag)
+        if (!m_isChargingFlag && !m_emergeMoveFlag && !m_disperseFlag)
         {
             if (m_turnToPlayerFlag)
             {
@@ -111,6 +123,11 @@ public class SwarmGhost : MonoBehaviour
     // プレイヤーの方向へ即座に向く
     private void TurnToPlayerImmediately()
     {
+        if (m_target == null)
+        {
+            return;
+        }
+
         Vector3 playerPosition = m_target.position;
 
         // プレイヤーの狙う位置を調整
@@ -131,6 +148,11 @@ public class SwarmGhost : MonoBehaviour
     // プレイヤーの方向を向く
     private void TurnToPlayer()
     {
+        if (m_target == null)
+        {
+            return;
+        }
+
         Vector3 playerPosition = m_target.position;
 
         // プレイヤーの狙う位置を調整
@@ -179,8 +201,8 @@ public class SwarmGhost : MonoBehaviour
     // 突撃を開始する
     public void StartCharge()
     {
-        // 死亡中や突撃中の重複呼び出しを防ぐ
-        if (m_isDying || m_chargeCoroutine != null)
+        // 死亡中・湧き出し中・退散中や突撃中の重複呼び出しを防ぐ
+        if (m_isDying || m_emergeMoveFlag || m_disperseFlag || m_chargeCoroutine != null)
         {
             return;
         }
@@ -713,8 +735,32 @@ public class SwarmGhost : MonoBehaviour
 
     public void StartMaterialBlend()
     {
+        if (m_toonMaterialBlend == null || !m_toonMaterialBlend.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        float duration = m_toonMaterialBlend.blend > 0.01f
+            ? m_toonMaterialBlend.blend
+            : Mathf.Max(0.2f, m_shrinkDuration);
+
         // 透明から元のマテリアルに戻す
-        StartCoroutine(SwitchMaterialBlendCoroutine(1, 0));
+        StartMaterialBlend(1f, 0f, duration);
+    }
+
+    public void StartMaterialBlend(float startValue, float endValue, float duration)
+    {
+        if (m_toonMaterialBlend == null || !m_toonMaterialBlend.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        if (m_materialBlendCoroutine != null)
+        {
+            StopCoroutine(m_materialBlendCoroutine);
+        }
+
+        m_materialBlendCoroutine = StartCoroutine(SwitchMaterialBlendWithDurationCoroutine(startValue, endValue, duration));
     }
 
     // マテリアルブレンドのコルーチン
@@ -728,6 +774,25 @@ public class SwarmGhost : MonoBehaviour
         float duration = m_toonMaterialBlend.blend > 0.01f
             ? m_toonMaterialBlend.blend
             : Mathf.Max(0.2f, m_shrinkDuration);
+
+        yield return SwitchMaterialBlendWithDurationCoroutine(startValue, endValue, duration);
+    }
+
+    private IEnumerator SwitchMaterialBlendWithDurationCoroutine(float startValue, float endValue, float duration)
+    {
+        if (m_toonMaterialBlend == null || !m_toonMaterialBlend.isActiveAndEnabled)
+        {
+            m_materialBlendCoroutine = null;
+            yield break;
+        }
+
+        if (duration <= 0f)
+        {
+            m_toonMaterialBlend.blend = endValue;
+            m_materialBlendCoroutine = null;
+            yield break;
+        }
+
         float elapsedTime = 0f;
 
         while (elapsedTime < duration)
@@ -744,6 +809,282 @@ public class SwarmGhost : MonoBehaviour
         }
 
         m_toonMaterialBlend.blend = endValue;
+        m_materialBlendCoroutine = null;
+    }
+
+    // 右のタンスから常駐エリア・画面上部へ向かって湧き出す移動を開始する
+    public void StartEmergeMove(
+        Vector3 startPosition,
+        Vector3 controlPosition,
+        Vector3 targetPosition,
+        float moveDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onArrivedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            return;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        m_emergeCoroutine = StartCoroutine(EmergeMoveCoroutine(
+            startPosition,
+            controlPosition,
+            targetPosition,
+            moveDuration,
+            destroyOnArrivalFlag,
+            fadeOutDuration,
+            onArrivedCallback));
+    }
+
+    private IEnumerator EmergeMoveCoroutine(
+        Vector3 startPosition,
+        Vector3 controlPosition,
+        Vector3 targetPosition,
+        float moveDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onArrivedCallback)
+    {
+        m_emergeMoveFlag = true;
+        transform.position = startPosition;
+
+        Vector3 startScale = m_originalScale * 0.2f;
+        transform.localScale = startScale;
+
+        StartMaterialBlend(1f, 0f, 0.25f);
+
+        float duration = Mathf.Max(0.05f, moveDuration);
+        float elapsed = 0f;
+        float swayPhase = Random.Range(0f, Mathf.PI * 2f);
+        float swayAmplitude = Random.Range(0.08f, 0.2f);
+        float swayFrequency = Random.Range(2.5f, 4.5f);
+
+        Vector3 previousPosition = startPosition;
+
+        while (elapsed < duration)
+        {
+            if (m_isDying || m_disperseFlag)
+            {
+                m_emergeCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float easedT = Easing.EaseOutSine(t);
+
+            // 2次ベジェ曲線でタンスから常駐エリア／上部方向へ移動
+            float oneMinusT = 1f - easedT;
+            Vector3 curvePos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * easedT) * controlPosition +
+                (easedT * easedT) * targetPosition;
+
+            float sway = Mathf.Sin(elapsed * swayFrequency + swayPhase) * swayAmplitude * (1f - t);
+            curvePos.x += sway;
+            curvePos.y += Mathf.Cos(elapsed * swayFrequency * 0.8f + swayPhase) * swayAmplitude * 0.5f * (1f - t);
+
+            transform.position = curvePos;
+
+            Vector3 velocity = curvePos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 360f * Time.deltaTime);
+            }
+            previousPosition = curvePos;
+
+            // 出始めで本来のスケールまで拡大
+            float scaleT = Mathf.Clamp01(t / 0.25f);
+            transform.localScale = Vector3.Lerp(startScale, m_originalScale, Easing.EaseOutSine(scaleT));
+
+            yield return null;
+        }
+
+        transform.position = targetPosition;
+        transform.localScale = m_originalScale;
+        m_emergeMoveFlag = false;
+        m_emergeCoroutine = null;
+
+        if (destroyOnArrivalFlag)
+        {
+            // 上限到達済みの場合は常駐群れの方へ進んだ後にフェード＆縮小して消滅
+            float fadeDuration = Mathf.Max(0.05f, fadeOutDuration);
+            StartMaterialBlend(0f, 1f, fadeDuration);
+
+            Vector3 continueDir = (targetPosition - controlPosition);
+            if (continueDir.sqrMagnitude <= 0.0001f)
+            {
+                continueDir = Vector3.up;
+            }
+            continueDir.Normalize();
+
+            float fadeElapsed = 0f;
+            Vector3 fadeStartScale = transform.localScale;
+            while (fadeElapsed < fadeDuration)
+            {
+                if (m_isDying || m_disperseFlag)
+                {
+                    yield break;
+                }
+
+                fadeElapsed += Time.deltaTime;
+                float ft = Mathf.Clamp01(fadeElapsed / fadeDuration);
+                transform.position += continueDir * (1.2f * Time.deltaTime);
+                transform.localScale = Vector3.Lerp(fadeStartScale, Vector3.zero, Easing.EaseInSine(ft));
+                yield return null;
+            }
+
+            onArrivedCallback?.Invoke(this);
+            Destroy(gameObject);
+            yield break;
+        }
+
+        // 常駐スロットへ合流
+        m_initialPosition = targetPosition;
+        m_turnToPlayerFlag = true;
+        onArrivedCallback?.Invoke(this);
+    }
+
+    // クリア時に散り散りになって後方（ドア3つ側）や画面外へ退散しながら消滅する
+    public void StartDisperse(
+        Vector3 targetPosition,
+        float startDelay,
+        float moveDuration,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onFinishedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            onFinishedCallback?.Invoke(this);
+            return;
+        }
+
+        m_disperseFlag = true;
+        m_isChargingFlag = false;
+        m_emergeMoveFlag = false;
+
+        if (m_chargeCoroutine != null)
+        {
+            StopCoroutine(m_chargeCoroutine);
+            m_chargeCoroutine = null;
+        }
+
+        if (m_returnCoroutine != null)
+        {
+            StopCoroutine(m_returnCoroutine);
+            m_returnCoroutine = null;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        if (m_animator != null)
+        {
+            m_animator.speed = m_defaultAnimatorSpeed;
+        }
+
+        m_disperseCoroutine = StartCoroutine(DisperseCoroutine(
+            targetPosition,
+            startDelay,
+            moveDuration,
+            fadeOutDuration,
+            onFinishedCallback));
+    }
+
+    private IEnumerator DisperseCoroutine(
+        Vector3 targetPosition,
+        float startDelay,
+        float moveDuration,
+        float fadeOutDuration,
+        System.Action<SwarmGhost> onFinishedCallback)
+    {
+        if (startDelay > 0f)
+        {
+            yield return new WaitForSeconds(startDelay);
+        }
+
+        Vector3 startPosition = transform.position;
+        Vector3 startScale = transform.localScale;
+        Vector3 midPoint = Vector3.Lerp(startPosition, targetPosition, 0.5f);
+        midPoint.y += Random.Range(0.4f, 1.5f);
+        midPoint.x += Random.Range(-0.8f, 0.8f);
+
+        float duration = Mathf.Max(0.1f, moveDuration);
+        float fadeDuration = Mathf.Clamp(fadeOutDuration, 0.05f, duration);
+        float fadeStartTime = Mathf.Max(0f, duration - fadeDuration);
+        bool fadeStartedFlag = false;
+
+        float elapsed = 0f;
+        Vector3 previousPosition = startPosition;
+
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float easedT = Easing.EaseInOutSine(t);
+
+            float oneMinusT = 1f - easedT;
+            Vector3 nextPos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * easedT) * midPoint +
+                (easedT * easedT) * targetPosition;
+
+            transform.position = nextPos;
+
+            Vector3 velocity = nextPos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 480f * Time.deltaTime);
+            }
+            previousPosition = nextPos;
+
+            if (!fadeStartedFlag && elapsed >= fadeStartTime)
+            {
+                fadeStartedFlag = true;
+                StartMaterialBlend(0f, 1f, fadeDuration);
+            }
+
+            if (fadeStartedFlag)
+            {
+                float ft = Mathf.Clamp01((elapsed - fadeStartTime) / fadeDuration);
+                transform.localScale = Vector3.Lerp(startScale, Vector3.zero, Easing.EaseInSine(ft));
+            }
+
+            yield return null;
+        }
+
+        transform.localScale = Vector3.zero;
+        m_disperseCoroutine = null;
+
+        onFinishedCallback?.Invoke(this);
+        Destroy(gameObject);
+    }
+
+    public void SetInitialPosition(Vector3 initialPosition)
+    {
+        m_initialPosition = initialPosition;
+    }
+
+    public bool GetEmergeMoveFlag()
+    {
+        return m_emergeMoveFlag;
+    }
+
+    public bool GetDisperseFlag()
+    {
+        return m_disperseFlag;
     }
 
     public void SetTarget(Transform target)
@@ -771,6 +1112,18 @@ public class SwarmGhost : MonoBehaviour
         {
             StopCoroutine(m_returnCoroutine);
             m_returnCoroutine = null;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        if (m_disperseCoroutine != null)
+        {
+            StopCoroutine(m_disperseCoroutine);
+            m_disperseCoroutine = null;
         }
 
         // Animatorの速度を戻してから死亡アニメーションを再生
