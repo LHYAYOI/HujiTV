@@ -7,12 +7,30 @@ namespace YasudaHaruto
     /// <summary>本の矩形に追従する視覚効果。入力用コンポーネントを持たず、ページの状態を書き換えない。</summary>
     public sealed class BookDrippingInk : MonoBehaviour
     {
+        [SerializeField] private PlayerController m_damageSource;
+        [SerializeField, Min(.1f)] private float m_damageInkSeconds = 5f;
         private BookGameDragInput book;
         private BookNetworkClient client;
         private Canvas canvas;
         private RectTransform spread;
         private Material ink;
         private float elapsed, duration;
+
+        private void OnEnable()
+        {
+            if (m_damageSource) m_damageSource.DamageTaken += ShowDamageInk;
+        }
+
+        private void OnDisable()
+        {
+            if (m_damageSource) m_damageSource.DamageTaken -= ShowDamageInk;
+        }
+
+        private void ShowDamageInk()
+        {
+            Show(m_damageInkSeconds);
+            if (BookNetworkServer.Instance) BookNetworkServer.Instance.SendTemporaryInk(m_damageInkSeconds);
+        }
 
         public void Bind(BookNetworkClient source, BookGameDragInput input)
         {

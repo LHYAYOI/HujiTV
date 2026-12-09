@@ -1,5 +1,72 @@
 # Project Status
 
+## 2026-12-09　統合シーンの被弾に垂れる墨を接続
+
+- 本人の了承を得て PlayerController.TakeDamage に DamageTaken 通知を追加。Yasuda_Swarm_GameScene の BattleManager に設定した BookDrippingInk が被弾ごとに乗車画面へ5秒間表示し、同じ一時汚れを接続中の本へ送信する。連続被弾は最後の着弾から演出を再生する。
+- Unityの検証コピーで寝室2戦・廊下を時間切れまで走行。ミニお化けの投擲5回と群れの突進1回の被弾、乗車画面の墨8枚の表示と解除、ローカルの本クライアントで通知6回を確認（Logs/ThreeDoors/SwarmDamageCheck.txt）。実機タブレットでの表示は未確認。
+
+## 2026-12-09　統合シーンの寝室・廊下のラフネス比較
+
+- Yasuda_Swarm_GameScene の BedRoom・Hallway 配下の17レンダラーに Materials/SwarmBuilding の9材質を割り当てた。元のMetalness画像のRGBを保持し、アルファに255－Roughnessを格納。URP/LitのSmoothnessは1、参照元はMetallic Mapのアルファ。全9枚で元画像と画素単位で照合し、Yasuda_GameScene と VsSwarmGhostScene から専用材質への参照がないことを確認。
+- Unityで保存・再読込後、同じ乗車フレームを左に修正前、右に修正後として収録。寝室先頭から廊下59 mまで、約2分9秒（1600×450、20 fps、音声なし）。Logs/ThreeDoors/SwarmRough.mp4、比較静止画 SwarmRough-comparison.jpg。
+
+## 2026-12-09　Watanabe版の寝室・廊下を統合した別シーン
+
+- Scenes/Yasuda_Swarm_GameScene.unity を追加。Yasuda_GameScene をベースに、VsSwarmGhostScene の寝室・廊下の配置、スプライン、敵の出現位置、見つかった際の反撃、ページ報酬と群れ戦を移した。開始は寝室の先頭、廊下の次はYasuda版の3ドア分岐。スポーン番号はYasuda側に合わせ、Watanabe版の寝室2体目を8、廊下の群れを7に割り当てた。
+- Unity検証コピーで寝室のステルス戦2回、廊下の群れの発見・突進・戦闘終了、同じワゴンで Sp_Bunki 到達を確認（Logs/ThreeDoors/SwarmRoute.txt）。シャンデリア撃破ルートと分岐以降は今回の通し確認の対象外。
+- 寝室・廊下の有効なレンダラーで使用しているマテリアルのうち、対応する Roughness PNG を特定した9材質を確認。いずれもSmoothnessに利用するテクスチャのアルファが全面255で、デザイナー画像の値を反映していない。床0.842、天井0.14、壁0.5、窓0などの設定値で一様。材質の変更はしていない。対応表は Logs/ThreeDoors/Swarm-roughness.tsv。
+
+## 2026-12-09　階段のステルスボスの登場と開眼
+
+- Yasuda_GameScene の Floating Portrait を額縁ごと1.18倍にした。肖像画の前の暖色の点光源が上昇時に強まり、下の霧へ戻ると弱まる。乗客のランタンとボスの発見判定は従来どおり。
+- Yasuda専用のOjisanモデルに EyesClosed を追加。上昇時、乗客の目線より2.8 m下から0.9 m下までの間に金色の両目が細い線から開き、その後の見回しは既存の左右のブレンドシェイプで動く。
+- 検証コピーの乗車視点で登場から退避まで27秒を録画。閉眼ウェイトは13秒で100、15秒で43、17秒で0。照らされた顔が霧から上がり、退避で霧に戻る様子を確認（Logs/ThreeDoors/BossRise.mp4）。
+
+## 2026-12-09　分岐選択時の部屋のはみ出し
+
+- Yasuda_GameScene の3つの行き先をレールごと0.90 m奥に配置し、中央の敷居は奥端と傾斜を保って手前側を0.77 m短縮。固定扉と照準の位置、着弾で行き先を有効にするタイミングは維持。
+- 乗車視点で扉を閉じたまま各行き先を有効にし、手前に見えるメッシュを色分けして修正前後を比較。3経路ともはみ出しが消えた（Logs/ThreeDoors/Door-overlap-comparison.jpg）。Unity Editor上の BookScene から各ドアへの着弾、開扉、ワゴンでの進入まで録画（Logs/ThreeDoors/ThresholdRide-1.mp4 ～ ThresholdRide-3.mp4）。
+
+## 2026-12-09　本の着弾による3ドア選択・分岐の壁の継ぎ目
+
+- 3つの既存の的はコライダーと着弾イベントだけで、本の照準候補に入っていなかった。専用の BranchDoorTarget を配置し、分岐の選択中だけ照準を有効化。魔法弾の着弾で対応する行先を選び、弾の着弾演出を再生する。Yasuda_GameScene を直接再生した場合も、サーバーの待受開始時に本のセッションを開始する。
+- 分岐の固定正面壁と天井・左右の壁の間にあった隙間を Branch_room_5 の固定壁材で覆った。分岐手前と左に曲がる途中の同区間の比較は Logs/ThreeDoors/Branch-wall-comparison.jpg。
+- Unity Editorの検証コピーで本編と BookScene をローカル通信させ、指揮者戦から3回走行。本の「開ける」ページにポインター入力を再生し、ルーン描画・ドラッグ・リリースから PLAYER1 の発射と Target1～3 への着弾、各行先への進入を確認。録画は Logs/ThreeDoors/BookRide-1.mp4 ～ BookRide-3.mp4（960×540、24 fps、音声なし）。数字キーやドア選択関数の直接呼び出しは使っていない。Android実機のタッチとWi-Fiは未検証。
+
+## 2026-12-09　指揮者戦から3つの分岐への通し確認
+
+- Yasuda_GameScene の検証コピーを廊下63.8 mから通常速度で3回再生し、上下の引き出しに「閉める」を撃ち、群れにボールを当てた。3回ともゲームの MAESTRO 撃破記録を確認。再発進後は乗車カメラが前を向き、分岐で停車。選択した扉が開き、同じワゴンでそれぞれ小部屋・壁の廊下・踊り場のレールへ進んだ。
+- 乗車動画は Logs/ThreeDoors/Concert-1.mp4 ～ Concert-3.mp4（960×540、24 fps、音声なし）。照準と発射はEditorから通常のプレイヤー入力処理へ渡し、分岐選択はPCの数字キーと共通の SetRoute を呼んだ。タブレット通信は検証対象外。
+
+## 2026-12-09　3つの扉からワゴンで直接入る分岐
+
+- Yasuda_GameScene の的とPCの数字1～3を WallRoomBranch.SetRoute に接続。選択と同時に行先の部屋とスプラインを配置し、扉が80度以上開いて停車を確認してから同じワゴンを再発進させる。入口での再配置トリガーを外した。直接Play時の開始を第1の扉の先から選択手前の Sp_Bunki に変更。
+- 第1はカギの小部屋、第2は壁オバケの廊下、第3は踊り場へ進む。中央は廊下の開口・敷居と最初のレールを扉に正対させた。分岐入口の黒い霧を解除。第3は Assets/map/bunki/odoriba.fbx の main メッシュ（作業時の原本に未コミット差分なし）を元に Data/LandingEntrance.asset を作成。扉に合わせて入口を切り、元の壁材・床材で外が見える開口を塞いだ。元FBXの参照は他シーンで維持。
+- 検証コピーのUnity Play Modeで各的の HitReceiverController.OnHit から選択し、分岐手前から各部屋の走行レールに乗り入れるところまで録画。映像は Logs/ThreeDoors/Door-1.mp4、Door-2.mp4、Door-3.mp4（各19秒、960×540、24 fps）。今回の確認範囲は分岐の乗車視点。タブレットからの射撃、指揮者戦からの通しプレイは今回未実施。
+
+## 2026-12-09　乗車視点でのOjisanの見回し
+
+- ステルスボス専用モデルの瞳を肖像画の手前に移し、暗所でも読める琥珀色の材質を割り当てた。瞳の幅と左右の移動量を増やし、2.4秒の見回し中は左右の端で視線を少し留める。
+- Yasuda_GameSceneの検証コピーを階段から再生。乗車カメラで左右の端を向いた別フレームを比較し、額縁内で両目の位置が変わることを確認。記録は Logs/OjisanEyes/Stealth-boss-eyes.mp4（1280×720、30 fps、242フレーム）。
+
+## 2026-12-09　階段のステルスボスをOjisanに差し替え
+
+- Yasuda_GameScene の Floating Portrait に、Assets/Arai/Model/ojisan.fbx（原本の最終変更 02078a6a）を複製した Assets/YasudaHaruto/Data/StealthOjisan.fbx を配置。顔の材質は原本の ojisanTex を参照する。額縁は幅2.29 m、高さ3.12 m。
+- 複製モデルのインポート時に瞳の頂点だけを左右にずらすブレンドシェイプを追加し、既存の見回しに連動させた。検証コピーの乗車カメラで肖像画の正面を確認し、左右ともウェイト100に達した。確認画像は Logs/OjisanRide/Ojisan.jpg。
+
+## 2026-12-08　第2分岐から壁の出口までの乗車映像確認
+
+- Yasuda_GameScene の検証コピーで StageSpline を Sp_Bunki 開始、設定速度1、Time.timeScale 1のまま画面ありPlay Modeを実行。分岐で通常の SetRoute(1) を呼び、壁の CenterCollider が選択された状態で PlayerController.FireBullet から「火をつける」を発射。撃退後もワゴンは同じインスタンスで壁レール61.8 mまで走行し、出口扉を通過した。
+- 入口に視覚上の問題あり。中央の扉が閉じたままカメラが扉面を通過し、約10秒で正面が廊下の壁に切り替わって見える。約12秒の壁レールへの接続時は視点が連続。Bunki.SetRoute の Door リストを非表示にする行はコメントアウトされている。入口扉の見せ方は未修正。
+- 撃退後の再発進時は約1秒でFOV 33度から60度へ連続的に戻り、急な視点切り替えは見られなかった。確認映像・フレーム・イベント記録は Logs/WallRideView。操作は検証用のPC入力で、タブレットのルーン描画は対象外。
+
+## 2026-12-08　指揮者戦後の第2分岐に壁オバケを接続
+
+- Yasuda_GameScene の第1はカギの小部屋用、第2は WallBranchRoom、第3は踊り場。既存の Bunki 選択を読み取り、第2選択時だけ壁の部屋を有効化する。専用シーンの通信・ワゴンは複製せず、本編の CartController と CameraManager を参照する。
+- 第2の SwitchPoint から Wagon route の始点に位置・水平接線を合わせた。第1用の物理判定に触れて Sp_Room に戻る現象を再現し、重なる部屋・レールの切替判定と元位置に戻すギミックを第2の間だけ無効化。壁モデルに残っていた旧視点切替用Colliderも本編用Prefabで無効化した。
+- 同シーンの検証コピーを分岐開始にして Play Mode で確認。第1・第3を選択した時は壁の部屋が非アクティブ。第2では壁のレール15.4 mで停車し、時間切れの攻撃後と、壁を捕捉してPlayerControllerから火を撃って撃退した場合の両方で再発進した。ワゴンのインスタンスを維持し、扉の開きと扉面を約3.9 m越えた位置までを計測。第1・第3の全行程、実機の本、乗車映像の目視は今回の検証外。出口後の接続先は未指定。
+- 組み込み配置と編集先は WallGhostRoomGuide.txt の「Yasuda_GameScene の分岐」を参照。
+
 ## 2026-12-08　壁オバケ廊下の継ぎ目と旧背板
 
 - 入口1角・出口2角の計6接続に、床・天井・左右の壁の外側を覆う共用メッシュ HallJoint を配置。移動する壁の子だった旧背板 Wall slab とそのColliderを削除した。

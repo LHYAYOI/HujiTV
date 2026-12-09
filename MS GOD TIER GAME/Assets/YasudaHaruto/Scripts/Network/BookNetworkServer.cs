@@ -13,6 +13,8 @@ using UnityEngine;
 public class BookNetworkServer : MonoBehaviour
 {
     [SerializeField] private MagicManager m_magicManager;
+    [Tooltip("Start the book session when this gameplay scene is launched directly.")]
+    [SerializeField] private bool m_startSessionOnListen;
 
     private static BookNetworkServer s_instance;
 
@@ -271,6 +273,7 @@ public class BookNetworkServer : MonoBehaviour
         }
 
         m_isListening = true;
+        if (m_startSessionOnListen) BeginGame();
         m_discovery = gameObject.AddComponent<ServerDiscoveryResponder>();
         m_discovery.BeginResponding();
 

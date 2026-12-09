@@ -6,6 +6,7 @@ namespace YasudaHaruto
     public sealed class SpiralPortrait : MonoBehaviour
     {
 
+        [SerializeField] private SkinnedMeshRenderer m_ojisan;
         [SerializeField] private Transform leftEye, rightEye;
         [SerializeField] private Material eyeGlint;
         [SerializeField, Min(0f), Tooltip("浮遊の中心から上下それぞれに動く距離（m）")]
@@ -17,6 +18,8 @@ namespace YasudaHaruto
         private float m_travelHover;
         private Transform leftGlint, rightGlint;
         private Quaternion leftRest, rightRest;
+        private int m_gazeLeft, m_gazeRight, m_eyesClosed;
+        private Light m_portraitLight;
         private Vector3 shaftCenter;
         public Vector3 ShaftCenter => shaftCenter;
         private float angryUntil;
@@ -27,10 +30,26 @@ namespace YasudaHaruto
         private void Awake()
         {
             shaftCenter = transform.position;
-            leftGlint = CreateGlint();
-            rightGlint = CreateGlint();
-            leftRest = leftEye.localRotation;
-            rightRest = rightEye.localRotation;
+            if (m_ojisan)
+            {
+                m_gazeLeft = m_ojisan.sharedMesh.GetBlendShapeIndex("GazeLeft");
+                m_gazeRight = m_ojisan.sharedMesh.GetBlendShapeIndex("GazeRight");
+                m_eyesClosed = m_ojisan.sharedMesh.GetBlendShapeIndex("EyesClosed");
+                m_portraitLight = new GameObject("Portrait approach light").AddComponent<Light>();
+                m_portraitLight.transform.SetParent(transform, false);
+                m_portraitLight.transform.localPosition = new Vector3(0f, .65f, 1.5f);
+                m_portraitLight.type = LightType.Point;
+                m_portraitLight.color = new Color(1f, .79f, .55f);
+                m_portraitLight.range = 5f;
+                m_portraitLight.intensity = 0f;
+            }
+            else if (leftEye && rightEye)
+            {
+                leftGlint = CreateGlint();
+                rightGlint = CreateGlint();
+                leftRest = leftEye.localRotation;
+                rightRest = rightEye.localRotation;
+            }
             voice = gameObject.AddComponent<AudioSource>();
             voice.playOnAwake = false;
             voice.loop = false;
@@ -60,6 +79,13 @@ namespace YasudaHaruto
         }
         public void StartRampage() => angryUntil = Time.time + RampageSeconds;
 
+        public void SetAppearance(float lightLevel, float eyeOpenness)
+        {
+            if (m_portraitLight) m_portraitLight.intensity = 5f * lightLevel;
+            if (m_ojisan && m_eyesClosed >= 0)
+                m_ojisan.SetBlendShapeWeight(m_eyesClosed, (1f - eyeOpenness) * 100f);
+        }
+
         public void Pose(float altitude, Vector3 rider, float scan, bool travelling = false)
         {
             Vector3 center = shaftCenter;
@@ -73,13 +99,25 @@ namespace YasudaHaruto
             transform.position = center + Vector3.up * (hover + anger * .4f * Mathf.Abs(Mathf.Sin(t * 12f)))
                 + transform.right * (.08f * Mathf.Sin(t) + anger * .28f * Mathf.Sin(t * 15f));
             transform.Rotate(0f, 0f, anger * 10f * Mathf.Sin(t * 13f));
+            UpdateGaze(scan);
+            float near = 1f - Mathf.InverseLerp(5f, 17f, Vector3.Distance(transform.position, rider));
+            filter.cutoffFrequency = Mathf.Lerp(950f, 17000f, near * near);
+        }
+
+        private void UpdateGaze(float scan)
+        {
+            if (m_ojisan)
+            {
+                m_ojisan.SetBlendShapeWeight(m_gazeLeft, Mathf.Max(0f, -scan) * 100f);
+                m_ojisan.SetBlendShapeWeight(m_gazeRight, Mathf.Max(0f, scan) * 100f);
+                return;
+            }
+            if (!leftGlint || !rightGlint) return;
             leftEye.rotation = Quaternion.AngleAxis(scan * 28f, transform.up) * leftEye.parent.rotation * leftRest;
             rightEye.rotation = Quaternion.AngleAxis(scan * 28f, transform.up) * rightEye.parent.rotation * rightRest;
             Vector3 highlightOffset = transform.forward * .19f + transform.right * (scan * .07f);
             leftGlint.position = leftEye.position + highlightOffset;
             rightGlint.position = rightEye.position + highlightOffset;
-            float near = 1f - Mathf.InverseLerp(5f, 17f, Vector3.Distance(transform.position, rider));
-            filter.cutoffFrequency = Mathf.Lerp(950f, 17000f, near * near);
         }
     }
 }

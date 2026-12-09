@@ -64,6 +64,7 @@ namespace YasudaHaruto
             m_hiddenTime = 0f;
             m_introApproachTime = 0f;
             BeginApproach();
+            m_portrait.SetAppearance(0f, 0f);
             m_portrait.Pose(rider.y + m_offset, rider, 0f);
         }
 
@@ -75,7 +76,9 @@ namespace YasudaHaruto
             m_lightReaction = Reaction.NONE;
         }
 
-        private float ScanEyes() => Mathf.Sin((1f - m_timer / m_searchDuration) * Mathf.PI * 4f);
+        // Hold each sideways glance briefly so it reads from the moving cart.
+        private float ScanEyes() => Mathf.Clamp(1.8f * Mathf.Sin(
+            (1f - m_timer / m_searchDuration) * Mathf.PI * 4f), -1f, 1f);
 
         /// <returns>入口の威嚇、灯りへの反応、発見を区別して通知する。</returns>
         public Reaction Advance(Vector3 rider, bool lit, float dt)
@@ -158,6 +161,10 @@ namespace YasudaHaruto
                 m_hiddenTime += dt;
                 if (m_hiddenTime >= .35f) IsIntroduction = false;
             }
+            float lightLevel = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-HideDistance, -2f, m_offset));
+            float eyeOpenness = m_phase == Phase.APPROACH || m_phase == Phase.WAIT
+                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-2.8f, -.9f, m_offset)) : 1f;
+            m_portrait.SetAppearance(lightLevel, eyeOpenness);
             m_portrait.Pose(rider.y + m_offset, rider, scan, m_phase == Phase.APPROACH || m_phase == Phase.RETREAT);
             return reaction;
         }

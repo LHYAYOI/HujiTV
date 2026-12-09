@@ -21,6 +21,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(.1f)] private float m_reframeSeconds = 1.5f;
         [Tooltip("専用シーンを直接Playするときだけオン。本編では既存の区間切替を使う。")]
         [SerializeField] private bool m_startHere = true;
+        [Tooltip("対面中だけ適用する照準距離。出口へ進む時に本編の既定値へ戻す。")]
+        [SerializeField, Min(1f)] private float m_targetRange = 60f;
         private bool m_released;
         private bool m_doorOpening;
         private Quaternion m_closedRotation;
@@ -43,6 +45,7 @@ namespace YasudaHaruto.WallRoom
         public void StopAndLook(GameObject target)
         {
             m_cart.SetSpeed(0f);
+            if (TargetSelector.Instance) TargetSelector.Instance.SetTargetRange(m_targetRange);
             m_camera.SwitchCamera("BattleCamera");
             // 対面直後の間は静かにし、壁の最初の前進に合わせて地響きを始める。
             m_camera.SetRateOnTrolleyShake(0f);
@@ -67,6 +70,7 @@ namespace YasudaHaruto.WallRoom
         public void Resume()
         {
             m_released = true;
+            if (TargetSelector.Instance) TargetSelector.Instance.Resetrange();
             m_camera.SetRateOnTrolleyShake(0f);
             // ブレンド元の戦闘カメラは壁を向いたままにする。
             // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。
