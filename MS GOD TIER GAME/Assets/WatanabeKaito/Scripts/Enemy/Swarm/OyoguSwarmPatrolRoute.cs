@@ -97,6 +97,10 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     [Tooltip("退散時に奥（-Z方向）へ少し引く距離（m）")]
     [SerializeField, Min(0f)] private float m_disperseBackOffset = 1.5f;
 
+    [Header("壁すり抜けパーティクル連携")]
+    [Tooltip("未設定時は親階層から OyoguSwarmWallPassEffect を自動取得")]
+    [SerializeField] private OyoguSwarmWallPassEffect m_wallPassEffect;
+
     [Header("Scene View ギズモ表示")]
     [SerializeField] private bool m_drawGizmosFlag = true;
     [SerializeField] private Color m_gizmoColor = new Color(1.0f, 0.12f, 0.12f, 0.95f);
@@ -137,6 +141,11 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         if (m_patrolSpline == null)
         {
             m_patrolSpline = GetComponent<SplineContainer>();
+        }
+
+        if (m_wallPassEffect == null)
+        {
+            m_wallPassEffect = GetComponentInParent<OyoguSwarmWallPassEffect>();
         }
     }
 
@@ -431,6 +440,11 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
                 ghost.transform.position = nextPos;
                 ghost.transform.localScale = startScales[i] * scaleMul;
 
+                if (m_wallPassEffect != null)
+                {
+                    m_wallPassEffect.CheckWallPassAndSpawn(ghost.gameObject, prevPos, nextPos);
+                }
+
                 Vector3 moveDir = nextPos - prevPos;
                 if (moveDir.sqrMagnitude > 0.00001f)
                 {
@@ -594,7 +608,13 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
             + right * entry.LateralOffset
             + Vector3.up * (entry.VerticalOffset + bobY);
 
+        Vector3 previousPosition = entry.Ghost.transform.position;
         entry.Ghost.transform.position = targetPosition;
+
+        if (!immediateRotationFlag && m_wallPassEffect != null && entry.Ghost.gameObject.activeSelf)
+        {
+            m_wallPassEffect.CheckWallPassAndSpawn(entry.Ghost.gameObject, previousPosition, targetPosition);
+        }
 
         Quaternion lookRotation = Quaternion.LookRotation(forward, Vector3.up);
         Quaternion targetRotation = lookRotation

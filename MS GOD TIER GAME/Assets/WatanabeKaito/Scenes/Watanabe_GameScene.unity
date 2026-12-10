@@ -350,6 +350,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.12, b: 0.12, a: 0.95}
 --- !u!114 &17753985
@@ -1203,6 +1204,60 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 71579348}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &73510403
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 73510404}
+  - component: {fileID: 73510405}
+  m_Layer: 2
+  m_Name: WallPassRaycastProxy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &73510404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 73510403}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1471484213}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &73510405
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 73510403}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -6470101945499655957, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
 --- !u!1 &74457233
 GameObject:
   m_ObjectHideFlags: 0
@@ -10129,6 +10184,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &252758905
@@ -12642,6 +12698,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.12, b: 0.12, a: 0.95}
 --- !u!114 &327357820
@@ -14931,6 +14988,60 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1655612945585585262, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
   m_PrefabInstance: {fileID: 80419630}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &410556806
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 410556808}
+  - component: {fileID: 410556807}
+  m_Layer: 2
+  m_Name: WallPassRaycastProxy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!64 &410556807
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410556806}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -3793117528078592500, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+--- !u!4 &410556808
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 410556806}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1552067758}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &417466447
 GameObject:
   m_ObjectHideFlags: 0
@@ -18562,6 +18673,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.42, b: 0.12, a: 0.95}
 --- !u!114 &448865839
@@ -27714,6 +27826,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4b73c1c4c135a1e498b352eef83107de, type: 3}
+--- !u!4 &556191631 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4458986661247503654, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+  m_PrefabInstance: {fileID: 884478264}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &557432889 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2213198573722294668, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
@@ -27831,6 +27948,60 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: cd647e7b09b7b9345885829671f17a69, type: 3}
+--- !u!1 &565426809
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 565426810}
+  - component: {fileID: 565426811}
+  m_Layer: 2
+  m_Name: WallPassRaycastProxy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &565426810
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 565426809}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 556191631}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!64 &565426811
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 565426809}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -5652381077535439921, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
 --- !u!4 &568332328 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -28005,6 +28176,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 577903359}
+  - component: {fileID: 577903360}
   m_Layer: 0
   m_Name: OyoguSwarmPatrolRoutes
   m_TagString: Untagged
@@ -28037,6 +28209,52 @@ Transform:
   - {fileID: 612081658}
   m_Father: {fileID: 911699045}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &577903360
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 577903358}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69859b0a6e144a64ea3643561769df89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::OyoguSwarmWallPassEffect
+  m_wallMeshCollider: {fileID: 668367762}
+  m_wallMeshColliders:
+  - {fileID: 668367762}
+  - {fileID: 73510405}
+  - {fileID: 565426811}
+  - {fileID: 410556807}
+  m_wallMeshRenderer: {fileID: 0}
+  m_excludedMaterialKeywords:
+  - window
+  - glass
+  m_defaultWallPassPrefab: {fileID: 6144579872037368763, guid: bc3560ced64d09648a12f84648afbcf6, type: 3}
+  m_blueWallPassPrefab: {fileID: 6144579872037368763, guid: bc3560ced64d09648a12f84648afbcf6, type: 3}
+  m_orangeWallPassPrefab: {fileID: 6144579872037368763, guid: 40023b43d4ce89a4fa79b3b09774e3d2, type: 3}
+  m_purpleWallPassPrefab: {fileID: 6144579872037368763, guid: 6ceffdf327474b3499b9446b611979e5, type: 3}
+  m_redWallPassPrefab: {fileID: 6144579872037368763, guid: fb39e61614ce5784e926c961f2a54464, type: 3}
+  m_darkBlueWallPassPrefab: {fileID: 6144579872037368763, guid: 73327646c5d367d439adb8afcaf8e130, type: 3}
+  m_bodyVerticalOffset: 0.55
+  m_bodyVerticalHalfSpan: 0.35
+  m_bodyHalfWidth: 0.42
+  m_headLeadDistance: 0.68
+  m_tailTrailDistance: 0.9
+  m_stopGraceSeconds: 0.08
+  m_particleScale: 1
+  m_wallSurfaceOffset: 0.12
+  m_perGhostCooldown: 0.05
+  m_maxWallNormalAbsY: 0.78
+  m_corridorCenterX: -0.5
+  m_enforceCorridorInwardNormalFlag: 1
+  m_onlyWhenInCameraViewFlag: 1
+  m_maxEffectDistanceFromCamera: 45
+  m_extraDestroyDelay: 0.5
+  m_emitHamonImmediatelyFlag: 1
+  m_hamonInitialPrewarmSeconds: 0.15
+  m_initialSmokeBurstCount: 3
 --- !u!1 &578309744
 GameObject:
   m_ObjectHideFlags: 0
@@ -29025,6 +29243,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.3, g: 0.7, b: 1, a: 0.95}
 --- !u!114 &612081657
@@ -31465,6 +31684,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &654981289
@@ -32116,6 +32336,60 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 664814559}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &668367761
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 668367763}
+  - component: {fileID: 668367762}
+  m_Layer: 2
+  m_Name: WallPassRaycastProxy
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!64 &668367762
+MeshCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 668367761}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 5
+  m_Convex: 0
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 1344337027531075907, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+--- !u!4 &668367763
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 668367761}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1476964279}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &670791567
 GameObject:
   m_ObjectHideFlags: 0
@@ -34313,7 +34587,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BedRoomWakeUpLookAround
   m_cart: {fileID: 540407830}
-  m_playOnStartFlag: 1
+  m_playOnStartFlag: 0
   m_initialPauseDuration: 0.65
   m_resumeSpeed: 1.65
   m_resumeAccelerationDuration: 1.1
@@ -37024,7 +37298,19 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 5dcdd0c48ca44f32ba7acd85b4ebc134, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -5553417566826821825, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 73510404}
+    - targetCorrespondingSourceObject: {fileID: -4458986661247503654, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 565426810}
+    - targetCorrespondingSourceObject: {fileID: -4794797336202657313, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 410556808}
+    - targetCorrespondingSourceObject: {fileID: -5935711493392316838, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 668367763}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
 --- !u!4 &884478265 stripped
@@ -42825,6 +43111,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &935981774
@@ -51921,7 +52208,7 @@ MonoBehaviour:
   m_stealthVignetteFadeOutDuration: 2
   m_enableStealthZoomFlag: 1
   m_syncVignetteWithZoomFlag: 1
-  m_stealthZoomFovReduction: 15
+  m_stealthZoomFovReduction: 30
   m_stealthZoomInDuration: 3
   m_stealthZoomOutDuration: 2
   m_targetAppearDelay: 0.8
@@ -54504,6 +54791,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.2, g: 0.9, b: 1, a: 0.95}
 --- !u!1 &1315364642
@@ -63726,6 +64014,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fd1be8b25ab300c44a4dff87535198d3, type: 3}
+--- !u!4 &1471484213 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5553417566826821825, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+  m_PrefabInstance: {fileID: 884478264}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1475472240
 GameObject:
   m_ObjectHideFlags: 0
@@ -65166,6 +65459,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1183142329}
   m_SourcePrefab: {fileID: 100100000, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
+--- !u!4 &1476964279 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5935711493392316838, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+  m_PrefabInstance: {fileID: 884478264}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1479525588
 GameObject:
   m_ObjectHideFlags: 0
@@ -66586,7 +66884,7 @@ MonoBehaviour:
   m_topWallPauseDuration: 0.9
   m_escapeToExitDuration: 2.8
   m_hoverAmplitude: 0.08
-  m_hoverSpeed: 2.2
+  m_hoverSpeed: 0
   m_hideAfterLeavingFlag: 1
   m_topWallSplineStop: {fileID: 1429911495}
   m_magicEffect: {fileID: 399008084}
@@ -68126,6 +68424,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 320562451}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!4 &1552067758 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -4794797336202657313, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
+  m_PrefabInstance: {fileID: 884478264}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1558330252
 GameObject:
   m_ObjectHideFlags: 0
@@ -71639,6 +71942,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &1660888425
@@ -83607,6 +83911,7 @@ MonoBehaviour:
   m_disperseRiseHeight: 2.8
   m_disperseSideSpread: 4.2
   m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 577903360}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.42, b: 0.12, a: 0.95}
 --- !u!114 &2032737597
