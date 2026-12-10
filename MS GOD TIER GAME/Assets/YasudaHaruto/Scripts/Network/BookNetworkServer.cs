@@ -107,10 +107,18 @@ public class BookNetworkServer : MonoBehaviour
     public bool IsPlayerSelectingCast(PLAYER_SLOT slot) => Owner.m_castSelectingPlayers.Contains(slot);
 
 
+    private readonly Dictionary<PLAYER_SLOT, byte> m_aimMagic = new();
+    public bool IsAimingMagic(PLAYER_SLOT slot, byte magicId) =>
+        Owner.m_targetFeedbackSlots.Contains(slot) && Owner.m_castSelectingPlayers.Contains(slot) &&
+        (!Owner.m_aimMagic.TryGetValue(slot, out byte selectedId) || selectedId == magicId);
+
     private void SetCastSelection(PLAYER_SLOT slot, bool active)
     {
         if (!active)
+        {
+            m_aimMagic.Remove(slot);
             m_targetFeedbackSlots.Remove(slot);
+        }
         bool changed = active ? m_castSelectingPlayers.Add(slot) : m_castSelectingPlayers.Remove(slot);
         if (changed)
             m_castSelectionChanged?.Invoke(slot, active);
@@ -119,12 +127,14 @@ public class BookNetworkServer : MonoBehaviour
 
     private void ReceiveCastSelection(NetworkConnection connection, DataStreamReader reader)
     {
-        if (!m_isGameStarted || reader.Length - reader.GetBytesRead() != 1 ||
+        int length = reader.Length - reader.GetBytesRead();
+        if (!m_isGameStarted || (length != 1 && length != 2) ||
             !m_playerSlots.TryGetValue(connection, out PLAYER_SLOT slot))
             return;
         byte active = reader.ReadByte();
-        if (active > 1)
-            return;
+        if (active > 1) return;
+        m_aimMagic.Remove(slot);
+        if (active == 1 && length == 2) m_aimMagic[slot] = reader.ReadByte();
         SetCastSelection(slot, active == 1);
     }
 

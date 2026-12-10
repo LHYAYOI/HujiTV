@@ -108,17 +108,18 @@ namespace YasudaHaruto.BookValidation
                 while (m_bookController.IsBusy)
                     yield return null;
 
-            int turnSamples = 2;
+            float turnSeconds = .38f;
             while (CanContinueTabNavigation && !m_bookController.FlipView.TurnLocked && !m_bookController.IsClosed &&
                 m_bookController.CurrentSpread != targetSpread)
             {
-                int next = m_bookController.CurrentSpread + (targetSpread > m_bookController.CurrentSpread ? 1 : -1);
-                m_bookController.ShowTabStep(next, turnSamples);
-                turnSamples = Mathf.Min(turnSamples + 1, 6);
+                int current = m_bookController.CurrentSpread;
+                int next = current + (targetSpread > current ? 1 : -1);
+                m_bookController.ShowTabStep(next, turnSeconds);
                 while (m_bookController.IsBusy)
                     yield return null;
                 if (m_bookController.CurrentSpread != next)
                     break;
+                turnSeconds = Mathf.Max(.24f, turnSeconds - .035f);
             }
             m_turningToTab = false;
             m_tabNavigation = null;

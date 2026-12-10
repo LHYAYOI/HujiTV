@@ -14,7 +14,7 @@ namespace YasudaHaruto
         private float fogStart, fogEnd, shakeUntil;
         private bool initialized;
         private float gazeSlope;
-        private float introLean;
+        private float introLean, lowerLean;
         private float introClock, introTracking;
         private bool portraitEnteredView;
         private MeshFilter shaftFog;
@@ -87,6 +87,12 @@ namespace YasudaHaruto
             renderer.sharedMaterial = fogMaterial;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+
+            var upper = Instantiate(shaftFog, shaftFog.transform, false);
+            upper.name = "Fog above staircase";
+            upper.transform.localPosition = Vector3.up * 2f;
+            upper.transform.localRotation = Quaternion.identity;
+            upper.transform.localScale = new Vector3(1f, -1f, 1f);
         }
 
         private const float ShakeSeconds = 1.15f;
@@ -190,20 +196,27 @@ namespace YasudaHaruto
             source.y = Mathf.Max(source.y, view.transform.position.y + 2.8f);
             return source;
         }
-        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, bool introduction, bool snap)
+        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, float portraitLight, bool introduction, bool approachingEdge, bool snap)
         {
             Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
+            fogMaterial.SetVector("_PortraitPosition", portraitPosition);
+            fogMaterial.SetFloat("_Glow", portraitLight);
             shaftFog.transform.position = new Vector3(focus.x, rider.position.y + 1.45f, focus.z);
-            if (introduction && !snap) introClock += Time.deltaTime;
-            float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.4f, 4.8f, introClock));
+            if (introduction && !approachingEdge && !snap) introClock += Time.deltaTime;
+            float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.2f, 2.1f, introClock));
             float lean = introduction ? glance * Mathf.Lerp(.55f, 1f, introTracking) : 0f;
             introLean = snap ? lean : Mathf.MoveTowards(introLean, lean, Time.deltaTime);
-            Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * (.85f + 1.6f * introLean);
+            // 深く見下ろすときだけ視点を吹き抜け側へ寄せ、手前の段越しに額縁を追う。
+            float depth = rider.position.y + 1.45f - focus.y;
+            float targetLowerLean = introduction ? 0f : 1.35f * lookWeight *
+                Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 7f, depth));
+            lowerLean = snap ? targetLowerLean : Mathf.MoveTowards(lowerLean, targetLowerLean, 1.5f * Time.deltaTime);
+            Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * (.85f + Mathf.Max(.7f * introLean, lowerLean));
             float shake = Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds);
             view.transform.position = position + shake * (rider.right * (.18f * Mathf.Sin(Time.time * 43f)) + Vector3.up * (.12f * Mathf.Sin(Time.time * 32f)));
             Vector3 toCenter = Vector3.ProjectOnPlane(focus - view.transform.position, Vector3.up);
             float bossSlope = Mathf.Clamp((focus.y - view.transform.position.y) /
-                Mathf.Max(1f, toCenter.magnitude), -1.15f - 1.65f * introLean, 1.2f);
+                Mathf.Max(1f, toCenter.magnitude), introduction ? -1.15f - 1.65f * introLean : -6f, 6f);
             float targetSlope = Mathf.Lerp(-.24f, bossSlope, lookWeight);
             if (introduction)
             {
@@ -213,7 +226,7 @@ namespace YasudaHaruto
                 float lowerEdge = Mathf.Atan(gazeSlope) - view.Lens.FieldOfView * .5f * Mathf.Deg2Rad;
                 if (glance > 0f && elevation >= lowerEdge && delta.y > -7f) portraitEnteredView = true;
                 if (portraitEnteredView) introTracking = Mathf.MoveTowards(introTracking, 1f, Time.deltaTime / 3f);
-                targetSlope = Mathf.Lerp(-.36f * glance, bossSlope, Mathf.SmoothStep(0f, 1f, introTracking));
+                targetSlope = Mathf.Lerp(-1.2f * glance, bossSlope, Mathf.SmoothStep(0f, 1f, introTracking));
             }
             gazeSlope = snap ? targetSlope : Mathf.Lerp(gazeSlope, targetSlope, 1f - Mathf.Exp(-5f * Time.deltaTime));
             view.transform.rotation = Quaternion.LookRotation(toCenter.normalized + Vector3.up * gazeSlope)

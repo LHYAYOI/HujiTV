@@ -52,7 +52,8 @@ namespace YasudaHaruto.Editor
             {
                 Vector3 p = vertices[vertex];
                 Bounds eye = centers[p.x < 0f ? 0 : 1];
-                offsets[vertex] = Vector3.forward * ((eye.center.z - eye.extents.z * .65f - p.z) * .96f);
+                offsets[vertex] = Vector3.forward * ((eye.center.z - eye.extents.z * .65f - p.z) * .96f)
+                    + Vector3.up * (width * .035f);
             }
             mesh.AddBlendShapeFrame("EyesClosed", 100f, offsets, null, null);
         }

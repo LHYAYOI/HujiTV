@@ -436,14 +436,14 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        internal void ShowTabStep(int spreadIndex, int turnSamples)
+        internal void ShowTabStep(int spreadIndex, float turnSeconds)
         {
             if (IsReady && !IsClosed && Mathf.Abs(spreadIndex - m_spreadIndex) == 1)
-                ShowSpreadInternal(spreadIndex, false, turnSamples);
+                ShowSpreadInternal(spreadIndex, false, turnSeconds);
         }
 
 
-        private void ShowSpreadInternal(int spreadIndex, bool instant, int turnSamples = 0)
+        private void ShowSpreadInternal(int spreadIndex, bool instant, float tabTurnSeconds = 0)
         {
             if (!isActiveAndEnabled || !m_inventoryInitialized)
                 return;
@@ -488,7 +488,7 @@ namespace YasudaHaruto.BookValidation
             }
             else if (m_modelView != null && !m_modelView.Initialize())
                 return;
-            StartCoroutine(CaptureSpread(spreadIndex, leftPage, rightPage, instant, turnSamples));
+            StartCoroutine(CaptureSpread(spreadIndex, leftPage, rightPage, instant, tabTurnSeconds));
         }
 
 
@@ -783,7 +783,7 @@ namespace YasudaHaruto.BookValidation
 
 
         private IEnumerator CaptureSpread(
-            int spreadIndex, BookPageData leftPage, BookPageData rightPage, bool instant, int turnSamples)
+            int spreadIndex, BookPageData leftPage, BookPageData rightPage, bool instant, float tabTurnSeconds)
         {
             m_captureFlag = true;
             bool advanceFlag = spreadIndex > m_spreadIndex;
@@ -813,8 +813,8 @@ namespace YasudaHaruto.BookValidation
                 m_flipView.SetReadingProgress(m_spreadIndex, SpreadCount);
                 if (turnFlag)
                 {
-                    if (turnSamples > 0)
-                        yield return PlayQuickTurn(targetTexture, advanceFlag, turnSamples);
+                    if (tabTurnSeconds > 0)
+                        yield return PlayTabTurn(targetTexture, advanceFlag, tabTurnSeconds);
                     else
                         yield return m_flipView.PlayTurn(m_currentTexture, targetTexture, advanceFlag);
                     EndLiveCurrent();
@@ -875,18 +875,24 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        private IEnumerator PlayQuickTurn(Texture target, bool forward, int turnSamples)
+        private IEnumerator PlayTabTurn(Texture target, bool forward, float seconds)
         {
+            // Drive one leaf along the fold using the same input path as a finger.
+            float side = forward ? 1f : -1f;
+            float top = m_flipView.PageAspect;
+            m_flipView.BeginDrag(new Vector2(side, top), BookFlipCorner.Top);
             var turn = m_flipView.PlayTurn(m_currentTexture, target, forward, 1);
+            float progress = 0f;
             while (turn.MoveNext())
             {
-                // Always render the final fold before swapping the page textures.
-                for (int i = 1; i < turnSamples && turn.Current == null &&
-                    m_flipView.IsTurning && m_flipView.TurnAmount < 1f; i++)
-                {
-                    if (!turn.MoveNext()) yield break;
-                }
                 yield return turn.Current;
+                if (progress >= 1f) continue;
+
+                // Even at low FPS, present the intermediate folds instead of skipping to the end.
+                progress = Mathf.Min(1f, progress + Mathf.Min(Time.unscaledDeltaTime / seconds, 1f / 6f));
+                float angle = Mathf.PI * progress;
+                m_flipView.UpdateDrag(new Vector2(side * Mathf.Cos(angle), top - .22f * Mathf.Sin(angle)));
+                if (progress >= 1f) m_flipView.EndDrag();
             }
         }
 

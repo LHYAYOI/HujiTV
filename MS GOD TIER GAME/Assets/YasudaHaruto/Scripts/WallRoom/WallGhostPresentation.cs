@@ -29,6 +29,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(.1f)] private float m_advanceMotionSeconds = 1.65f;
         [SerializeField, Range(.1f, 1f)] private float m_advanceAnimationSpeed = .55f;
         private static readonly int AttackState = Animator.StringToHash("Base Layer.attack");
+        private static readonly int DamageState = Animator.StringToHash("Base Layer.damage");
+        // 30 fpsの被弾クリップで、予備動作を終えて顔が横を向き始めるコマ。
+        private const float FaceTurnStartSeconds = 5f / 30f;
 
         public GameObject LookPoint => m_target.gameObject;
         public bool IsMoving => m_elapsed < m_duration;
@@ -206,6 +209,8 @@ namespace YasudaHaruto.WallRoom
         public bool IsAttackPlaying => m_animator.GetCurrentAnimatorStateInfo(0).fullPathHash == AttackState;
         public void Flinch()
         {
+            m_animator.PlayInFixedTime(DamageState, 0, FaceTurnStartSeconds);
+            m_animator.Update(0f);
             m_recoilTime = .35f;
             if (m_shake) m_shake.ShakeCamera(m_pushShake, .18f);
         }

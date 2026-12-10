@@ -394,7 +394,7 @@ namespace YasudaHaruto.RollerCoaster
             }
             if (m_stageRide)
             {
-                ApplyStageMotion(progress);
+                ApplyStageMotion(progress, m_cart.transform.TransformVector(position));
                 return;
             }
             // 車体のLateUpdate後に更新し、前フレーム姿勢への追従遅れを作らない。
@@ -402,7 +402,7 @@ namespace YasudaHaruto.RollerCoaster
                 m_brain.ManualUpdate();
         }
 
-        private void ApplyStageMotion(float progress)
+        private void ApplyStageMotion(float progress, Vector3 rideDisplacement)
         {
             if (m_stageExtension == null || m_stageBrain == null)
                 return;
@@ -411,7 +411,7 @@ namespace YasudaHaruto.RollerCoaster
             if (weight > 0f)
             {
                 m_virtualCamera.InternalUpdateCameraState(m_stageBrain.DefaultWorldUp, Time.deltaTime);
-                m_stageExtension.SetMotion(m_virtualCamera.State, weight);
+                m_stageExtension.SetMotion(m_virtualCamera.State, rideDisplacement, weight);
                 m_stageBrain.UpdateMethod = CinemachineBrain.UpdateMethods.ManualUpdate;
                 m_stageBrainManuallyUpdated = true;
                 // 車体とワゴンの更新後に、同じフレームの姿勢を描画する。
@@ -419,7 +419,7 @@ namespace YasudaHaruto.RollerCoaster
             }
             else if (m_stageBrainManuallyUpdated)
             {
-                m_stageExtension.SetMotion(default, 0f);
+                m_stageExtension.SetMotion(default, Vector3.zero, 0f);
                 m_stageBrain.ManualUpdate();
                 RestoreStageBrain();
             }

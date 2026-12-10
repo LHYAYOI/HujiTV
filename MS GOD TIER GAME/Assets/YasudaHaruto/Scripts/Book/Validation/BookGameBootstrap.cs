@@ -33,6 +33,7 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private PageDatabase m_pageDatabase;
         private BookNetworkClient m_networkClient;
         private bool? m_pendingCastSelection;
+        private byte m_selectionMagicId;
         private bool m_isReloadingSession;
 
         public BookGameController GameController => m_gameController;
@@ -106,7 +107,7 @@ namespace YasudaHaruto.BookValidation
             if (m_isReloadingSession)
                 return;
             if (m_pendingCastSelection.HasValue && m_networkClient != null &&
-                m_networkClient.SendCastSelection(m_pendingCastSelection.Value))
+                m_networkClient.SendCastSelection(m_pendingCastSelection.Value, m_selectionMagicId))
                 m_pendingCastSelection = null;
         }
 
@@ -115,8 +116,9 @@ namespace YasudaHaruto.BookValidation
 
         private void OnCastSelectionChanged(bool active)
         {
+            m_selectionMagicId = m_gameController.CurrentPage?.Data?.Action?.MagicData?.MagicId ?? 0;
             m_pendingCastSelection = active;
-            if (m_networkClient != null && m_networkClient.SendCastSelection(active))
+            if (m_networkClient != null && m_networkClient.SendCastSelection(active, m_selectionMagicId))
                 m_pendingCastSelection = null;
         }
 

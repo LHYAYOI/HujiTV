@@ -5,12 +5,14 @@ namespace YasudaHaruto.RollerCoaster
 {
     public sealed class RollerCoasterRideCameraExtension : CinemachineExtension
     {
-        private CameraState m_rideState;
+        private Quaternion m_rideOrientation;
+        private Vector3 m_shakeOffset;
         private float m_weight;
 
-        internal void SetMotion(CameraState rideState, float weight)
+        internal void SetMotion(CameraState rideState, Vector3 rideDisplacement, float weight)
         {
-            m_rideState = rideState;
+            m_rideOrientation = rideState.GetCorrectedOrientation();
+            m_shakeOffset = rideState.PositionCorrection + rideDisplacement;
             m_weight = weight;
         }
 
@@ -20,11 +22,10 @@ namespace YasudaHaruto.RollerCoaster
             if (stage != CinemachineCore.Stage.Finalize || m_weight <= 0f)
                 return;
 
-            Vector3 position = Vector3.Lerp(state.GetFinalPosition(), m_rideState.GetFinalPosition(), m_weight);
-            Quaternion orientation = Quaternion.Slerp(state.GetCorrectedOrientation(), m_rideState.GetCorrectedOrientation(), m_weight);
-            state.PositionCorrection = position - state.RawPosition;
+            // 通常の座席を基準に、コースターで生じた変位だけを加える。
+            state.PositionCorrection += m_shakeOffset * m_weight;
+            Quaternion orientation = Quaternion.Slerp(state.GetCorrectedOrientation(), m_rideOrientation, m_weight);
             state.OrientationCorrection = Quaternion.Inverse(state.RawOrientation) * orientation;
-            state.Lens = LensSettings.Lerp(state.Lens, m_rideState.Lens, m_weight);
         }
     }
 }
