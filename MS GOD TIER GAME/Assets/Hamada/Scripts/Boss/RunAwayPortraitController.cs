@@ -12,7 +12,6 @@ public class RunAwayPortraitController : MonoBehaviour
         Teleport
     }
 
-    [SerializeField] Animator m_animator;
     [SerializeField] StateMachine m_stateMachine;
 
     [Header("初期ステート設定")]
@@ -182,8 +181,6 @@ public class RunAwayPortraitController : MonoBehaviour
         m_lastWrittenLocalRotation = transform.localRotation;
         m_localVisualCenter = CalculateLocalVisualCenter();
         m_isInitialized = true;
-
-        SetAnimatorTrigger("Idle");
     }
 
     public void ChangeState(string stateName)
@@ -198,16 +195,6 @@ public class RunAwayPortraitController : MonoBehaviour
         m_stateMachine.ChangeState(stateName);
     }
 
-    public void SetAnimatorTrigger(string triggerName)
-    {
-        if (m_animator == null || string.IsNullOrEmpty(triggerName))
-        {
-            return;
-        }
-
-        m_animator.SetTrigger(triggerName);
-    }
-
     // 待機ステート開始：その場で上下する挙動を開始
     public void StartIdle()
     {
@@ -219,8 +206,6 @@ public class RunAwayPortraitController : MonoBehaviour
         BeginMotionBlend();
         m_behaviorTimer = 0.0f;
         m_behaviorMode = BehaviorMode.Idle;
-
-        SetAnimatorTrigger(m_idleAnimatorTrigger);
     }
 
     // 逃げるステート開始：左右上下に揺れる挙動を開始
@@ -234,8 +219,6 @@ public class RunAwayPortraitController : MonoBehaviour
         BeginMotionBlend();
         m_behaviorTimer = 0.0f;
         m_behaviorMode = BehaviorMode.RunAway;
-
-        SetAnimatorTrigger(m_runAwayAnimatorTrigger);
     }
 
     // テレポートステート開始：土煙エフェクトを出しながらスケールを小さくしてその場で消える
@@ -249,7 +232,6 @@ public class RunAwayPortraitController : MonoBehaviour
         m_behaviorMode = BehaviorMode.Teleport;
         m_hasTeleported = false;
 
-        SetAnimatorTrigger(m_teleportAnimatorTrigger);
         SpawnTeleportDustEffect();
 
         if (gameObject.activeInHierarchy)
