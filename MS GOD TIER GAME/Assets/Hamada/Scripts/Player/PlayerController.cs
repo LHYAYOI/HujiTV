@@ -91,7 +91,7 @@ public class PlayerController : MonoBehaviour
             FireBullet(PLAYER_SLOT.PLAYER1, magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
         }
 
-        if (m_usePlayer2DebugKey)
+        if (m_usePlayer2DebugKey && IsPlayer2Active())
         {
             if (Input.GetKeyDown(m_player2FireLeftKey))
             {
@@ -110,6 +110,16 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    private bool IsPlayer2Active()
+    {
+        if (m_targetSelector != null)
+        {
+            return m_targetSelector.IsPlayerActive(PLAYER_SLOT.PLAYER2);
+        }
+
+        return BookNetworkServer.Instance != null && BookNetworkServer.Instance.IsPlayerConnected(PLAYER_SLOT.PLAYER2);
+    }
+
     //ダメージ処理
     public void TakeDamage(byte dirtAmount) 
     {
@@ -118,8 +128,15 @@ public class PlayerController : MonoBehaviour
 
         if (server != null) 
         {
-            server.SendObstacle(PLAYER_SLOT.PLAYER1, dirtAmount);
-            server.SendObstacle(PLAYER_SLOT.PLAYER2, dirtAmount);
+            if (server.IsPlayerConnected(PLAYER_SLOT.PLAYER1))
+            {
+                server.SendObstacle(PLAYER_SLOT.PLAYER1, dirtAmount);
+            }
+
+            if (server.IsPlayerConnected(PLAYER_SLOT.PLAYER2))
+            {
+                server.SendObstacle(PLAYER_SLOT.PLAYER2, dirtAmount);
+            }
         }
 
         //ダメージエフェクト
@@ -159,6 +176,11 @@ public class PlayerController : MonoBehaviour
         }
 
         PLAYER_SLOT shooterSlot = slot == PLAYER_SLOT.PLAYER2 ? PLAYER_SLOT.PLAYER2 : PLAYER_SLOT.PLAYER1;
+
+        if (shooterSlot == PLAYER_SLOT.PLAYER2 && !IsPlayer2Active())
+        {
+            return;
+        }
 
         TargetableObject target = m_targetSelector.GetSelectedTarget(shooterSlot);
 
