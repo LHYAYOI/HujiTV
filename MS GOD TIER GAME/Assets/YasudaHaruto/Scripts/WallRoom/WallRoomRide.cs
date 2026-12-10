@@ -23,6 +23,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private bool m_startHere = true;
         [Tooltip("対面中だけ適用する照準距離。出口へ進む時に本編の既定値へ戻す。")]
         [SerializeField, Min(1f)] private float m_targetRange = 60f;
+        [SerializeField] private SpiralStealthEncounter m_exitStairs;
+        [SerializeField] private Transform m_exitEndCap;
+        private float m_exitDistance;
         private bool m_released;
         private bool m_doorOpening;
         private Quaternion m_closedRotation;
@@ -70,6 +73,12 @@ namespace YasudaHaruto.WallRoom
         public void Resume()
         {
             m_released = true;
+            if (m_exitStairs)
+            {
+                if (m_exitEndCap) m_exitEndCap.gameObject.SetActive(false);
+                m_exitStairs.AlignEntrance(m_route);
+                m_exitDistance = m_route.CalculateLength();
+            }
             if (TargetSelector.Instance) TargetSelector.Instance.Resetrange();
             m_camera.SetRateOnTrolleyShake(0f);
             // ブレンド元の戦闘カメラは壁を向いたままにする。
@@ -80,7 +89,13 @@ namespace YasudaHaruto.WallRoom
 
         private void Update()
         {
-            if (!m_released) return;
+            if (!m_released || m_cart.CurrentSpline != m_route) return;
+            if (m_exitStairs && m_cart.SplineOffset >= m_exitDistance)
+            {
+                m_released = false;
+                m_exitStairs.Enter();
+                return;
+            }
             if (!m_doorOpening)
                 m_doorOpening = Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance;
             if (m_doorOpening)

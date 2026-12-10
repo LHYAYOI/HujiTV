@@ -13,7 +13,7 @@ namespace YasudaHaruto.WallRoom
             var bullet = hit.GetHitObjectComponent<MagicBulletController>();
             if (bullet == null) return;
 
-            if (IsTargetable()) m_branch.SetRoute(m_routeIndex);
+            if (IsTargetable() && hit.GetMagicData.MagicType == MAGIC_TYPE.OPEN) m_branch.SetRoute(m_routeIndex);
             var impact = new HitData();
             impact.SetHitObject(gameObject);
             bullet.HitProcess(impact);

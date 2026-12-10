@@ -24,4 +24,5 @@ public enum BOOK_MESSAGE_TYPE : byte
     CAST_AIM = 15,
     TARGET_SELECTED = 16,
     TEMPORARY_INK = 17,
+    GUIDE_RESULTS = 18,
 }

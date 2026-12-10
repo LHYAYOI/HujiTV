@@ -198,7 +198,8 @@ namespace YasudaHaruto.BookValidation
 
 
         // The inventory owner supplies a complete candidate; no partial pair edits escape.
-        internal bool TryApplyInventory(IReadOnlyList<BookPageData> pages, int targetSpread, bool present, Action<bool> completed)
+        internal bool TryApplyInventory(IReadOnlyList<BookPageData> pages, int targetSpread, bool present, Action<bool> completed,
+            bool openAtTarget = false)
         {
             if (!Application.isPlaying || !isActiveAndEnabled || IsBusy || (present && IsClosed) ||
                 m_currentTexture == null || m_flipView == null || m_flipView.IsTurning ||
@@ -214,12 +215,12 @@ namespace YasudaHaruto.BookValidation
             for (int i = 0; i < pages.Count; i++)
                 candidate.Add(pages[i]);
             m_inventoryCompletion = completed;
-            StartCoroutine(ApplyInventory(candidate, targetSpread, present));
+            StartCoroutine(ApplyInventory(candidate, targetSpread, present, openAtTarget));
             return true;
         }
 
 
-        private IEnumerator ApplyInventory(List<BookPageData> candidate, int targetSpread, bool present)
+        private IEnumerator ApplyInventory(List<BookPageData> candidate, int targetSpread, bool present, bool openAtTarget)
         {
             m_captureFlag = true;
             RenderTexture target = m_currentTexture == m_textureA ? m_textureB : m_textureA;
@@ -247,7 +248,7 @@ namespace YasudaHaruto.BookValidation
                 PrepareFlipDisplay();
                 yield return m_flipView.PlayTurn(m_currentTexture, target, targetSpread > m_spreadIndex);
                 m_flipView.ShowSpread(target);
-                yield return RevealAcquiredSpread(leftPage, rightPage);
+                yield return RevealAcquiredSpread(leftPage, rightPage, BookPageState.AcquireSettings.Default);
             }
 
             // Commit both display inventory and logical inventory without a yield between them.
@@ -257,6 +258,11 @@ namespace YasudaHaruto.BookValidation
             m_currentTexture = target;
             m_spreadIndex = targetSpread;
             m_flipView.SetDisplay(m_displayImage);
+            if (openAtTarget)
+            {
+                SetCoverState(BookCoverState.Open);
+                StartCoroutine(DrawGuideImmediately());
+            }
             if (!IsClosed)
                 m_flipView.ShowSpread(target);
             m_flipView.SetReadingProgress(targetSpread, SpreadCount);
@@ -270,14 +276,42 @@ namespace YasudaHaruto.BookValidation
             SpreadShown?.Invoke(targetSpread);
             ResumePendingSpread();
         }
+        // The shared renderer exposes its mobile strip count as a serialized setting.
+        // Save the authored value and draw this result spread in a single LateUpdate.
+        [Serializable]
+        private sealed class GuideRenderSettings
+        {
+            public int m_progressiveStepsMobile;
+        }
+
+        private string m_savedGuideRenderSettings;
+
+        private IEnumerator DrawGuideImmediately()
+        {
+            if (!m_flipView.UsesMobileSettings || m_savedGuideRenderSettings != null) yield break;
+            var authored = JsonUtility.FromJson<GuideRenderSettings>(JsonUtility.ToJson(m_flipView));
+            if (authored.m_progressiveStepsMobile <= 1) yield break;
+            m_savedGuideRenderSettings = JsonUtility.ToJson(authored);
+            JsonUtility.FromJsonOverwrite("{\"m_progressiveStepsMobile\":1}", m_flipView);
+            int renderCount = m_flipView.RenderCount;
+            m_flipView.MarkDirty();
+            while (m_flipView.RenderCount == renderCount) yield return null;
+            RestoreGuideRenderSettings();
+        }
+
+        private void RestoreGuideRenderSettings()
+        {
+            if (m_savedGuideRenderSettings == null) return;
+            if (m_flipView) JsonUtility.FromJsonOverwrite(m_savedGuideRenderSettings, m_flipView);
+            m_savedGuideRenderSettings = null;
+        }
         private BookPageData m_acquiringLeft;
         private BookPageData m_acquiringRight;
 
 
-        private IEnumerator RevealAcquiredSpread(BookPageData left, BookPageData right)
+        private IEnumerator RevealAcquiredSpread(BookPageData left, BookPageData right, BookPageState.AcquireSettings settings)
         {
             var origin = new Vector2(0.5f, 0.5f);
-            var settings = BookPageState.AcquireSettings.Default;
             // A game reward adds both sides of the spread. Reveal each using the same origin.
             BookPageState.PlayAcquire(left, null, false, origin, settings);
             if (right != left)
@@ -436,14 +470,14 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        internal void ShowTabStep(int spreadIndex, int turnSamples)
+        internal void ShowTabStep(int spreadIndex, float turnSeconds)
         {
             if (IsReady && !IsClosed && Mathf.Abs(spreadIndex - m_spreadIndex) == 1)
-                ShowSpreadInternal(spreadIndex, false, turnSamples);
+                ShowSpreadInternal(spreadIndex, false, turnSeconds);
         }
 
 
-        private void ShowSpreadInternal(int spreadIndex, bool instant, int turnSamples = 0)
+        private void ShowSpreadInternal(int spreadIndex, bool instant, float tabTurnSeconds = 0)
         {
             if (!isActiveAndEnabled || !m_inventoryInitialized)
                 return;
@@ -488,7 +522,7 @@ namespace YasudaHaruto.BookValidation
             }
             else if (m_modelView != null && !m_modelView.Initialize())
                 return;
-            StartCoroutine(CaptureSpread(spreadIndex, leftPage, rightPage, instant, turnSamples));
+            StartCoroutine(CaptureSpread(spreadIndex, leftPage, rightPage, instant, tabTurnSeconds));
         }
 
 
@@ -783,7 +817,7 @@ namespace YasudaHaruto.BookValidation
 
 
         private IEnumerator CaptureSpread(
-            int spreadIndex, BookPageData leftPage, BookPageData rightPage, bool instant, int turnSamples)
+            int spreadIndex, BookPageData leftPage, BookPageData rightPage, bool instant, float tabTurnSeconds)
         {
             m_captureFlag = true;
             bool advanceFlag = spreadIndex > m_spreadIndex;
@@ -813,8 +847,8 @@ namespace YasudaHaruto.BookValidation
                 m_flipView.SetReadingProgress(m_spreadIndex, SpreadCount);
                 if (turnFlag)
                 {
-                    if (turnSamples > 0)
-                        yield return PlayQuickTurn(targetTexture, advanceFlag, turnSamples);
+                    if (tabTurnSeconds > 0)
+                        yield return PlayTabTurn(targetTexture, advanceFlag, tabTurnSeconds);
                     else
                         yield return m_flipView.PlayTurn(m_currentTexture, targetTexture, advanceFlag);
                     EndLiveCurrent();
@@ -875,18 +909,24 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        private IEnumerator PlayQuickTurn(Texture target, bool forward, int turnSamples)
+        private IEnumerator PlayTabTurn(Texture target, bool forward, float seconds)
         {
+            // Drive one leaf along the fold using the same input path as a finger.
+            float side = forward ? 1f : -1f;
+            float top = m_flipView.PageAspect;
+            m_flipView.BeginDrag(new Vector2(side, top), BookFlipCorner.Top);
             var turn = m_flipView.PlayTurn(m_currentTexture, target, forward, 1);
+            float progress = 0f;
             while (turn.MoveNext())
             {
-                // Always render the final fold before swapping the page textures.
-                for (int i = 1; i < turnSamples && turn.Current == null &&
-                    m_flipView.IsTurning && m_flipView.TurnAmount < 1f; i++)
-                {
-                    if (!turn.MoveNext()) yield break;
-                }
                 yield return turn.Current;
+                if (progress >= 1f) continue;
+
+                // Even at low FPS, present the intermediate folds instead of skipping to the end.
+                progress = Mathf.Min(1f, progress + Mathf.Min(Time.unscaledDeltaTime / seconds, 1f / 6f));
+                float angle = Mathf.PI * progress;
+                m_flipView.UpdateDrag(new Vector2(side * Mathf.Cos(angle), top - .22f * Mathf.Sin(angle)));
+                if (progress >= 1f) m_flipView.EndDrag();
             }
         }
 
@@ -906,6 +946,7 @@ namespace YasudaHaruto.BookValidation
 
         private void OnDisable()
         {
+            RestoreGuideRenderSettings();
             FinishAcquisition();
             StopAllCoroutines();
             var completion = m_inventoryCompletion;

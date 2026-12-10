@@ -44,11 +44,6 @@ namespace YasudaHaruto.RollerCoaster
         private float m_courseEntryLength;
         private float m_entrySpeed;
         private float m_stageProgressFloor;
-        private Transform m_stageWagon;
-        private Vector3 m_stageWagonBasePosition;
-        private Vector3 m_stageWagonBaseScale;
-        private Vector3 m_stageWagonRidePosition;
-        private Vector3 m_stageWagonRideScale;
 
 
         public CartController Cart => m_cart;
@@ -245,8 +240,6 @@ namespace YasudaHaruto.RollerCoaster
             }
             float progress = Progress;
             ApplyPose(progress);
-            if (m_stageWagon != null)
-                ApplyStageWagon(progress);
             if (IsStageRide ? m_cart.SplineOffset >= m_stageLength : Progress >= 1f)
             {
                 m_finished = true;
@@ -363,10 +356,7 @@ namespace YasudaHaruto.RollerCoaster
             if (m_cameraMotion != null)
             {
                 if (IsStageRide)
-                {
-                    PrepareStageWagon();
                     m_cameraMotion.BeginStageRide(progress);
-                }
                 else
                     m_cameraMotion.BeginRide(progress);
             }
@@ -375,12 +365,6 @@ namespace YasudaHaruto.RollerCoaster
 
         private void OnDisable()
         {
-            if (m_stageWagon != null)
-            {
-                m_stageWagon.localPosition = m_stageWagonBasePosition;
-                m_stageWagon.localScale = m_stageWagonBaseScale;
-                m_stageWagon = null;
-            }
             if (!IsStageRide && m_cameraMotion != null)
                 m_cameraMotion.EndRide();
             foreach (var entry in m_riderLayers)
@@ -421,28 +405,6 @@ namespace YasudaHaruto.RollerCoaster
             if (GUI.Button(new Rect(184f, 43f, 156f, 30f), "Restart (R)"))
                 Restart();
         }
-
-        private void PrepareStageWagon()
-        {
-            Transform wagon = m_cart.transform.Find("wagon");
-            if (wagon == null || m_foregroundVisual == null)
-                return;
-
-            m_stageWagon = wagon;
-            m_stageWagonBasePosition = wagon.localPosition;
-            m_stageWagonBaseScale = wagon.localScale;
-            m_stageWagonRidePosition = wagon.parent.InverseTransformPoint(m_foregroundVisual.position);
-            m_stageWagonRideScale = m_foregroundVisual.localScale;
-        }
-
-        private void ApplyStageWagon(float progress)
-        {
-            // 座席と車体を同じ距離・同じ割合で戻し、出口でも車体の縁を乗客の前に保つ。
-            float weight = m_cameraMotion.StagePresentationWeight(progress, m_length);
-            m_stageWagon.localPosition = Vector3.Lerp(m_stageWagonBasePosition, m_stageWagonRidePosition, weight);
-            m_stageWagon.localScale = Vector3.Lerp(m_stageWagonBaseScale, m_stageWagonRideScale, weight);
-        }
-
 
 #if UNITY_EDITOR
         public void SetForegroundVisual(Transform visual)

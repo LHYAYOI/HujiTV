@@ -20,8 +20,11 @@ namespace YasudaHaruto
         private Quaternion leftRest, rightRest;
         private int m_gazeLeft, m_gazeRight, m_eyesClosed;
         private Light m_portraitLight;
-        private Vector3 shaftCenter;
-        public Vector3 ShaftCenter => shaftCenter;
+        private MaterialPropertyBlock m_eyeTint;
+        private Color m_restEyeColor;
+        private static readonly int EyeColor = Shader.PropertyToID("_BaseColor");
+        private Vector3 shaftLocalCenter;
+        public Vector3 ShaftCenter => transform.parent.TransformPoint(shaftLocalCenter);
         private float angryUntil;
         public const float RampageSeconds = 1.3f;
         private AudioSource voice;
@@ -29,12 +32,15 @@ namespace YasudaHaruto
 
         private void Awake()
         {
-            shaftCenter = transform.position;
+            shaftLocalCenter = transform.localPosition;
             if (m_ojisan)
             {
                 m_gazeLeft = m_ojisan.sharedMesh.GetBlendShapeIndex("GazeLeft");
                 m_gazeRight = m_ojisan.sharedMesh.GetBlendShapeIndex("GazeRight");
                 m_eyesClosed = m_ojisan.sharedMesh.GetBlendShapeIndex("EyesClosed");
+                m_eyeTint = new MaterialPropertyBlock();
+                m_ojisan.GetPropertyBlock(m_eyeTint, 2);
+                m_restEyeColor = m_ojisan.sharedMaterials[2].GetColor(EyeColor);
                 m_portraitLight = new GameObject("Portrait approach light").AddComponent<Light>();
                 m_portraitLight.transform.SetParent(transform, false);
                 m_portraitLight.transform.localPosition = new Vector3(0f, .65f, 1.5f);
@@ -79,16 +85,20 @@ namespace YasudaHaruto
         }
         public void StartRampage() => angryUntil = Time.time + RampageSeconds;
 
-        public void SetAppearance(float lightLevel, float eyeOpenness)
+        public void SetAppearance(float lightLevel, float eyeOpenness, float alert = 0f)
         {
             if (m_portraitLight) m_portraitLight.intensity = 5f * lightLevel;
             if (m_ojisan && m_eyesClosed >= 0)
+            {
                 m_ojisan.SetBlendShapeWeight(m_eyesClosed, (1f - eyeOpenness) * 100f);
+                m_eyeTint.SetColor(EyeColor, Color.Lerp(m_restEyeColor, Color.red, alert));
+                m_ojisan.SetPropertyBlock(m_eyeTint, 2);
+            }
         }
 
         public void Pose(float altitude, Vector3 rider, float scan, bool travelling = false)
         {
-            Vector3 center = shaftCenter;
+            Vector3 center = ShaftCenter;
             center.y = altitude;
             Vector3 facing = Vector3.ProjectOnPlane(rider - center, Vector3.up);
             if (facing.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(facing);

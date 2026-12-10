@@ -1,8 +1,8 @@
 //-----------------------------------------------
 // BookNetworkClient.cs
-// §ì“úF2026/09/11
-// §ìÒFˆÀ“c°l
-// ŠT—vF–{‚Ìƒy[ƒW‚ß‚­‚è‚ğUnity Transport‚ğg—p‚µ‚ÄƒT[ƒo[‚É‘—M‚·‚éƒNƒ‰ƒCƒAƒ“ƒg
+// ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½F2026/09/11
+// ï¿½ï¿½ï¿½ï¿½ÒFï¿½ï¿½ï¿½cï¿½ï¿½ï¿½l
+// ï¿½Tï¿½vï¿½Fï¿½{ï¿½Ìƒyï¿½[ï¿½Wï¿½ß‚ï¿½ï¿½ï¿½ï¿½Unity Transportï¿½ï¿½ï¿½gï¿½pï¿½ï¿½ï¿½ÄƒTï¿½[ï¿½oï¿½[ï¿½É‘ï¿½ï¿½Mï¿½ï¿½ï¿½ï¿½Nï¿½ï¿½ï¿½Cï¿½Aï¿½ï¿½ï¿½g
 //-----------------------------------------------
 using System;
 using Unity.Collections;
@@ -72,6 +72,9 @@ public class BookNetworkClient : MonoBehaviour
     {
         get; private set;
     }
+    private readonly System.Collections.Generic.List<byte> m_guideOrder = new();
+    public System.Collections.Generic.IReadOnlyList<byte> GuideOrder => m_guideOrder;
+    public byte RevealedGuideMask { get; private set; }
     public event Action GameStarted;
     public event Action GameSessionChanged;
     private ulong? m_gameSessionId;
@@ -163,29 +166,29 @@ public class BookNetworkClient : MonoBehaviour
     {
         if (ConnectionState != BOOK_CONNECTION_STATE.DISCONNECTED)
         {
-            Debug.LogWarning("‚·‚Å‚ÉÚ‘±’†A‚Ü‚½‚ÍÚ‘±Ï‚İ‚Å‚·");
+            Debug.LogWarning("ï¿½ï¿½ï¿½Å‚ÉÚ‘ï¿½ï¿½ï¿½ï¿½Aï¿½Ü‚ï¿½ï¿½ÍÚ‘ï¿½ï¿½Ï‚İ‚Å‚ï¿½");
             return;
         }
 
         if (playerSlot != PLAYER_SLOT.PLAYER1 && playerSlot != PLAYER_SLOT.PLAYER2)
         {
-            Debug.LogWarning("Player‚ª‘I‘ğ‚³‚ê‚Ä‚¢‚Ü‚¹‚ñ");
+            Debug.LogWarning("Playerï¿½ï¿½ï¿½Iï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ä‚ï¿½ï¿½Ü‚ï¿½ï¿½ï¿½");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(ipAddress))
         {
-            Debug.LogWarning("IPƒAƒhƒŒƒX‚ğ“ü—Í‚µ‚Ä‚­‚¾‚³‚¢");
+            Debug.LogWarning("IPï¿½Aï¿½hï¿½ï¿½ï¿½Xï¿½ï¿½ï¿½ï¿½Í‚ï¿½ï¿½Ä‚ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½");
             return;
         }
 
-        // ‘OŒã‚Ì‹ó”’‚ğíœ
+        // ï¿½Oï¿½ï¿½Ì‹ó”’‚ï¿½ï¿½íœ
         ipAddress = ipAddress.Trim();
 
-        // ƒ†[ƒU[“ü—Í‚È‚Ì‚ÅParse‚Å‚Í‚È‚­TryParse‚ğg‚¤
+        // ï¿½ï¿½ï¿½[ï¿½Uï¿½[ï¿½ï¿½ï¿½Í‚È‚Ì‚ï¿½Parseï¿½Å‚Í‚È‚ï¿½TryParseï¿½ï¿½ï¿½gï¿½ï¿½
         if (!NetworkEndpoint.TryParse(ipAddress, Port, out NetworkEndpoint endpoint, NetworkFamily.Ipv4))
         {
-            Debug.LogWarning($"IPƒAƒhƒŒƒX‚ª•s³‚Å‚· : {ipAddress}");
+            Debug.LogWarning($"IPï¿½Aï¿½hï¿½ï¿½ï¿½Xï¿½ï¿½ï¿½sï¿½ï¿½ï¿½Å‚ï¿½ : {ipAddress}");
             return;
         }
 
@@ -263,10 +266,10 @@ public class BookNetworkClient : MonoBehaviour
             return;
         }
 
-        // Ú‘±ó‘Ô‚ğXV
+        // ï¿½Ú‘ï¿½ï¿½ï¿½Ô‚ï¿½ï¿½Xï¿½V
         ConnectionState = state;
 
-        // Ú‘±ó‘Ô•ÏXƒCƒxƒ“ƒg‚ğ’Ê’m
+        // ï¿½Ú‘ï¿½ï¿½ï¿½Ô•ÏXï¿½Cï¿½xï¿½ï¿½ï¿½gï¿½ï¿½Ê’m
         OnConnectionStateChanged?.Invoke(state);
     }
 
@@ -283,7 +286,7 @@ public class BookNetworkClient : MonoBehaviour
 
         if (beginResult != 0)
         {
-            Debug.LogError($"RegisterController BeginSend¸”s : {beginResult}");
+            Debug.LogError($"RegisterController BeginSendï¿½ï¿½ï¿½s : {beginResult}");
 
             return;
         }
@@ -296,11 +299,11 @@ public class BookNetworkClient : MonoBehaviour
 
         if (endResult < 0)
         {
-            Debug.LogError($"RegisterController EndSend¸”s : {endResult}");
+            Debug.LogError($"RegisterController EndSendï¿½ï¿½ï¿½s : {endResult}");
             return;
         }
 
-        Debug.Log($"Controller“o˜^‘—M : {m_playerSlot}");
+        Debug.Log($"Controllerï¿½oï¿½^ï¿½ï¿½ï¿½M : {m_playerSlot}");
     }
 
 
@@ -308,7 +311,7 @@ public class BookNetworkClient : MonoBehaviour
     {
         if (!CanSend())
         {
-            Debug.LogWarning("–¢Ú‘±‚Ì‚½‚ßTestPing‚ğ‘—M‚Å‚«‚Ü‚¹‚ñ");
+            Debug.LogWarning("ï¿½ï¿½ï¿½Ú‘ï¿½ï¿½Ì‚ï¿½ï¿½ï¿½TestPingï¿½ğ‘—Mï¿½Å‚ï¿½ï¿½Ü‚ï¿½ï¿½ï¿½");
             return;
         }
 
@@ -316,7 +319,7 @@ public class BookNetworkClient : MonoBehaviour
 
         if (beginResult != 0)
         {
-            Debug.LogError($"TestPing BeginSend¸”s : {beginResult}");
+            Debug.LogError($"TestPing BeginSendï¿½ï¿½ï¿½s : {beginResult}");
 
             return;
         }
@@ -329,16 +332,16 @@ public class BookNetworkClient : MonoBehaviour
 
         if (endResult < 0)
         {
-            Debug.LogError($"TestPing EndSend¸”s : {endResult}");
+            Debug.LogError($"TestPing EndSendï¿½ï¿½ï¿½s : {endResult}");
 
             return;
         }
 
-        Debug.Log($"TestPing‘—M : {value}");
+        Debug.Log($"TestPingï¿½ï¿½ï¿½M : {value}");
     }
 
 
-    // CastSkillƒƒbƒZ[ƒW‚ğ‘—M‚·‚é
+    // CastSkillï¿½ï¿½ï¿½bï¿½Zï¿½[ï¿½Wï¿½ğ‘—Mï¿½ï¿½ï¿½ï¿½
     public byte LessonStep { get; private set; }
     public bool LessonActionDone { get; private set; }
     public event Action LessonChanged;
@@ -353,7 +356,7 @@ public class BookNetworkClient : MonoBehaviour
         return m_driver.EndSend(writer) >= 0;
     }
 
-    public bool SendCastSelection(bool active)
+    public bool SendCastSelection(bool active, byte magicId = 0)
     {
         if (!active) m_aimPending = false;
         if (!CanSend())
@@ -363,6 +366,7 @@ public class BookNetworkClient : MonoBehaviour
             return false;
         writer.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_SELECTION);
         writer.WriteByte(active ? (byte)1 : (byte)0);
+        if (active && magicId != 0) writer.WriteByte(magicId);
         return m_driver.EndSend(writer) >= 0;
     }
 
@@ -370,43 +374,43 @@ public class BookNetworkClient : MonoBehaviour
     public bool SendCastSkill(byte skillId, MAGIC_CAST_DIRECTION direction)
     {
         if (!CanSend())
-        {// Ú‘±ó‘Ô‚ªCONNECTED‚Å‚È‚¢ê‡‚Í‘—M‚Å‚«‚È‚¢
-            Debug.LogWarning("–¢Ú‘±‚Ì‚½‚ßSkill‚ğ‘—M‚Å‚«‚Ü‚¹‚ñ");
+        {// ï¿½Ú‘ï¿½ï¿½ï¿½Ô‚ï¿½CONNECTEDï¿½Å‚È‚ï¿½ï¿½ê‡ï¿½Í‘ï¿½ï¿½Mï¿½Å‚ï¿½ï¿½È‚ï¿½
+            Debug.LogWarning("ï¿½ï¿½ï¿½Ú‘ï¿½ï¿½Ì‚ï¿½ï¿½ï¿½Skillï¿½ğ‘—Mï¿½Å‚ï¿½ï¿½Ü‚ï¿½ï¿½ï¿½");
             return false;
         }
 
         if (skillId == 0)
-        {// SkillId‚ª0‚Ìê‡‚Í–³Œø‚È’l‚Æ‚µ‚Ä‘—M‚µ‚È‚¢
-            Debug.LogWarning("SkillId 0‚Í–³Œø‚Å‚·");
+        {// SkillIdï¿½ï¿½0ï¿½Ìê‡ï¿½Í–ï¿½ï¿½ï¿½ï¿½È’lï¿½Æ‚ï¿½ï¿½Ä‘ï¿½ï¿½Mï¿½ï¿½ï¿½È‚ï¿½
+            Debug.LogWarning("SkillId 0ï¿½Í–ï¿½ï¿½ï¿½ï¿½Å‚ï¿½");
             return false;
         }
 
-        // CastSkillƒƒbƒZ[ƒW‚Ì‘—M‚ğŠJn
+        // CastSkillï¿½ï¿½ï¿½bï¿½Zï¿½[ï¿½Wï¿½Ì‘ï¿½ï¿½Mï¿½ï¿½ï¿½Jï¿½n
         int beginResult = m_driver.BeginSend(m_reliablePipeline, m_connection, out DataStreamWriter writer);
 
         if (beginResult != 0)
-        {// ‘—MŠJn‚É¸”s‚µ‚½ê‡‚ÍƒGƒ‰[ƒƒO‚ğo—Í‚µ‚Äfalse‚ğ•Ô‚·
-            Debug.LogError($"CastSkill BeginSend¸”s : {beginResult}");
+        {// ï¿½ï¿½ï¿½Mï¿½Jï¿½nï¿½Éï¿½ï¿½sï¿½ï¿½ï¿½ï¿½ï¿½ê‡ï¿½ÍƒGï¿½ï¿½ï¿½[ï¿½ï¿½ï¿½Oï¿½ï¿½ï¿½oï¿½Í‚ï¿½ï¿½ï¿½falseï¿½ï¿½Ô‚ï¿½
+            Debug.LogError($"CastSkill BeginSendï¿½ï¿½ï¿½s : {beginResult}");
             return false;
         }
 
-        // CastSkillƒƒbƒZ[ƒW‚Ì‘—M
+        // CastSkillï¿½ï¿½ï¿½bï¿½Zï¿½[ï¿½Wï¿½Ì‘ï¿½ï¿½M
         m_aimPending = false;
         writer.WriteByte((byte)BOOK_MESSAGE_TYPE.CAST_MAGIC);
         writer.WriteByte(skillId);
         writer.WriteByte((byte)direction);
         writer.WriteFloat(m_aimPosition);
 
-        // ‘—M‚ğI—¹
+        // ï¿½ï¿½ï¿½Mï¿½ï¿½ï¿½Iï¿½ï¿½
         int endResult = m_driver.EndSend(writer);
 
         if (endResult < 0)
-        {// ‘—MI—¹‚É¸”s‚µ‚½ê‡‚ÍƒGƒ‰[ƒƒO‚ğo—Í‚µ‚Äfalse‚ğ•Ô‚·
-            Debug.LogError($"CastSkill EndSend¸”s : {endResult}");
+        {// ï¿½ï¿½ï¿½Mï¿½Iï¿½ï¿½ï¿½Éï¿½ï¿½sï¿½ï¿½ï¿½ï¿½ï¿½ê‡ï¿½ÍƒGï¿½ï¿½ï¿½[ï¿½ï¿½ï¿½Oï¿½ï¿½ï¿½oï¿½Í‚ï¿½ï¿½ï¿½falseï¿½ï¿½Ô‚ï¿½
+            Debug.LogError($"CastSkill EndSendï¿½ï¿½ï¿½s : {endResult}");
             return false;
         }
 
-        Debug.Log($"CastSkill‘—M : SkillId={skillId}");
+        Debug.Log($"CastSkillï¿½ï¿½ï¿½M : SkillId={skillId}");
 
         return true;
     }
@@ -423,7 +427,7 @@ public class BookNetworkClient : MonoBehaviour
 
         if (beginResult != 0)
         {
-            Debug.LogError($"Vector2 BeginSend¸”s : {beginResult}");
+            Debug.LogError($"Vector2 BeginSendï¿½ï¿½ï¿½s : {beginResult}");
             return;
         }
 
@@ -435,17 +439,17 @@ public class BookNetworkClient : MonoBehaviour
 
         if (endResult < 0)
         {
-            Debug.LogError($"Vector2 EndSend¸”s : {endResult}");
+            Debug.LogError($"Vector2 EndSendï¿½ï¿½ï¿½s : {endResult}");
             return;
         }
 
-        Debug.Log($"Vector2‘—M : {value}");
+        Debug.Log($"Vector2ï¿½ï¿½ï¿½M : {value}");
     }
 
 
     private bool CanSend()
     {
-        // Ú‘±ó‘Ô‚ªCONNECTED‚Å‚ ‚èAÚ‘±‚ªì¬‚³‚ê‚Ä‚¢‚éê‡‚É‘—M‰Â”\
+        // ï¿½Ú‘ï¿½ï¿½ï¿½Ô‚ï¿½CONNECTEDï¿½Å‚ï¿½ï¿½ï¿½Aï¿½Ú‘ï¿½ï¿½ï¿½ï¿½ì¬ï¿½ï¿½ï¿½ï¿½Ä‚ï¿½ï¿½ï¿½ê‡ï¿½É‘ï¿½ï¿½Mï¿½Â”\
         return m_driver.IsCreated && ConnectionState == BOOK_CONNECTION_STATE.CONNECTED && m_connection.IsCreated;
     }
 
@@ -536,13 +540,23 @@ public class BookNetworkClient : MonoBehaviour
                 if (slotCount >= 1 && slotCount <= 4)
                     ObstacleReceived?.Invoke(dirtEventId, slotCount);
                 break;
+            case BOOK_MESSAGE_TYPE.GUIDE_RESULTS:
+                if (reader.Length == 2 && HasGameStarted)
+                {
+                    byte snapshot = reader.ReadByte();
+                    for (byte id = 20; id <= 25; id++)
+                        if (((snapshot & ~RevealedGuideMask) & (1 << (id - 20))) != 0)
+                            m_guideOrder.Add(id);
+                    RevealedGuideMask |= snapshot;
+                }
+                break;
             case BOOK_MESSAGE_TYPE.ADD_PAGE:
                 // Retired message ID: role books already contain their full catalog.
                 break;
 
             default:
                 Debug.LogWarning(
-                    $"–¢‘Î‰Message : {messageType}");
+                    $"ï¿½ï¿½ï¿½Î‰ï¿½Message : {messageType}");
                 break;
         }
     }
@@ -555,6 +569,8 @@ public class BookNetworkClient : MonoBehaviour
 
         bool hadSession = m_gameSessionId.HasValue;
         m_gameSessionId = sessionId;
+        RevealedGuideMask = 0;
+        m_guideOrder.Clear();
         HasGameStarted = false;
         if (!hadSession)
             return;
@@ -571,14 +587,14 @@ public class BookNetworkClient : MonoBehaviour
         if (remainingBytes < 4)
         {
             Debug.LogWarning(
-                "TestPong‚Ìƒf[ƒ^‚ª•s‘«‚µ‚Ä‚¢‚Ü‚·");
+                "TestPongï¿½Ìƒfï¿½[ï¿½^ï¿½ï¿½ï¿½sï¿½ï¿½ï¿½ï¿½ï¿½Ä‚ï¿½ï¿½Ü‚ï¿½");
 
             return;
         }
 
         int value = reader.ReadInt();
 
-        Debug.Log($"TestPongóM : {value}");
+        Debug.Log($"TestPongï¿½ï¿½M : {value}");
     }
 
 
