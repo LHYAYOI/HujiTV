@@ -35,7 +35,9 @@ public class TargetLockOnUIManager : MonoBehaviour
         //範囲内の全ターゲットと各プレイヤーの選択中ターゲットを取得
         List<TargetableObject> inRangeTargets = m_targetSelector.GetInRangeTargetList();
         TargetableObject player1Target = m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1);
-        TargetableObject player2Target = m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER2);
+        TargetableObject player2Target = m_targetSelector.IsPlayerActive(PLAYER_SLOT.PLAYER2)
+            ? m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER2)
+            : null;
 
         //すでに割り当てられているUIで範囲外、またはフラグfalseになったものの解除
         foreach (LockOnTargetController ui in m_lockOnUIList)

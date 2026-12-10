@@ -42,6 +42,7 @@ public class TargetSelector : MonoBehaviour
     [SerializeField] private bool m_useMouseDebug = false;
     [SerializeField] private bool m_useKeyDebug = true;
     [SerializeField] private float m_debugKeyMoveSpeed = 0.8f;
+    [SerializeField] private bool m_forceEnablePlayer2ForDebug = false;
     [SerializeField] private KeyCode m_player2DebugLeftKey = KeyCode.Comma;
     [SerializeField] private KeyCode m_player2DebugRightKey = KeyCode.Period;
 
@@ -134,6 +135,11 @@ public class TargetSelector : MonoBehaviour
             return;
         }
 
+        if (slot == PLAYER_SLOT.PLAYER2 && !IsPlayerActive(PLAYER_SLOT.PLAYER2))
+        {
+            return;
+        }
+
         if (slot == PLAYER_SLOT.PLAYER2)
         {
             m_player2State.m_hasAimingPlayer = true;
@@ -176,21 +182,24 @@ public class TargetSelector : MonoBehaviour
                 }
             }
 
-            float moveInput2P = 0.0f;
-
-            if (Input.GetKey(m_player2DebugLeftKey))
+            if (IsPlayerActive(PLAYER_SLOT.PLAYER2))
             {
-                moveInput2P -= 1.0f;
-            }
+                float moveInput2P = 0.0f;
 
-            if (Input.GetKey(m_player2DebugRightKey))
-            {
-                moveInput2P += 1.0f;
-            }
+                if (Input.GetKey(m_player2DebugLeftKey))
+                {
+                    moveInput2P -= 1.0f;
+                }
 
-            if (moveInput2P != 0.0f)
-            {
-                m_player2ReticlePositionX = Mathf.Clamp01(m_player2ReticlePositionX + moveInput2P * m_debugKeyMoveSpeed * Time.deltaTime);
+                if (Input.GetKey(m_player2DebugRightKey))
+                {
+                    moveInput2P += 1.0f;
+                }
+
+                if (moveInput2P != 0.0f)
+                {
+                    m_player2ReticlePositionX = Mathf.Clamp01(m_player2ReticlePositionX + moveInput2P * m_debugKeyMoveSpeed * Time.deltaTime);
+                }
             }
         }
     }
@@ -198,6 +207,29 @@ public class TargetSelector : MonoBehaviour
     private static PLAYER_SLOT NormalizeSlot(PLAYER_SLOT slot)
     {
         return slot == PLAYER_SLOT.PLAYER2 ? PLAYER_SLOT.PLAYER2 : PLAYER_SLOT.PLAYER1;
+    }
+
+    //2Pはサーバー接続中（またはデバッグ強制有効時）のみ稼働させる
+    public bool IsPlayerActive(PLAYER_SLOT slot)
+    {
+        if (slot == PLAYER_SLOT.NONE)
+        {
+            return false;
+        }
+
+        if (NormalizeSlot(slot) == PLAYER_SLOT.PLAYER2)
+        {
+            if (m_forceEnablePlayer2ForDebug)
+            {
+                return true;
+            }
+
+            return Application.isPlaying
+                && BookNetworkServer.Instance != null
+                && BookNetworkServer.Instance.IsPlayerConnected(PLAYER_SLOT.PLAYER2);
+        }
+
+        return true;
     }
 
     public void SetReticlePositionX(float positionX)
@@ -211,6 +243,11 @@ public class TargetSelector : MonoBehaviour
 
         if (normalizedSlot == PLAYER_SLOT.PLAYER2)
         {
+            if (!IsPlayerActive(PLAYER_SLOT.PLAYER2))
+            {
+                return;
+            }
+
             m_player2ReticlePositionX = Mathf.Clamp01(positionX);
         }
         else
@@ -271,7 +308,17 @@ public class TargetSelector : MonoBehaviour
 
         //各プレイヤーの疑似レティクルに近いターゲットをロックオン
         SelectNearestTarget(PLAYER_SLOT.PLAYER1, m_reticlePositionX, ref m_player1State);
-        SelectNearestTarget(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, ref m_player2State);
+
+        if (IsPlayerActive(PLAYER_SLOT.PLAYER2))
+        {
+            SelectNearestTarget(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, ref m_player2State);
+        }
+        else
+        {
+            m_player2State.m_selectedTarget = null;
+            m_player2State.m_selectedTargetInfo = default;
+            m_player2State.m_hasAimingPlayer = false;
+        }
     }
 
     private void SelectNearestTarget(PLAYER_SLOT slot, float reticlePositionX, ref PlayerSelectionState state)
@@ -402,9 +449,12 @@ public class TargetSelector : MonoBehaviour
 
     public TargetableObject GetSelectedTarget(PLAYER_SLOT slot)
     {
-        return NormalizeSlot(slot) == PLAYER_SLOT.PLAYER2
-            ? m_player2State.m_selectedTarget
-            : m_player1State.m_selectedTarget;
+        if (NormalizeSlot(slot) == PLAYER_SLOT.PLAYER2)
+        {
+            return IsPlayerActive(PLAYER_SLOT.PLAYER2) ? m_player2State.m_selectedTarget : null;
+        }
+
+        return m_player1State.m_selectedTarget;
     }
 
     public List<TargetableObject> GetInRangeTargetList()
@@ -452,7 +502,11 @@ public class TargetSelector : MonoBehaviour
         }
 
         DrawDebugReticle(PLAYER_SLOT.PLAYER1, m_reticlePositionX, m_player1State.m_selectedTarget, m_debugReticleColor, 12.0f);
-        DrawDebugReticle(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, m_player2State.m_selectedTarget, m_player2DebugReticleColor, 58.0f);
+
+        if (IsPlayerActive(PLAYER_SLOT.PLAYER2))
+        {
+            DrawDebugReticle(PLAYER_SLOT.PLAYER2, m_player2ReticlePositionX, m_player2State.m_selectedTarget, m_player2DebugReticleColor, 58.0f);
+        }
     }
 
     public void SetTargetRange(float range)
