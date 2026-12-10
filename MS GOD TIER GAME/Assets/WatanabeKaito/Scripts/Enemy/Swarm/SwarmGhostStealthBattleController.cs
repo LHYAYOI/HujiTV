@@ -139,6 +139,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
     private readonly List<SwarmGhost> m_spawnedGhosts = new List<SwarmGhost>();
+    private readonly List<Quaternion> m_prewarmedRotations = new List<Quaternion>();
 
     private SWARM_STEALTH_STATE_TYPE m_stateType = SWARM_STEALTH_STATE_TYPE.NONE;
     private Coroutine m_activeCoroutine;
@@ -148,8 +149,17 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     private bool m_hasEnabledChandelierTargetFlag = false;
     private bool m_hasDefeatedSwarmFlag = false;
     private bool m_hasDealtChargeDamageFlag = false;
+    private bool m_isPrewarmInitializedFlag = false;
+    private int m_prewarmNextIndex = 0;
+    private Vector3 m_prewarmCenter;
+    private float m_prewarmMaxSpawnY;
+    private Quaternion m_prewarmBaseRotation;
+    private List<SwarmGhost> m_prewarmValidPrefabs;
 
     public SWARM_STEALTH_STATE_TYPE StateType => m_stateType;
+    public IReadOnlyList<SwarmGhost> SpawnedGhosts => m_spawnedGhosts;
+    public bool IsPrewarmCompletedFlag => m_stateType != SWARM_STEALTH_STATE_TYPE.NONE
+        || (m_isPrewarmInitializedFlag && m_prewarmNextIndex >= m_verticalCount * m_horizontalCount * m_depthCount);
 
     private void Awake()
     {
@@ -200,11 +210,197 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         SpawnSwarmGrid();
     }
 
+    // 指定体数ずつ非表示でシャンデリア下グリッドを事前生成する（完了したら true を返す）
+    public bool PrewarmSwarmGridStep(int maxSpawnCount)
+    {
+        if (m_stateType != SWARM_STEALTH_STATE_TYPE.NONE)
+        {
+            return true;
+        }
+
+        int totalCount = m_verticalCount * m_horizontalCount * m_depthCount;
+        if (totalCount <= 0)
+        {
+            return true;
+        }
+
+        if (!m_isPrewarmInitializedFlag)
+        {
+            m_prewarmValidPrefabs = CollectValidPrefabs();
+            if (m_prewarmValidPrefabs.Count == 0)
+            {
+                Debug.LogWarning("[SwarmGhostStealthBattleController] SwarmGhost Prefab リストが空です。", this);
+                return true;
+            }
+
+            m_spawnedGhosts.Clear();
+            m_prewarmedRotations.Clear();
+            m_hasDefeatedSwarmFlag = false;
+            m_prewarmNextIndex = 0;
+
+            m_prewarmCenter = ResolveSwarmCenterPosition();
+            m_prewarmMaxSpawnY = ResolveMaxSpawnWorldY(m_prewarmCenter);
+
+            Vector3 lookRefPos = m_stealthStop != null ? m_stealthStop.transform.position : transform.position;
+            Vector3 baseForward = lookRefPos - m_prewarmCenter;
+            baseForward.y = 0f;
+            if (baseForward.sqrMagnitude <= 0.0001f)
+            {
+                baseForward = Vector3.forward;
+            }
+            baseForward.Normalize();
+
+            m_prewarmBaseRotation = Quaternion.LookRotation(baseForward, Vector3.up);
+            m_isPrewarmInitializedFlag = true;
+        }
+
+        if (m_prewarmValidPrefabs == null || m_prewarmValidPrefabs.Count == 0)
+        {
+            return true;
+        }
+
+        float minScale = Mathf.Min(m_minScaleMultiplier, m_maxScaleMultiplier);
+        float maxScale = Mathf.Max(m_minScaleMultiplier, m_maxScaleMultiplier);
+        int endIndex = Mathf.Min(totalCount, m_prewarmNextIndex + Mathf.Max(1, maxSpawnCount));
+        int xzLayerSize = m_horizontalCount * m_depthCount;
+
+        for (int k = m_prewarmNextIndex; k < endIndex; k++)
+        {
+            int iy = k / xzLayerSize;
+            int rem = k % xzLayerSize;
+            int ix = rem / m_depthCount;
+            int iz = rem % m_depthCount;
+
+            float baseY = (iy - (m_verticalCount - 1) * 0.5f) * m_gridSpacing.y;
+            float baseX = (ix - (m_horizontalCount - 1) * 0.5f) * m_gridSpacing.x;
+            float baseZ = (iz - (m_depthCount - 1) * 0.5f) * m_gridSpacing.z;
+
+            Vector3 jitter = new Vector3(
+                Random.Range(-m_positionJitter.x, m_positionJitter.x),
+                Random.Range(-m_positionJitter.y, m_positionJitter.y),
+                Random.Range(-m_positionJitter.z, m_positionJitter.z));
+
+            Vector3 spawnPos = m_prewarmCenter + new Vector3(baseX, baseY, baseZ) + jitter;
+            spawnPos.y = Mathf.Clamp(spawnPos.y, m_minSpawnWorldY, m_prewarmMaxSpawnY);
+
+            Quaternion spawnRot = m_prewarmBaseRotation * Quaternion.Euler(0f, Random.Range(-m_randomYawJitter, m_randomYawJitter), 0f);
+            SwarmGhost prefab = m_prewarmValidPrefabs[Random.Range(0, m_prewarmValidPrefabs.Count)];
+
+            SwarmGhost ghost = Instantiate(prefab, spawnPos, spawnRot);
+            float scaleMul = Random.Range(minScale, maxScale);
+            ghost.transform.localScale *= scaleMul;
+            ghost.gameObject.SetActive(false);
+
+            m_spawnedGhosts.Add(ghost);
+            m_prewarmedRotations.Add(spawnRot);
+        }
+
+        m_prewarmNextIndex = endIndex;
+        return m_prewarmNextIndex >= totalCount;
+    }
+
+    // 時間差出現用に全 30 体を非表示のまま揃えて SPAWNED 状態にする
+    public void PrepareStaggeredSwarmSpawn()
+    {
+        if (m_stateType != SWARM_STEALTH_STATE_TYPE.NONE)
+        {
+            return;
+        }
+
+        int totalCount = m_verticalCount * m_horizontalCount * m_depthCount;
+        if (totalCount > 0)
+        {
+            PrewarmSwarmGridStep(totalCount);
+        }
+
+        if (m_chandelierTargetable != null)
+        {
+            m_chandelierTargetable.SetTargetable(false);
+        }
+
+        m_stateType = SWARM_STEALTH_STATE_TYPE.SPAWNED;
+    }
+
+    // 指定インデックスの群れオバケ 1 体だけを有効化して待機状態にする
+    public bool RevealSingleSwarmGhostAt(int index)
+    {
+        if (index < 0 || index >= m_spawnedGhosts.Count)
+        {
+            return false;
+        }
+
+        SwarmGhost ghost = m_spawnedGhosts[index];
+        if (ghost == null)
+        {
+            return false;
+        }
+
+        if (!ghost.gameObject.activeSelf)
+        {
+            ghost.gameObject.SetActive(true);
+            ghost.ConfigureStealthIdle(m_immediateVisibleOnSpawnFlag, false, Random.value);
+            if (index < m_prewarmedRotations.Count)
+            {
+                ghost.transform.rotation = m_prewarmedRotations[index];
+            }
+        }
+
+        return true;
+    }
+
+    // 時間差出現の未表示分が残っていればすべて即座に有効化する（停止点到達時の安全保証）
+    public void RevealAllRemainingSwarmGhosts()
+    {
+        for (int i = 0; i < m_spawnedGhosts.Count; i++)
+        {
+            SwarmGhost ghost = m_spawnedGhosts[i];
+            if (ghost == null || ghost.gameObject.activeSelf)
+            {
+                continue;
+            }
+
+            RevealSingleSwarmGhostAt(i);
+        }
+    }
+
     // シャンデリア直下に SwarmGhostA〜E を縦×横×奥（5×2×3体）で不揃いにランダム配置する
     public void SpawnSwarmGrid()
     {
         if (m_stateType != SWARM_STEALTH_STATE_TYPE.NONE)
         {
+            return;
+        }
+
+        if (m_isPrewarmInitializedFlag)
+        {
+            int totalCount = m_verticalCount * m_horizontalCount * m_depthCount;
+            if (m_prewarmNextIndex < totalCount)
+            {
+                PrewarmSwarmGridStep(totalCount - m_prewarmNextIndex);
+            }
+
+            for (int i = 0; i < m_spawnedGhosts.Count; i++)
+            {
+                SwarmGhost ghost = m_spawnedGhosts[i];
+                if (ghost == null)
+                {
+                    continue;
+                }
+
+                ghost.gameObject.SetActive(true);
+                ghost.ConfigureStealthIdle(m_immediateVisibleOnSpawnFlag, false, Random.value);
+                if (i < m_prewarmedRotations.Count)
+                {
+                    ghost.transform.rotation = m_prewarmedRotations[i];
+                }
+            }
+
+            if (m_chandelierTargetable != null)
+            {
+                m_chandelierTargetable.SetTargetable(false);
+            }
+
+            m_stateType = SWARM_STEALTH_STATE_TYPE.SPAWNED;
             return;
         }
 
@@ -285,6 +481,10 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         {
             SpawnSwarmGrid();
         }
+        else
+        {
+            RevealAllRemainingSwarmGhosts();
+        }
 
         if (m_stateType != SWARM_STEALTH_STATE_TYPE.SPAWNED)
         {
@@ -319,6 +519,8 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     // 図5：時間切れ前進後のバレ停止点到達時（HitReceiverController.m_onHit 向け）
     public void OnDetectedStopReached(HitData hitData)
     {
+        RevealAllRemainingSwarmGhosts();
+
         // シャンデリア落下で既に撃破済みならバレ停止点を通過する
         if (m_stateType != SWARM_STEALTH_STATE_TYPE.MOVING_TO_DETECTED)
         {

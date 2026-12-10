@@ -22,6 +22,13 @@ public enum STEALTH_BATTLE_STATE_TYPE // ステルス戦闘の状態タイプ
     COMPLETED             // 完了済み
 }
 
+public enum STEALTH_WAIT_MODE_TYPE // ステルス未発見時の待機方式
+{
+    SPLINE_OR_HOVER,        // 既存：スプライン巡回または左右フヨフヨ
+    FIXED_IDLE_LOOK_TARGET, // 固定位置で指定対象を見てアイドル待機（談笑など）
+    CATCH_BALL_PAIR         // 2体が向かい合って投げアニメでキャッチボール待機
+}
+
 public class StealthBattleController : MonoBehaviour
 {
     [Serializable]
@@ -64,6 +71,12 @@ public class StealthBattleController : MonoBehaviour
     [SerializeField] private PageData m_rewardPage;
 
     [Header("移動モード設定")]
+    [Tooltip("ステルス未発見時の待機挙動（既定: 既存スプライン/フヨフヨ）")]
+    [SerializeField] private STEALTH_WAIT_MODE_TYPE m_waitModeType = STEALTH_WAIT_MODE_TYPE.SPLINE_OR_HOVER;
+
+    [Tooltip("FIXED_IDLE_LOOK_TARGET 時にオバケが見続ける注視対象（額縁など）")]
+    [SerializeField] private Transform m_idleLookTarget;
+
     [Tooltip("チェックを外すと変更前のスプライン上を進行方向を向いて移動（既定）。チェック時のみ左右サイン波フヨフヨを使用")]
     [SerializeField] private bool m_useSineHoverOverrideFlag = false;
 
@@ -72,6 +85,40 @@ public class StealthBattleController : MonoBehaviour
 
     [Tooltip("スプラインの進む方向（+1 / -1）をオバケごとにランダムにするか")]
     [SerializeField] private bool m_randomizeSplineDirectionFlag = true;
+
+    [Header("キャッチボール待機設定（CATCH_BALL_PAIR時）")]
+    [Tooltip("キャッチボールで投げ合う見た目用プレハブ（当たり判定と弾スクリプトは自動無効化）")]
+    [SerializeField] private GameObject m_catchBallVisualPrefab;
+
+    [Tooltip("キャッチボール用見た目オブジェクトのスケール倍率")]
+    [SerializeField, Min(0.1f)] private float m_catchBallVisualScale = 1.35f;
+
+    [Tooltip("1投ごとの間隔（秒・ghost_mini_throw_clip の長さに合わせて調整）")]
+    [SerializeField, Min(0.2f)] private float m_catchBallThrowInterval = 2.4f;
+
+    [Tooltip("投げアニメ開始からボールが手を離れるまでの遅延（秒・Animator未検出時のフォールバック用）")]
+    [SerializeField, Min(0f)] private float m_catchBallReleaseDelay = 1.6f;
+
+    [Tooltip("throwアニメーション内の実リリース正規化時刻（0〜1：ghost_mini_throw_clip の手振り切り頂点は約0.63）")]
+    [SerializeField, Range(0.1f, 0.95f)] private float m_catchBallReleaseNormalizedTime = 0.63f;
+
+    [Tooltip("投げたボールが相手に届くまでの飛行時間（秒）")]
+    [SerializeField, Min(0.1f)] private float m_catchBallFlightDuration = 0.65f;
+
+    [Tooltip("キャッチ着弾の何秒前に受け手の振りかぶり（tThrow）を先行開始するか（0で着弾同時）")]
+    [SerializeField, Min(0f)] private float m_catchBallCatchAnticipation = 0.35f;
+
+    [Tooltip("キャッチボールの放物線高さ（m）")]
+    [SerializeField, Min(0f)] private float m_catchBallArcHeight = 0.65f;
+
+    [Tooltip("キャッチボールで保持追従させる手ボーン名（未検出時は R_Hand → ThrowFirePoint へフォールバック）")]
+    [SerializeField] private string m_catchBallHandBoneName = "R_Hand_End";
+
+    [Tooltip("手ボーン追従時のローカル位置オフセット")]
+    [SerializeField] private Vector3 m_catchBallHandLocalOffset = Vector3.zero;
+
+    [Tooltip("発射位置未設定時の手元オフセット")]
+    [SerializeField] private Vector3 m_catchBallFallbackHandOffset = new Vector3(0f, 0.85f, 0f);
 
     [Header("出現・待機設定")]
     [SerializeField] private List<StealthGhostSpawnConfig> m_spawnConfigs = new List<StealthGhostSpawnConfig>();
@@ -113,6 +160,9 @@ public class StealthBattleController : MonoBehaviour
     [SerializeField, Min(1f)] private float m_retaliationSafetyTimeout = 12.0f;
 
     [Header("カメラ注視・正面復帰設定")]
+    [Tooltip("完了時のFPSカメラ復帰およびトロッコ再発進を外部演出（額縁逃走の見送り等）へ委譲するか")]
+    [SerializeField] private bool m_deferResumeOnCompletedFlag = false;
+
     [Tooltip("制限時間内にオバケを全て倒したら、オバケの位置を見上げず滑らかにFPSカメラ（正面）へ戻すか")]
     [SerializeField] private bool m_returnToFpsCameraOnDefeatAllFlag = true;
 
@@ -130,6 +180,7 @@ public class StealthBattleController : MonoBehaviour
 
     [Header("イベントフック（「！」エフェクト差し込み用）")]
     [SerializeField] private UnityEvent m_onDetectedByGhosts;
+    [SerializeField] private UnityEvent m_onAllDefeated;
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
     private readonly List<MiniGhostEnemy> m_ghosts = new List<MiniGhostEnemy>();
@@ -140,6 +191,10 @@ public class StealthBattleController : MonoBehaviour
     private Coroutine m_cameraResetCoroutine;
     private Coroutine m_vignetteCoroutine;
     private Coroutine m_zoomCoroutine;
+    private Coroutine m_catchBallCoroutine;
+    private GameObject m_catchBallVisualInstance;
+    private Vector3 m_catchBallWorldScale = Vector3.one;
+    private readonly Dictionary<MiniGhostEnemy, Transform> m_catchBallHandCache = new Dictionary<MiniGhostEnemy, Transform>();
     private CinemachineCamera m_zoomedCamera;
     private float m_zoomBaseFov;
     private bool m_hasZoomedCameraFlag;
@@ -186,6 +241,7 @@ public class StealthBattleController : MonoBehaviour
             StopCoroutine(m_zoomCoroutine);
             m_zoomCoroutine = null;
         }
+        StopCatchBallRoutine();
         RestoreStealthCameraZoomImmediate();
         if (m_stealthEdgeFx != null)
         {
@@ -195,6 +251,7 @@ public class StealthBattleController : MonoBehaviour
 
     private void OnDestroy()
     {
+        StopCatchBallRoutine();
         if (m_detectedLookTargetObject != null)
         {
             Destroy(m_detectedLookTargetObject);
@@ -251,7 +308,27 @@ public class StealthBattleController : MonoBehaviour
             {
                 if (activeList[i] is MiniGhostEnemy miniGhost)
                 {
-                    if (!m_useSineHoverOverrideFlag && miniGhost.GetTargetSpline() != null)
+                    if (m_waitModeType == STEALTH_WAIT_MODE_TYPE.FIXED_IDLE_LOOK_TARGET)
+                    {
+                        Vector3 fixedPos = config.m_hoverAnchor != null
+                            ? config.m_hoverAnchor.position
+                            : miniGhost.transform.position;
+                        Vector3 lookDir = m_idleLookTarget != null
+                            ? m_idleLookTarget.position - fixedPos
+                            : (config.m_hoverAnchor != null ? config.m_hoverAnchor.forward : transform.forward);
+                        miniGhost.ConfigureStealthFixedIdle(fixedPos, lookDir);
+                    }
+                    else if (m_waitModeType == STEALTH_WAIT_MODE_TYPE.CATCH_BALL_PAIR)
+                    {
+                        Vector3 fixedPos = config.m_hoverAnchor != null
+                            ? config.m_hoverAnchor.position
+                            : miniGhost.transform.position;
+                        Vector3 initialDir = config.m_hoverAnchor != null
+                            ? config.m_hoverAnchor.forward
+                            : transform.forward;
+                        miniGhost.ConfigureStealthCatchBall(fixedPos, initialDir);
+                    }
+                    else if (!m_useSineHoverOverrideFlag && miniGhost.GetTargetSpline() != null)
                     {
                         float initialProgress = Mathf.Repeat(config.m_hoverPhaseOffset / (Mathf.PI * 2f), 1f);
                         miniGhost.ConfigureStealthSplinePatrol(
@@ -301,6 +378,13 @@ public class StealthBattleController : MonoBehaviour
 
         m_allSpawnedFlag = m_ghosts.Count == m_spawnConfigs.Count;
         m_stateType = STEALTH_BATTLE_STATE_TYPE.SPAWNED;
+
+        // CATCH_BALL_PAIR時は m_stateType=SPAWNED 確定後に向きを揃えてキャッチボール演出を開始する
+        if (m_waitModeType == STEALTH_WAIT_MODE_TYPE.CATCH_BALL_PAIR && m_ghosts.Count >= 2)
+        {
+            OrientCatchBallPair();
+            StartCatchBallRoutine();
+        }
     }
 
     // 図2ステルス停止点到達時（HitReceiverController.m_onHit 向け）
@@ -319,13 +403,19 @@ public class StealthBattleController : MonoBehaviour
         PruneDefeatedGhosts(out Vector3 _);
         if (m_ghosts.Count == 0)
         {
+            StopCatchBallRoutine();
             m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
-            if (m_returnToFpsCameraOnDefeatAllFlag)
+            if (!m_deferResumeOnCompletedFlag)
             {
-                ReturnCameraToFrontSmoothly();
+                if (m_returnToFpsCameraOnDefeatAllFlag)
+                {
+                    ReturnCameraToFrontSmoothly();
+                }
+
+                m_stealthStop?.Move();
             }
 
-            m_stealthStop?.Move();
+            m_onAllDefeated?.Invoke();
             m_onEncounterCompleted?.Invoke();
             return;
         }
@@ -434,6 +524,8 @@ public class StealthBattleController : MonoBehaviour
 
     private void CompleteByAllDefeated(Vector3 lastDefeatPosition)
     {
+        StopCatchBallRoutine();
+
         if (m_allSpawnedFlag && m_rewards != null && m_rewardPage != null)
         {
             m_rewards.Drop(m_rewardPage, lastDefeatPosition);
@@ -446,17 +538,24 @@ public class StealthBattleController : MonoBehaviour
         m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
-        if (m_returnToFpsCameraOnDefeatAllFlag)
+        if (!m_deferResumeOnCompletedFlag)
         {
-            ReturnCameraToFrontSmoothly();
+            if (m_returnToFpsCameraOnDefeatAllFlag)
+            {
+                ReturnCameraToFrontSmoothly();
+            }
+
+            m_stealthStop?.Move();
         }
 
-        m_stealthStop?.Move();
+        m_onAllDefeated?.Invoke();
         m_onEncounterCompleted?.Invoke();
     }
 
     private void BeginMoveToDetectedPosition()
     {
+        StopCatchBallRoutine();
+
         // 時間切れ：照準と黒ビネットを消してワゴンをバレ位置まで進める
         foreach (MiniGhostEnemy ghost in m_ghosts)
         {
@@ -527,10 +626,26 @@ public class StealthBattleController : MonoBehaviour
         m_stateType = STEALTH_BATTLE_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
-        StopLookingAtSurvivingGhosts();
+        if (!m_deferResumeOnCompletedFlag)
+        {
+            StopLookingAtSurvivingGhosts();
+            m_detectedStop?.Move();
+        }
+        else
+        {
+            m_trackingDetectedLookTargetFlag = false;
+        }
 
-        m_detectedStop?.Move();
         m_onEncounterCompleted?.Invoke();
+    }
+
+    // 外部演出（額縁逃走の見送り等）完了後にカメラ復帰とトロッコ再発進を実行する
+    public void ResumeFromExternalEvent()
+    {
+        m_trackingDetectedLookTargetFlag = false;
+        ReturnCameraToFrontSmoothly();
+        m_stealthStop?.Move();
+        m_detectedStop?.Move();
     }
 
     private bool PruneDefeatedGhosts(out Vector3 lastDefeatPosition)
@@ -1001,5 +1116,337 @@ public class StealthBattleController : MonoBehaviour
 
         center = sum / count;
         return true;
+    }
+
+    private void OrientCatchBallPair()
+    {
+        if (m_ghosts.Count < 2 || m_ghosts[0] == null || m_ghosts[1] == null)
+        {
+            return;
+        }
+
+        Vector3 posA = m_ghosts[0].transform.position;
+        Vector3 posB = m_ghosts[1].transform.position;
+        m_ghosts[0].ConfigureStealthCatchBall(posA, posB - posA);
+        m_ghosts[1].ConfigureStealthCatchBall(posB, posA - posB);
+    }
+
+    private void StartCatchBallRoutine()
+    {
+        StopCatchBallRoutine();
+        m_catchBallCoroutine = StartCoroutine(CatchBallRoutine());
+    }
+
+    private void StopCatchBallRoutine()
+    {
+        if (m_catchBallCoroutine != null)
+        {
+            StopCoroutine(m_catchBallCoroutine);
+            m_catchBallCoroutine = null;
+        }
+
+        if (m_catchBallVisualInstance != null)
+        {
+            Destroy(m_catchBallVisualInstance);
+            m_catchBallVisualInstance = null;
+        }
+
+        m_catchBallHandCache.Clear();
+    }
+
+    private GameObject EnsureCatchBallVisual(Vector3 initialPosition)
+    {
+        if (m_catchBallVisualInstance != null)
+        {
+            return m_catchBallVisualInstance;
+        }
+
+        if (m_catchBallVisualPrefab != null)
+        {
+            m_catchBallVisualInstance = Instantiate(m_catchBallVisualPrefab, initialPosition, Quaternion.identity);
+            m_catchBallVisualInstance.transform.localScale *= m_catchBallVisualScale;
+            m_catchBallWorldScale = m_catchBallVisualInstance.transform.localScale;
+            foreach (Collider col in m_catchBallVisualInstance.GetComponentsInChildren<Collider>(true))
+            {
+                col.enabled = false;
+            }
+            foreach (Rigidbody rb in m_catchBallVisualInstance.GetComponentsInChildren<Rigidbody>(true))
+            {
+                rb.isKinematic = true;
+                rb.detectCollisions = false;
+            }
+            foreach (MonoBehaviour mb in m_catchBallVisualInstance.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb != null)
+                {
+                    mb.enabled = false;
+                }
+            }
+        }
+        else
+        {
+            m_catchBallVisualInstance = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            m_catchBallVisualInstance.name = "CatchBallProp";
+            m_catchBallVisualInstance.transform.position = initialPosition;
+            m_catchBallVisualInstance.transform.localScale = Vector3.one * (0.25f * m_catchBallVisualScale);
+            m_catchBallWorldScale = m_catchBallVisualInstance.transform.localScale;
+            Collider sphereCol = m_catchBallVisualInstance.GetComponent<Collider>();
+            if (sphereCol != null)
+            {
+                sphereCol.enabled = false;
+            }
+        }
+
+        return m_catchBallVisualInstance;
+    }
+
+    private Transform ResolveCatchBallHandTransform(MiniGhostEnemy ghost)
+    {
+        if (ghost == null)
+        {
+            return null;
+        }
+
+        if (m_catchBallHandCache.TryGetValue(ghost, out Transform cached) && cached != null)
+        {
+            return cached;
+        }
+
+        Transform found = null;
+        if (!string.IsNullOrEmpty(m_catchBallHandBoneName))
+        {
+            found = FindChildTransformByName(ghost.transform, m_catchBallHandBoneName);
+        }
+
+        if (found == null)
+        {
+            found = FindChildTransformByName(ghost.transform, "R_Hand");
+        }
+
+        if (found == null)
+        {
+            found = ghost.GetThrowFirePoint();
+        }
+
+        if (found != null)
+        {
+            m_catchBallHandCache[ghost] = found;
+        }
+
+        return found;
+    }
+
+    private static Transform FindChildTransformByName(Transform root, string targetName)
+    {
+        if (root == null || string.IsNullOrEmpty(targetName))
+        {
+            return null;
+        }
+
+        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == targetName)
+            {
+                return child;
+            }
+        }
+
+        return null;
+    }
+
+    private Vector3 ResolveCatchBallHandPosition(MiniGhostEnemy ghost)
+    {
+        if (ghost == null)
+        {
+            return transform.position;
+        }
+
+        Transform hand = ResolveCatchBallHandTransform(ghost);
+        if (hand != null)
+        {
+            return hand.TransformPoint(m_catchBallHandLocalOffset);
+        }
+
+        return ghost.transform.position + m_catchBallFallbackHandOffset;
+    }
+
+    private void AttachCatchBallToHand(GameObject ball, MiniGhostEnemy ghost)
+    {
+        if (ball == null || ghost == null)
+        {
+            return;
+        }
+
+        Transform hand = ResolveCatchBallHandTransform(ghost);
+        ball.transform.SetParent(null, true);
+        ball.transform.localScale = m_catchBallWorldScale;
+
+        if (hand != null)
+        {
+            ball.transform.position = hand.TransformPoint(m_catchBallHandLocalOffset);
+            ball.transform.rotation = hand.rotation;
+            ball.transform.SetParent(hand, true);
+        }
+        else
+        {
+            ball.transform.position = ghost.transform.position + m_catchBallFallbackHandOffset;
+        }
+    }
+
+    private void DetachCatchBallFromHand(GameObject ball)
+    {
+        if (ball == null)
+        {
+            return;
+        }
+
+        ball.transform.SetParent(null, true);
+        ball.transform.localScale = m_catchBallWorldScale;
+    }
+
+    private IEnumerator CatchBallRoutine()
+    {
+        int throwerIndex = 0;
+        bool throwerAlreadyTriggeredFlag = false;
+        float throwerPreTriggerElapsed = 0f;
+
+        while (m_ghosts.Count >= 2 &&
+               (m_stateType == STEALTH_BATTLE_STATE_TYPE.SPAWNED || m_stateType == STEALTH_BATTLE_STATE_TYPE.STEALTH_BATTLE))
+        {
+            MiniGhostEnemy thrower = m_ghosts[throwerIndex];
+            MiniGhostEnemy catcher = m_ghosts[1 - throwerIndex];
+
+            if (thrower == null || catcher == null ||
+                thrower.GetIsDying() || catcher.GetIsDying() ||
+                thrower.StealthDetectedFlag || catcher.StealthDetectedFlag)
+            {
+                break;
+            }
+
+            GameObject ball = EnsureCatchBallVisual(ResolveCatchBallHandPosition(thrower));
+            ball.SetActive(true);
+            AttachCatchBallToHand(ball, thrower);
+
+            // 初回のみここで振りかぶり開始（2投目以降はキャッチ直前に先行開始済み）
+            if (!throwerAlreadyTriggeredFlag)
+            {
+                thrower.PlayStealthThrowAnimation();
+                throwerPreTriggerElapsed = 0f;
+                // CrossFadeInFixedTime が Animator へ反映されるのを1フレーム待ってから normalizedTime を監視する
+                yield return null;
+            }
+
+            // Animator の throw ステート実進捗（normalizedTime）に直接同期してリリースする（累積ズレ 0）
+            float safetyTimeout = Mathf.Max(m_catchBallReleaseDelay, 1.8f) + 1.5f;
+            float releaseElapsed = throwerPreTriggerElapsed;
+            bool enteredThrowStateFlag = false;
+
+            while (releaseElapsed < safetyTimeout)
+            {
+                if (thrower == null || catcher == null ||
+                    thrower.GetIsDying() || catcher.GetIsDying() ||
+                    thrower.StealthDetectedFlag || catcher.StealthDetectedFlag)
+                {
+                    StopCatchBallRoutine();
+                    yield break;
+                }
+
+                if (thrower.TryGetStealthThrowNormalizedTime(out float throwNormTime))
+                {
+                    enteredThrowStateFlag = true;
+                    if (throwNormTime >= m_catchBallReleaseNormalizedTime)
+                    {
+                        break;
+                    }
+                }
+                else if (enteredThrowStateFlag)
+                {
+                    // throw ステートを抜け切った場合は即リリースへ移行
+                    break;
+                }
+                else if (releaseElapsed >= m_catchBallReleaseDelay)
+                {
+                    // Animator 未検出時のフォールバック
+                    break;
+                }
+
+                releaseElapsed += Time.deltaTime;
+                yield return null;
+            }
+
+            // リリース瞬間に手ボーンから切り離し、その時点の手座標から相手の手ボーンへ放物線飛行
+            Vector3 startPos = ResolveCatchBallHandPosition(thrower);
+            DetachCatchBallFromHand(ball);
+            if (ball != null)
+            {
+                ball.transform.position = startPos;
+            }
+
+            Vector3 endPos = ResolveCatchBallHandPosition(catcher);
+            float anticipation = Mathf.Clamp(
+                m_catchBallCatchAnticipation,
+                0f,
+                m_catchBallFlightDuration);
+            float preTriggerTime = Mathf.Max(0f, m_catchBallFlightDuration - anticipation);
+            bool catcherPreTriggeredFlag = false;
+            float catcherPreTriggerElapsed = 0f;
+
+            float flightElapsed = 0f;
+            while (flightElapsed < m_catchBallFlightDuration)
+            {
+                if (thrower == null || catcher == null ||
+                    thrower.GetIsDying() || catcher.GetIsDying() ||
+                    thrower.StealthDetectedFlag || catcher.StealthDetectedFlag)
+                {
+                    StopCatchBallRoutine();
+                    yield break;
+                }
+
+                float dt = Time.deltaTime;
+                flightElapsed += dt;
+
+                // キャッチ着弾のタイミングでちょうど振りかぶり動作に入るよう受け手アニメを先行再生
+                if (!catcherPreTriggeredFlag && flightElapsed >= preTriggerTime)
+                {
+                    catcher.PlayStealthThrowAnimation();
+                    catcherPreTriggeredFlag = true;
+                    catcherPreTriggerElapsed = 0f;
+                }
+                else if (catcherPreTriggeredFlag)
+                {
+                    catcherPreTriggerElapsed += dt;
+                }
+
+                float t = Mathf.Clamp01(flightElapsed / m_catchBallFlightDuration);
+                endPos = ResolveCatchBallHandPosition(catcher);
+                Vector3 pos = Vector3.Lerp(startPos, endPos, t);
+                pos.y += Mathf.Sin(Mathf.PI * t) * m_catchBallArcHeight;
+
+                if (ball != null)
+                {
+                    ball.transform.position = pos;
+                    ball.transform.Rotate(Vector3.right * (360f * dt), Space.Self);
+                }
+
+                yield return null;
+            }
+
+            // 先行時間が0の場合は着弾と同時に受け手の振りかぶりを開始
+            if (!catcherPreTriggeredFlag)
+            {
+                catcher.PlayStealthThrowAnimation();
+                catcherPreTriggeredFlag = true;
+                catcherPreTriggerElapsed = 0f;
+                yield return null;
+            }
+
+            AttachCatchBallToHand(ball, catcher);
+
+            throwerIndex = 1 - throwerIndex;
+            throwerAlreadyTriggeredFlag = catcherPreTriggeredFlag;
+            throwerPreTriggerElapsed = catcherPreTriggerElapsed;
+        }
+
+        StopCatchBallRoutine();
     }
 }
