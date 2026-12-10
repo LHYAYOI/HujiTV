@@ -31,6 +31,10 @@ public class LockOnTargetController : MonoBehaviour
     [SerializeField, Range(0.0f, 1.0f)] float m_unselectedAlpha = 0.65f;
     [SerializeField] float m_focusChangeDuration = 0.15f;
 
+    [Header("1P・2P重複ロックオン時のサイズ設定")]
+    [SerializeField] float m_overlapPlayer1ScaleMultiplier = 1.55f;
+    [SerializeField] float m_overlapPlayer2ScaleMultiplier = 0.9f;
+
     [Header("動画準拠アニメーション設定")]
     [SerializeField] float m_unselectedRotateSpeed = 50.0f;
     [SerializeField] float m_unselectedPulseAmplitude = 0.1f;
@@ -72,6 +76,7 @@ public class LockOnTargetController : MonoBehaviour
     bool m_isPlayingSelectedEffect = false;
     bool m_isAppearing = false;
     bool m_isTransitioning = false;
+    bool m_isOverlapping = false;
     LOCK_ON_SELECT_STATE m_selectState = LOCK_ON_SELECT_STATE.NONE;
 
     private void Update()
@@ -79,8 +84,8 @@ public class LockOnTargetController : MonoBehaviour
         //ターゲットを追従
         UpdateTargetImagePosition();
 
-        //未選択マーカーの呼吸アニメーション
-        UpdateIdlePulseScale();
+        //ターゲット固有サイズおよび未選択マーカーの呼吸アニメーション反映
+        UpdateSteadyScale();
 
         //カメラ正面へ向けた上でZ軸回転を適用
         UpdateBillboardAndRotation();
@@ -115,6 +120,7 @@ public class LockOnTargetController : MonoBehaviour
         m_isPlayingSelectedEffect = false;
         m_isAppearing = false;
         m_isTransitioning = false;
+        m_isOverlapping = false;
     }
 
     public void SetTarget(TargetableObject target)
@@ -150,6 +156,16 @@ public class LockOnTargetController : MonoBehaviour
     public bool IsPlayingSelectedEffect()
     {
         return m_isPlayingSelectedEffect;
+    }
+
+    public LOCK_ON_SELECT_STATE GetSelectState()
+    {
+        return m_selectState;
+    }
+
+    public bool IsOverlapping()
+    {
+        return m_isOverlapping;
     }
 
     private static bool IsSelectedState(LOCK_ON_SELECT_STATE selectState)
@@ -236,20 +252,20 @@ public class LockOnTargetController : MonoBehaviour
         return 1.0f + Mathf.Sin(Time.unscaledTime * m_unselectedPulseFrequency * Mathf.PI * 2.0f) * m_unselectedPulseAmplitude;
     }
 
-    private void UpdateIdlePulseScale()
+    private void UpdateSteadyScale()
     {
         if (m_isAppearing || m_isTransitioning || m_isCanceling || m_isPlayingSelectedEffect)
         {
             return;
         }
 
-        if (m_selectState != LOCK_ON_SELECT_STATE.NONE)
+        Vector2 targetScale = GetTargetScale(m_selectState);
+        if (m_selectState == LOCK_ON_SELECT_STATE.NONE)
         {
-            return;
+            targetScale *= GetUnselectedPulseFactor();
         }
 
-        Vector2 baseScale = GetTargetScale(LOCK_ON_SELECT_STATE.NONE);
-        SetImageScale(baseScale * GetUnselectedPulseFactor());
+        SetImageScale(targetScale);
     }
 
     private void UpdateTargetImagePosition()
@@ -285,17 +301,26 @@ public class LockOnTargetController : MonoBehaviour
         }
     }
 
+    private Vector2 GetBaseScaleForTarget()
+    {
+        float targetScaleMultiplier = m_target != null ? m_target.GetTargetUIScale() : 1.0f;
+        return m_defaultScale * targetScaleMultiplier;
+    }
+
     private Vector2 GetTargetScale(LOCK_ON_SELECT_STATE selectState)
     {
+        Vector2 baseScale = GetBaseScaleForTarget();
+
         switch (selectState)
         {
             case LOCK_ON_SELECT_STATE.PLAYER1:
+                return baseScale * (m_isOverlapping ? m_overlapPlayer1ScaleMultiplier : m_selectedScaleMultiplier);
             case LOCK_ON_SELECT_STATE.PLAYER2:
-                return m_defaultScale * m_selectedScaleMultiplier;
+                return baseScale * (m_isOverlapping ? m_overlapPlayer2ScaleMultiplier : m_selectedScaleMultiplier);
             case LOCK_ON_SELECT_STATE.BOTH:
-                return m_defaultScale * m_bothSelectedScaleMultiplier;
+                return baseScale * m_bothSelectedScaleMultiplier;
             default:
-                return m_defaultScale * m_unselectedScaleMultiplier;
+                return baseScale * m_unselectedScaleMultiplier;
         }
     }
 
@@ -344,12 +369,13 @@ public class LockOnTargetController : MonoBehaviour
 
     public void AppearTargetUI(bool isSelected = true)
     {
-        AppearTargetUI(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE);
+        AppearTargetUI(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE, false);
     }
 
-    public void AppearTargetUI(LOCK_ON_SELECT_STATE selectState)
+    public void AppearTargetUI(LOCK_ON_SELECT_STATE selectState, bool isOverlapping = false)
     {
         m_selectState = selectState;
+        m_isOverlapping = isOverlapping && IsSelectedState(selectState);
         m_isCanceling = false;
         m_isPlayingSelectedEffect = false;
         m_isAppearing = true;
@@ -375,21 +401,25 @@ public class LockOnTargetController : MonoBehaviour
     //選択中・非選択中の見た目を切り替える
     public void SetSelected(bool isSelected)
     {
-        SetSelectState(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE);
+        SetSelectState(isSelected ? LOCK_ON_SELECT_STATE.PLAYER1 : LOCK_ON_SELECT_STATE.NONE, false);
     }
 
-    //1P/2P/両方/非選択の見た目を切り替える
-    public void SetSelectState(LOCK_ON_SELECT_STATE selectState)
+    //1P/2P/非選択の見た目と重複ロックオン時のサイズを切り替える
+    public void SetSelectState(LOCK_ON_SELECT_STATE selectState, bool isOverlapping = false)
     {
-        if (m_selectState == selectState)
+        bool normalizedOverlap = isOverlapping && IsSelectedState(selectState);
+
+        if (m_selectState == selectState && m_isOverlapping == normalizedOverlap)
         {
             return;
         }
 
         bool wasSelected = IsSelectedState(m_selectState);
         bool isNowSelected = IsSelectedState(selectState);
+        bool stateChanged = m_selectState != selectState;
 
         m_selectState = selectState;
+        m_isOverlapping = normalizedOverlap;
 
         if (isNowSelected)
         {
@@ -428,8 +458,8 @@ public class LockOnTargetController : MonoBehaviour
         }
         else
         {
-            //選択中のプレイヤー色切り替え（1P / 2P / BOTH）
-            m_currentCoroutine = StartCoroutine(FocusChangeRoutine(m_focusChangeDuration));
+            //選択中のプレイヤー切り替え、または重複サイズ（外側/内側）への滑らかな補間
+            m_currentCoroutine = StartCoroutine(FocusChangeRoutine(m_focusChangeDuration, stateChanged));
         }
     }
 
@@ -469,6 +499,15 @@ public class LockOnTargetController : MonoBehaviour
         if (m_currentCoroutine != null)
         {
             StopCoroutine(m_currentCoroutine);
+        }
+
+        if (shooterSlot == PLAYER_SLOT.PLAYER1)
+        {
+            m_selectState = LOCK_ON_SELECT_STATE.PLAYER1;
+        }
+        else if (shooterSlot == PLAYER_SLOT.PLAYER2)
+        {
+            m_selectState = LOCK_ON_SELECT_STATE.PLAYER2;
         }
 
         ApplySpriteForState(LOCK_ON_SELECT_STATE.PLAYER1);
@@ -659,14 +698,16 @@ public class LockOnTargetController : MonoBehaviour
         m_isTransitioning = false;
     }
 
-    //選択中プレイヤー切り替え（1P / 2P / BOTH）の色・スケール補間
-    private IEnumerator FocusChangeRoutine(float duration)
+    //選択中プレイヤー切り替え・重複ロックオン時のサイズ補間
+    private IEnumerator FocusChangeRoutine(float duration, bool applyReselectPop)
     {
         m_isTransitioning = true;
         float elapsedTime = 0.0f;
 
         Vector2 targetScale = GetTargetScale(m_selectState);
-        Vector2 startScale = targetScale * m_reselectPopMultiplier;
+        Vector2 startScale = applyReselectPop
+            ? targetScale * m_reselectPopMultiplier
+            : (m_targetImage != null ? (Vector2)m_targetImage.transform.localScale : targetScale);
         Color startColor = m_targetImage != null ? m_targetImage.color : GetTargetColor(m_selectState);
 
         m_rotateSpeed = GetSteadyRotateSpeed(m_selectState);
@@ -712,7 +753,7 @@ public class LockOnTargetController : MonoBehaviour
 
         Color startColor = m_targetImage != null ? m_targetImage.color : Color.clear;
         Color endColor = new Color(startColor.r, startColor.g, startColor.b, 0.0f);
-        Vector2 startScale = m_targetImage != null ? (Vector2)m_targetImage.transform.localScale : m_defaultScale;
+        Vector2 startScale = m_targetImage != null ? (Vector2)m_targetImage.transform.localScale : GetBaseScaleForTarget();
         Vector2 endScale = startScale * 0.85f;
 
         float safeDuration = Mathf.Max(0.01f, duration);
@@ -788,7 +829,7 @@ public class LockOnTargetController : MonoBehaviour
         float expandDuration = Mathf.Max(0.01f, m_shootExpandDuration);
         float expandElapsed = 0.0f;
         Vector2 expandStartScale = flashDuration > 0.0f ? flashScale : startScale;
-        Vector2 endScale = m_defaultScale * m_selectedToShootScaleMultiplier;
+        Vector2 endScale = Vector2.Max(expandStartScale * 1.4f, GetBaseScaleForTarget() * m_selectedToShootScaleMultiplier);
         Color expandStartColor = flashDuration > 0.0f ? flashColor : startColor;
         Color endColor = new Color(startColor.r, startColor.g, startColor.b, 0.0f);
 

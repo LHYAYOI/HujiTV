@@ -89,7 +89,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 4191798627416457338}
-  m_defaultRotateSpeed: -55
+  m_defaultRotateSpeed: 55
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
   m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
@@ -97,10 +97,30 @@ MonoBehaviour:
   m_selectedToShootScaleMultiplier: 2.4
   m_selectedScaleMultiplier: 1.25
   m_bothSelectedScaleMultiplier: 1.25
-  m_selectedAlpha: 1
+  m_selectedAlpha: 0.6
   m_unselectedScaleMultiplier: 1
-  m_unselectedAlpha: 0.65
+  m_unselectedAlpha: 0.3
   m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}
 --- !u!1 &1779794954151421193
 GameObject:
   m_ObjectHideFlags: 0
@@ -136,6 +156,9 @@ RectTransform:
   - {fileID: 8254335638947094880}
   - {fileID: 5797706113721661125}
   - {fileID: 8047138253615830349}
+  - {fileID: 4100000000000000002}
+  - {fileID: 4200000000000000002}
+  - {fileID: 4300000000000000002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -223,6 +246,9 @@ MonoBehaviour:
   - {fileID: 79999425887721019}
   - {fileID: 3243614378388835543}
   - {fileID: 3764981811928448408}
+  - {fileID: 4100000000000000005}
+  - {fileID: 4200000000000000005}
+  - {fileID: 4300000000000000005}
 --- !u!1 &2654336070951255911
 GameObject:
   m_ObjectHideFlags: 0
@@ -312,7 +338,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 1558370303905439372}
-  m_defaultRotateSpeed: -55
+  m_defaultRotateSpeed: 55
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
   m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
@@ -320,10 +346,30 @@ MonoBehaviour:
   m_selectedToShootScaleMultiplier: 2.4
   m_selectedScaleMultiplier: 1.25
   m_bothSelectedScaleMultiplier: 1.25
-  m_selectedAlpha: 1
+  m_selectedAlpha: 0.6
   m_unselectedScaleMultiplier: 1
-  m_unselectedAlpha: 0.65
+  m_unselectedAlpha: 0.3
   m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}
 --- !u!1 &3336551204240294465
 GameObject:
   m_ObjectHideFlags: 0
@@ -413,7 +459,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   m_targetImage: {fileID: 5156686864498659346}
-  m_defaultRotateSpeed: -55
+  m_defaultRotateSpeed: 55
   m_defaultScale: {x: 0.1, y: 0.1}
   m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
   m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
@@ -421,7 +467,390 @@ MonoBehaviour:
   m_selectedToShootScaleMultiplier: 2.4
   m_selectedScaleMultiplier: 1.25
   m_bothSelectedScaleMultiplier: 1.25
-  m_selectedAlpha: 1
+  m_selectedAlpha: 0.6
   m_unselectedScaleMultiplier: 1
-  m_unselectedAlpha: 0.65
+  m_unselectedAlpha: 0.3
   m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}
+--- !u!1 &4100000000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4100000000000000002}
+  - component: {fileID: 4100000000000000003}
+  - component: {fileID: 4100000000000000004}
+  - component: {fileID: 4100000000000000005}
+  m_Layer: 5
+  m_Name: Image (3)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4100000000000000002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4100000000000000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7508356262452838786}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 10, y: 10}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4100000000000000003
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4100000000000000001}
+  m_CullTransparentMesh: 1
+--- !u!114 &4100000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 2100000, guid: 06547006635f4315859d71284cf984a2, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4100000000000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4100000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: febb0cbbb592f664ebf6d92028f0e598, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_targetImage: {fileID: 4100000000000000004}
+  m_defaultRotateSpeed: 55
+  m_defaultScale: {x: 0.1, y: 0.1}
+  m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_selectedSprite: {fileID: 21300000, guid: 360f051553ed77a40afe111b729d895b, type: 3}
+  m_selectedToShootScaleMultiplier: 2.4
+  m_selectedScaleMultiplier: 1.25
+  m_bothSelectedScaleMultiplier: 1.25
+  m_selectedAlpha: 0.6
+  m_unselectedScaleMultiplier: 1
+  m_unselectedAlpha: 0.3
+  m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}
+--- !u!1 &4200000000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4200000000000000002}
+  - component: {fileID: 4200000000000000003}
+  - component: {fileID: 4200000000000000004}
+  - component: {fileID: 4200000000000000005}
+  m_Layer: 5
+  m_Name: Image (4)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4200000000000000002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4200000000000000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7508356262452838786}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 10, y: 10}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4200000000000000003
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4200000000000000001}
+  m_CullTransparentMesh: 1
+--- !u!114 &4200000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4200000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 2100000, guid: 06547006635f4315859d71284cf984a2, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4200000000000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4200000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: febb0cbbb592f664ebf6d92028f0e598, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_targetImage: {fileID: 4200000000000000004}
+  m_defaultRotateSpeed: 55
+  m_defaultScale: {x: 0.1, y: 0.1}
+  m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_selectedSprite: {fileID: 21300000, guid: 360f051553ed77a40afe111b729d895b, type: 3}
+  m_selectedToShootScaleMultiplier: 2.4
+  m_selectedScaleMultiplier: 1.25
+  m_bothSelectedScaleMultiplier: 1.25
+  m_selectedAlpha: 0.6
+  m_unselectedScaleMultiplier: 1
+  m_unselectedAlpha: 0.3
+  m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}
+--- !u!1 &4300000000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4300000000000000002}
+  - component: {fileID: 4300000000000000003}
+  - component: {fileID: 4300000000000000004}
+  - component: {fileID: 4300000000000000005}
+  m_Layer: 5
+  m_Name: Image (5)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &4300000000000000002
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4300000000000000001}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.1, y: 0.1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7508356262452838786}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 10, y: 10}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &4300000000000000003
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4300000000000000001}
+  m_CullTransparentMesh: 1
+--- !u!114 &4300000000000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4300000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 2100000, guid: 06547006635f4315859d71284cf984a2, type: 2}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 1
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!114 &4300000000000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4300000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: febb0cbbb592f664ebf6d92028f0e598, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_targetImage: {fileID: 4300000000000000004}
+  m_defaultRotateSpeed: 55
+  m_defaultScale: {x: 0.1, y: 0.1}
+  m_defaultColor: {r: 1, g: 1, b: 1, a: 1}
+  m_unselectedSprite: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
+  m_selectedSprite: {fileID: 21300000, guid: 360f051553ed77a40afe111b729d895b, type: 3}
+  m_selectedToShootScaleMultiplier: 2.4
+  m_selectedScaleMultiplier: 1.25
+  m_bothSelectedScaleMultiplier: 1.25
+  m_selectedAlpha: 0.6
+  m_unselectedScaleMultiplier: 1
+  m_unselectedAlpha: 0.3
+  m_focusChangeDuration: 0.15
+  m_overlapPlayer1ScaleMultiplier: 2
+  m_overlapPlayer2ScaleMultiplier: 1.3
+  m_unselectedRotateSpeed: 50
+  m_unselectedPulseAmplitude: 0
+  m_unselectedPulseFrequency: 0
+  m_lockOnStartScaleMultiplier: 1.55
+  m_lockOnTransitionDuration: 0.18
+  m_lockOnSpinBurstSpeed: -360
+  m_reselectPopMultiplier: 1
+  m_shootFlashDuration: 0.08
+  m_shootExpandDuration: 0.28
+  m_shootFlashBrightness: 0.35
+  m_shootRotateSpeed: -120
+  m_controlEmissionByState: 1
+  m_selectedEmissionIntensity: 2
+  m_unselectedEmissionIntensity: 1.1
+  m_shootFlashEmissionIntensity: 5.5
+  m_player1SelectedColor: {r: 1, g: 0.3285431, b: 0, a: 1}
+  m_player2SelectedColor: {r: 0.34901965, g: 0.43991098, b: 1, a: 1}
+  m_bothSelectedColor: {r: 0.85, g: 0.45, b: 1, a: 1}

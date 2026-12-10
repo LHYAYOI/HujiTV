@@ -466,6 +466,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!114 &568092646
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1039,6 +1040,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!20 &1041369788 stripped
 Camera:
   m_CorrespondingSourceObject: {fileID: 2981722016134048084, guid: 4487dfc90121ce04c8da989321422093, type: 3}
@@ -1262,6 +1264,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!1001 &1088811096
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2398,174 +2401,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedAlpha
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedAlpha
-      value: 0.3
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultRotateSpeed
-      value: 55
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_reselectPopMultiplier
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.b
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.g
-      value: 0.3285431
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.r
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.g
-      value: 0.43991098
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.r
-      value: 0.34901965
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseAmplitude
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseFrequency
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedEmissionIntensity
-      value: 2
-      objectReference: {fileID: 0}
     - target: {fileID: 1779794954151421193, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
       propertyPath: m_Name
       value: TargetLockUICanvas
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedAlpha
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedAlpha
-      value: 0.3
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultRotateSpeed
-      value: 55
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_reselectPopMultiplier
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.b
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.g
-      value: 0.3285431
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.r
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.g
-      value: 0.43991098
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.r
-      value: 0.34901965
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseAmplitude
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseFrequency
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedEmissionIntensity
-      value: 2
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedAlpha
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedAlpha
-      value: 0.3
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultRotateSpeed
-      value: 55
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_reselectPopMultiplier
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.b
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.g
-      value: 0.3285431
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player1SelectedColor.r
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.b
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.g
-      value: 0.43991098
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_player2SelectedColor.r
-      value: 0.34901965
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseAmplitude
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_unselectedPulseFrequency
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_selectedEmissionIntensity
-      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 4050885996209634149, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
       propertyPath: m_targetSelector
       value: 
       objectReference: {fileID: 933808866}
-    - target: {fileID: 5156686864498659346, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_Sprite
-      value: 
-      objectReference: {fileID: 21300000, guid: 2c6ae3e8bed840b4f9a069b4489d022f, type: 3}
     - target: {fileID: 7508356262452838786, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
