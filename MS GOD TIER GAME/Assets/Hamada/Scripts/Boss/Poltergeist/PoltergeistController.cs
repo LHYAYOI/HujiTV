@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Events;
 
 public class PoltergeistController : EnemyBase
 {
@@ -30,6 +31,8 @@ public class PoltergeistController : EnemyBase
     [SerializeField] float m_leadTimeMultiplier = 1.0f;
     [SerializeField] float m_extraLeadTime = 0.0f;
     [SerializeField] Vector3 m_targetOffset = Vector3.zero;
+
+    [SerializeField] UnityEvent m_onDeadEvent;
 
     List<BodyPartMover> m_wholeBody;
 
@@ -613,6 +616,11 @@ public class PoltergeistController : EnemyBase
 
             yield return null;
         }
+    }
+
+    public void OnDeath() 
+    {
+        m_onDeadEvent?.Invoke();
     }
 
     public void StartPanting()
