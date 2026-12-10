@@ -45,6 +45,9 @@ public class BedRoomPortraitDirector : MonoBehaviour
     [Tooltip("③完了後、額縁が逃げる間カメラを額縁へ向け続けて見送るか")]
     [SerializeField] private bool m_watchCornerEscapeFlag = true;
 
+    [Tooltip("逃走中の額縁をカメラで追従するか（falseなら角の画角を固定したまま見送る）")]
+    [SerializeField] private bool m_trackEscapingPortraitFlag = false;
+
     [Tooltip("額縁逃走の見送り終了後にFPSCameraへ戻すか（falseにすると次のLookZone_ClockへBattleCameraのまま滑らかに振り向く）")]
     [SerializeField] private bool m_returnToFpsAfterCornerEscapeFlag = false;
 
@@ -79,8 +82,12 @@ public class BedRoomPortraitDirector : MonoBehaviour
     [Tooltip("退場完了後に額縁オブジェクトを非表示にするか")]
     [SerializeField] private bool m_hideAfterLeavingFlag = true;
 
-    [Header("④停止ギミック連携（任意）")]
+    [Header("④停止ギミック・魔法演出連携（任意）")]
     [SerializeField] private GimmickSplineStop m_topWallSplineStop;
+    [SerializeField] private BedRoomPortraitMagicEffect m_magicEffect;
+
+    [Tooltip("魔法パーティクルがベッドへ届いてから額縁が飛び去りトロッコを再開するまでの余韻（秒）")]
+    [SerializeField, Min(0f)] private float m_postMagicResumeDelay = 0.55f;
 
     [Header("将来のセリフ・魔法演出・⑤ベッド連動フック")]
     [SerializeField] private UnityEvent m_onNoticedPlayerAtCorner;
@@ -263,17 +270,25 @@ public class BedRoomPortraitDirector : MonoBehaviour
     {
         if (CameraManager.Instance != null && m_portraitRoot != null)
         {
-            if (m_portraitTrackLookTarget == null)
+            if (m_trackEscapingPortraitFlag)
             {
-                m_portraitTrackLookTarget = new GameObject("PortraitEscapeLookTarget");
+                if (m_portraitTrackLookTarget == null)
+                {
+                    m_portraitTrackLookTarget = new GameObject("PortraitEscapeLookTarget");
+                }
+
+                m_portraitTrackLookTarget.transform.position = m_portraitRoot.position + m_portraitLookOffset;
+                m_trackingPortraitCameraFlag = true;
+
+                CameraManager.Instance.RegisterLookTarget(m_portraitTrackLookTarget);
+                CameraManager.Instance.SetLookTarget(m_cornerWatchLookDuration);
+                CameraManager.Instance.SwitchCamera("BattleCamera");
             }
-
-            m_portraitTrackLookTarget.transform.position = m_portraitRoot.position + m_portraitLookOffset;
-            m_trackingPortraitCameraFlag = true;
-
-            CameraManager.Instance.RegisterLookTarget(m_portraitTrackLookTarget);
-            CameraManager.Instance.SetLookTarget(m_cornerWatchLookDuration);
-            CameraManager.Instance.SwitchCamera("BattleCamera");
+            else
+            {
+                // カメラは逃げる額縁を追従せず、現在の角画角を固定したまま見送る
+                m_trackingPortraitCameraFlag = false;
+            }
         }
 
         if (m_cornerEscapeWatchDuration > 0f)
@@ -371,12 +386,30 @@ public class BedRoomPortraitDirector : MonoBehaviour
             yield return null;
         }
 
-        // ④停止開始時点でイベント発火（⑤ベッドの上下運動をベッドへ向き直る前に開始させる）
         m_onTopWallPauseStarted?.Invoke();
 
         if (m_topWallPauseDuration > 0f)
         {
             yield return new WaitForSeconds(m_topWallPauseDuration);
+        }
+
+        // キラキラ魔法パーティクルを出し、ベッドへ届いて昇降が始まってから次へ進む
+        if (m_magicEffect != null)
+        {
+            bool magicHitBedFlag = false;
+            m_magicEffect.PlayMagicCast(() => magicHitBedFlag = true);
+
+            float magicWaitSafety = 0f;
+            while (!magicHitBedFlag && magicWaitSafety < 5f)
+            {
+                magicWaitSafety += Time.deltaTime;
+                yield return null;
+            }
+
+            if (m_postMagicResumeDelay > 0f)
+            {
+                yield return new WaitForSeconds(m_postMagicResumeDelay);
+            }
         }
 
         m_onTopWallPauseFinished?.Invoke();

@@ -30,6 +30,9 @@ public class BedRoomOscillatingBedGate : GimmickSpline
     [Tooltip("停止してから最低限待つ時間（秒・上下運動をプレイヤーに視認させる）")]
     [SerializeField, Min(0f)] private float m_minStopWaitSeconds = 0.7f;
 
+    [Tooltip("停止後にベッド昇降を何往復見届けてから通過許可するか（1.0で一往復見てから次に上がったタイミングで通過）")]
+    [SerializeField, Min(0f)] private float m_requiredFullCyclesBeforePass = 1.0f;
+
     [Tooltip("自動発進を許可する位相の開始（0〜1：0.32付近＝上昇して開き切る直前）")]
     [SerializeField, Range(0f, 1f)] private float m_passWindowPhaseMin = 0.28f;
 
@@ -167,11 +170,20 @@ public class BedRoomOscillatingBedGate : GimmickSpline
 
         m_onGateStopped?.Invoke();
 
-        // 2. 最低待機時間＋ベッド上昇の安全タイミングを待機
+        // 2. 停止後にベッド昇降を規定往復数（既定1.0往復）見届け、次に上に上がった安全タイミングを待機
         float waitElapsed = 0f;
-        while (waitElapsed < m_minStopWaitSeconds || !SafeToPassFlag)
+        float observedCycles = 0f;
+        float safeCycleDuration = Mathf.Max(0.1f, m_cycleDuration);
+        while (waitElapsed < m_minStopWaitSeconds ||
+               observedCycles < m_requiredFullCyclesBeforePass ||
+               !SafeToPassFlag)
         {
-            waitElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            waitElapsed += dt;
+            if (m_oscillatingFlag)
+            {
+                observedCycles += dt / safeCycleDuration;
+            }
             yield return null;
         }
 

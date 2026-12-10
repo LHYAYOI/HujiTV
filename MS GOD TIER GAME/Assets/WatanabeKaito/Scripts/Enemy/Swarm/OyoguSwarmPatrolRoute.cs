@@ -24,6 +24,8 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         public float VerticalOffset;
         public float BobPhase;
         public float RollAngle;
+        public float SpeedRampElapsed;
+        public float SpeedRampDuration;
     }
 
     [Header("巡回経路")]
@@ -89,11 +91,30 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     private Vector3[] m_samplePositions;
     private float[] m_distanceTable;
     private float m_totalLength = 0f;
+    private bool m_hasDistanceTableFlag = false;
     private bool m_isPatrollingFlag = false;
 
     public int GhostCount => m_ghostCount;
     public float MoveSpeed => m_moveSpeed;
     public bool IsPatrollingFlag => m_isPatrollingFlag;
+    public bool IsPrewarmCompletedFlag => m_entries.Count >= m_ghostCount;
+
+    // 現在生成されている巡回オバケ一覧を引数リストへ追加する
+    public void CollectSpawnedGhosts(List<OyoguSwarmGhost> results)
+    {
+        if (results == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < m_entries.Count; i++)
+        {
+            if (m_entries[i].Ghost != null)
+            {
+                results.Add(m_entries[i].Ghost);
+            }
+        }
+    }
 
     private void Awake()
     {
@@ -136,14 +157,134 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
                 continue;
             }
 
-            entry.CurrentDistance = WrapDistance(entry.CurrentDistance + entry.Speed * directionSign * deltaTime);
+            if (!entry.Ghost.gameObject.activeSelf)
+            {
+                continue;
+            }
+
+            float speedMultiplier = 1f;
+            if (entry.SpeedRampDuration > 0.001f && entry.SpeedRampElapsed < entry.SpeedRampDuration)
+            {
+                entry.SpeedRampElapsed += deltaTime;
+                float rampT = Mathf.Clamp01(entry.SpeedRampElapsed / entry.SpeedRampDuration);
+                // 序盤は煙の中心付近に留まり、拡大終盤から滑らかに巡回速度へ加速する（EaseInCubic）
+                speedMultiplier = rampT * rampT * rampT;
+            }
+
+            entry.CurrentDistance = WrapDistance(entry.CurrentDistance + entry.Speed * speedMultiplier * directionSign * deltaTime);
             UpdateEntryTransform(entry, timeNow, deltaTime, false);
         }
     }
 
-    // 巡回を開始する（未生成なら個体群を生成）
+    // 指定体数ずつ非表示で事前生成する（完了したら true を返す）
+    public bool PrewarmPatrolGhostsStep(int maxSpawnCount)
+    {
+        if (m_entries.Count >= m_ghostCount || m_ghostCount <= 0)
+        {
+            return true;
+        }
+
+        if (!EnsureDistanceTableReady())
+        {
+            return true;
+        }
+
+        int spawnLimit = Mathf.Max(1, maxSpawnCount);
+        SpawnPatrolGhostsRange(spawnLimit, false);
+        return m_entries.Count >= m_ghostCount;
+    }
+
+    // 時間差出現用に全個体を非表示のまま揃えて巡回待機状態にする
+    public void PrepareStaggeredPatrol()
+    {
+        if (!EnsureDistanceTableReady())
+        {
+            return;
+        }
+
+        if (m_entries.Count < m_ghostCount && m_ghostCount > 0)
+        {
+            SpawnPatrolGhostsRange(m_ghostCount - m_entries.Count, false);
+        }
+
+        m_isPatrollingFlag = true;
+    }
+
+    // 指定した 1 体の巡回オバケだけを有効化して泳ぎを開始させる（speedRampDuration > 0 で煙の中心から加速して泳ぎ出す）
+    public bool RevealPatrolGhost(OyoguSwarmGhost targetGhost, float speedRampDuration = 0f)
+    {
+        if (targetGhost == null)
+        {
+            return false;
+        }
+
+        float timeNow = Time.time;
+        for (int i = 0; i < m_entries.Count; i++)
+        {
+            PatrolGhostEntry entry = m_entries[i];
+            if (entry.Ghost != targetGhost)
+            {
+                continue;
+            }
+
+            if (!targetGhost.gameObject.activeSelf)
+            {
+                targetGhost.gameObject.SetActive(true);
+                RandomizeSwimAnimationPhase(targetGhost.gameObject);
+            }
+
+            entry.SpeedRampElapsed = 0f;
+            entry.SpeedRampDuration = Mathf.Max(0f, speedRampDuration);
+
+            UpdateEntryTransform(entry, timeNow, 0f, true);
+            m_isPatrollingFlag = true;
+            return true;
+        }
+
+        return false;
+    }
+
+    // 巡回を開始する（未生成分があれば補完し、非表示の事前生成個体を一斉表示する）
     public void StartPatrol()
     {
+        if (!EnsureDistanceTableReady())
+        {
+            return;
+        }
+
+        if (m_entries.Count < m_ghostCount && m_ghostCount > 0)
+        {
+            SpawnPatrolGhostsRange(m_ghostCount - m_entries.Count, true);
+        }
+
+        float timeNow = Time.time;
+        for (int i = 0; i < m_entries.Count; i++)
+        {
+            PatrolGhostEntry entry = m_entries[i];
+            if (entry.Ghost == null)
+            {
+                continue;
+            }
+
+            if (!entry.Ghost.gameObject.activeSelf)
+            {
+                entry.Ghost.gameObject.SetActive(true);
+                RandomizeSwimAnimationPhase(entry.Ghost.gameObject);
+            }
+
+            UpdateEntryTransform(entry, timeNow, 0f, true);
+        }
+
+        m_isPatrollingFlag = true;
+    }
+
+    private bool EnsureDistanceTableReady()
+    {
+        if (m_hasDistanceTableFlag && m_totalLength > 0.001f)
+        {
+            return true;
+        }
+
         if (m_patrolSpline == null)
         {
             m_patrolSpline = GetComponent<SplineContainer>();
@@ -152,21 +293,12 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         if (m_patrolSpline == null || m_patrolSpline.Spline == null || m_patrolSpline.Spline.Count < 2)
         {
             Debug.LogWarning("[OyoguSwarmPatrolRoute] 有効な SplineContainer が設定されていません。", this);
-            return;
+            return false;
         }
 
         RebuildDistanceTable();
-        if (m_totalLength <= 0.001f)
-        {
-            return;
-        }
-
-        if (m_entries.Count == 0 && m_ghostCount > 0)
-        {
-            SpawnPatrolGhosts();
-        }
-
-        m_isPatrollingFlag = true;
+        m_hasDistanceTableFlag = m_totalLength > 0.001f;
+        return m_hasDistanceTableFlag;
     }
 
     // HitReceiverController 等の UnityEvent から巡回開始するための受け口
@@ -221,7 +353,7 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         }
     }
 
-    private void SpawnPatrolGhosts()
+    private void SpawnPatrolGhostsRange(int maxCountToSpawn, bool activeOnSpawnFlag)
     {
         List<OyoguSwarmGhost> validPrefabs = CollectValidPrefabs();
         if (validPrefabs.Count == 0)
@@ -236,7 +368,10 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         float maxScale = Mathf.Max(minScale, Mathf.Max(m_scaleRange.x, m_scaleRange.y));
         float timeNow = Time.time;
 
-        for (int i = 0; i < m_ghostCount; i++)
+        int startIndex = m_entries.Count;
+        int endIndex = Mathf.Min(m_ghostCount, startIndex + Mathf.Max(0, maxCountToSpawn));
+
+        for (int i = startIndex; i < endIndex; i++)
         {
             OyoguSwarmGhost prefab = validPrefabs[Random.Range(0, validPrefabs.Count)];
             OyoguSwarmGhost ghost = Instantiate(prefab, transform);
@@ -249,7 +384,10 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
                 DisableShadowsOnInstance(ghost.gameObject);
             }
 
-            RandomizeSwimAnimationPhase(ghost.gameObject);
+            if (activeOnSpawnFlag)
+            {
+                RandomizeSwimAnimationPhase(ghost.gameObject);
+            }
 
             float jitter = maxJitter > 0f ? Random.Range(-maxJitter, maxJitter) : 0f;
             float startDistance = WrapDistance(baseStep * i + jitter);
@@ -266,6 +404,12 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
             };
 
             UpdateEntryTransform(entry, timeNow, 0f, true);
+
+            if (!activeOnSpawnFlag)
+            {
+                ghost.gameObject.SetActive(false);
+            }
+
             m_entries.Add(entry);
         }
     }
