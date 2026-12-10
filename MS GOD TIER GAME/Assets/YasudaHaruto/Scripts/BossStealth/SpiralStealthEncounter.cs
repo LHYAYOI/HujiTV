@@ -11,6 +11,7 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController cart;
         [SerializeField] private SplineContainer descent;
+        [SerializeField] private Transform bedroomReturnRail;
         [SerializeField] private SplineController2 approach;
         [SerializeField] private Light lantern;
         [SerializeField] private Shader shaftFogShader;
@@ -244,6 +245,7 @@ namespace YasudaHaruto
                     m_route.SetMiddleEnd(cart.SplineOffset + 8f);
                     return;
                 }
+                EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.POLTERGEIST);
                 m_landing = true;
                 m_defeatedAt = Time.time;
                 m_route.SetMiddleEnd(cart.SplineOffset + 1f);
@@ -277,6 +279,8 @@ namespace YasudaHaruto
             m_battle = false;
             IsCleared = true;
             onCleared.Invoke();
+            if (bedroomReturnRail)
+                gameObject.AddComponent<GuideReturnRide>().Begin(cart, bedroomReturnRail.GetComponent<SplineController2>().Spline);
         }
 
         private void OnCast(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION directionReceived)

@@ -72,6 +72,9 @@ public class BookNetworkClient : MonoBehaviour
     {
         get; private set;
     }
+    private readonly System.Collections.Generic.List<byte> m_guideOrder = new();
+    public System.Collections.Generic.IReadOnlyList<byte> GuideOrder => m_guideOrder;
+    public byte RevealedGuideMask { get; private set; }
     public event Action GameStarted;
     public event Action GameSessionChanged;
     private ulong? m_gameSessionId;
@@ -537,6 +540,16 @@ public class BookNetworkClient : MonoBehaviour
                 if (slotCount >= 1 && slotCount <= 4)
                     ObstacleReceived?.Invoke(dirtEventId, slotCount);
                 break;
+            case BOOK_MESSAGE_TYPE.GUIDE_RESULTS:
+                if (reader.Length == 2 && HasGameStarted)
+                {
+                    byte snapshot = reader.ReadByte();
+                    for (byte id = 20; id <= 25; id++)
+                        if (((snapshot & ~RevealedGuideMask) & (1 << (id - 20))) != 0)
+                            m_guideOrder.Add(id);
+                    RevealedGuideMask |= snapshot;
+                }
+                break;
             case BOOK_MESSAGE_TYPE.ADD_PAGE:
                 // Retired message ID: role books already contain their full catalog.
                 break;
@@ -556,6 +569,8 @@ public class BookNetworkClient : MonoBehaviour
 
         bool hadSession = m_gameSessionId.HasValue;
         m_gameSessionId = sessionId;
+        RevealedGuideMask = 0;
+        m_guideOrder.Clear();
         HasGameStarted = false;
         if (!hadSession)
             return;

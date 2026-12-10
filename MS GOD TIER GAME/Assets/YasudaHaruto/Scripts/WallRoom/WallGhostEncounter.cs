@@ -126,6 +126,7 @@ namespace YasudaHaruto.WallRoom
             {
                 m_wall.MoveTo(0);
                 m_wall.SetTarget(false);
+                EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.WALL);
                 m_phase = Phase.Repelled;
                 m_timer = .35f;
             }

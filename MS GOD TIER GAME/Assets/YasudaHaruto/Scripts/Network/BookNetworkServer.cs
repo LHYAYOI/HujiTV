@@ -49,6 +49,27 @@ public class BookNetworkServer : MonoBehaviour
     private bool m_isGameStarted;
     private bool m_isRestartingGame;
     private ulong m_gameSessionId;
+    private readonly List<byte> m_guideSnapshots = new();
+    private readonly Dictionary<NetworkConnection, byte> m_sentGuides = new();
+
+    public void RevealGuide(byte pageId)
+    {
+        if (pageId < 20 || pageId > 25) return;
+        var snapshots = Owner.m_guideSnapshots;
+        int previous = snapshots.Count == 0 ? 0 : snapshots[snapshots.Count - 1];
+        byte next = (byte)(previous | (1 << (pageId - 20)));
+        if (previous != next) snapshots.Add(next);
+    }
+
+    private void SyncGuideResults(NetworkConnection connection)
+    {
+        m_sentGuides.TryGetValue(connection, out byte sentCount);
+        if (sentCount >= m_guideSnapshots.Count) return;
+        if (m_driver.BeginSend(m_reliablePipeline, connection, out var writer) != 0) return;
+        writer.WriteByte((byte)BOOK_MESSAGE_TYPE.GUIDE_RESULTS);
+        writer.WriteByte(m_guideSnapshots[sentCount]);
+        if (m_driver.EndSend(writer) >= 0) m_sentGuides[connection] = (byte)(sentCount + 1);
+    }
 
     // Reliable snapshots are cached per connection, so a reconnected tablet gets
     // its own completion flag even when the other player has already finished.
@@ -175,6 +196,8 @@ public class BookNetworkServer : MonoBehaviour
         if (!m_isListening || m_isGameStarted || m_isRestartingGame)
             return;
         m_gameSessionId = System.BitConverter.ToUInt64(System.Guid.NewGuid().ToByteArray(), 0);
+        m_guideSnapshots.Clear();
+        m_sentGuides.Clear();
         m_isGameStarted = true;
     }
 
@@ -369,6 +392,7 @@ public class BookNetworkServer : MonoBehaviour
 
                         m_registrationReplies.Remove(connection);
                         m_sentLesson.Remove(connection);
+                        m_sentGuides.Remove(connection);
                         m_startNotified.Remove(connection);
                         m_connections[i] = default;
                         break;
@@ -697,8 +721,13 @@ public class BookNetworkServer : MonoBehaviour
             return;
         foreach (var pair in m_playerSlots)
         {
-            if (m_registrationReplies.ContainsKey(pair.Key) || !SyncLesson(pair.Key, pair.Value) || m_startNotified.Contains(pair.Key))
+            if (m_registrationReplies.ContainsKey(pair.Key) || !SyncLesson(pair.Key, pair.Value))
                 continue;
+            if (m_startNotified.Contains(pair.Key))
+            {
+                SyncGuideResults(pair.Key);
+                continue;
+            }
             if (SendSessionMessage(pair.Key, BOOK_MESSAGE_TYPE.GAME_SESSION) &&
                 SendSessionMessage(pair.Key, BOOK_MESSAGE_TYPE.GAME_STARTED))
             {
