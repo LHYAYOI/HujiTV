@@ -102,9 +102,27 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     [Tooltip("泳ぐオバケ出現時、煙の中心から通常巡回速度へ加速し切るまでの時間（秒。0 で即通常速度）")]
     [SerializeField, Min(0f)] private float m_oyoguRevealSpeedRampDuration = 0.45f;
 
-    [Header("出現パーティクル設定（Ghost_hokori_Blue）")]
-    [Tooltip("出現時に再生するパーティクルプレハブ")]
+    [Header("出現パーティクル設定（Ghost_hokori_Blue 等）")]
+    [Tooltip("色別未設定時・既定フォールバック用のパーティクルプレハブ")]
     [SerializeField] private GameObject m_spawnParticlePrefab;
+
+    [Tooltip("出現するオバケの色に対応したパーティクルプレハブへ自動切替するか")]
+    [SerializeField] private bool m_useColorMatchedParticlesFlag = true;
+
+    [Tooltip("青オバケ（A）用のパーティクルプレハブ")]
+    [SerializeField] private GameObject m_blueParticlePrefab;
+
+    [Tooltip("オレンジオバケ（B）用のパーティクルプレハブ")]
+    [SerializeField] private GameObject m_orangeParticlePrefab;
+
+    [Tooltip("紫オバケ（C）用のパーティクルプレハブ")]
+    [SerializeField] private GameObject m_purpleParticlePrefab;
+
+    [Tooltip("赤オバケ（D）用のパーティクルプレハブ")]
+    [SerializeField] private GameObject m_redParticlePrefab;
+
+    [Tooltip("濃青オバケ（E）用のパーティクルプレハブ")]
+    [SerializeField] private GameObject m_darkBlueParticlePrefab;
 
     [Tooltip("パーティクル基準スケール算出用の参照サイズ（m）")]
     [SerializeField, Min(0.1f)] private float m_baseReferenceGhostSize = 1.2f;
@@ -185,7 +203,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     private readonly List<OyoguSwarmGhost> m_tempOyoguGhosts = new List<OyoguSwarmGhost>();
     private readonly List<Vector3> m_spawnedOyoguParticlePositions = new List<Vector3>();
     private readonly List<Bounds> m_tempSwarmVisibleBounds = new List<Bounds>();
-    private readonly Queue<GameObject> m_particlePool = new Queue<GameObject>();
+    private readonly Dictionary<GameObject, Queue<GameObject>> m_particlePoolsByPrefab = new Dictionary<GameObject, Queue<GameObject>>();
     private readonly List<GhostPopInAnimation> m_activePopInAnimations = new List<GhostPopInAnimation>();
 
     private Coroutine m_prewarmCoroutine;
@@ -541,7 +559,8 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         bool spawnedParticleFlag = false;
 
         // フルスケール状態の Bounds で先にパーティクルを再生する
-        if (entry.AllowParticleFlag && m_spawnParticlePrefab != null)
+        GameObject particlePrefab = entry.AllowParticleFlag ? ResolveParticlePrefabForTarget(targetObject) : null;
+        if (particlePrefab != null)
         {
             Camera liveCamera = ResolveActiveCamera();
             Plane[] frustumPlanes = liveCamera != null
@@ -563,7 +582,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
                 if (!skipBySpacingFlag)
                 {
                     float scale = CalculateParticleScale(worldBounds, scaleMultiplier, liveCamera);
-                    SpawnScaledParticle(worldBounds.center, scale);
+                    SpawnScaledParticle(particlePrefab, worldBounds.center, scale);
                     spawnedParticleFlag = true;
 
                     if (isOyoguFlag)
@@ -820,21 +839,26 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             yield return null;
         }
 
-        if (!m_hasTriggeredFlag && m_spawnParticlePrefab != null && m_prewarmParticlePoolCount > 0)
+        if (!m_hasTriggeredFlag && m_prewarmParticlePoolCount > 0)
         {
-            int perFrame = Mathf.Max(1, m_particlesPerPrewarmFrame);
-            int created = 0;
-            while (!m_hasTriggeredFlag && created < m_prewarmParticlePoolCount)
+            List<GameObject> poolPrefabs = CollectPrewarmParticlePrefabs();
+            if (poolPrefabs.Count > 0)
             {
-                int batch = Mathf.Min(perFrame, m_prewarmParticlePoolCount - created);
-                for (int i = 0; i < batch; i++)
+                int perFrame = Mathf.Max(1, m_particlesPerPrewarmFrame);
+                int created = 0;
+                while (!m_hasTriggeredFlag && created < m_prewarmParticlePoolCount)
                 {
-                    GameObject fxObj = CreatePreparedParticleInstance(Vector3.zero, false);
-                    m_particlePool.Enqueue(fxObj);
-                }
+                    int batch = Mathf.Min(perFrame, m_prewarmParticlePoolCount - created);
+                    for (int i = 0; i < batch; i++)
+                    {
+                        GameObject prefab = poolPrefabs[(created + i) % poolPrefabs.Count];
+                        GameObject fxObj = CreatePreparedParticleInstance(prefab, Vector3.zero, false);
+                        EnqueueParticleToPool(prefab, fxObj);
+                    }
 
-                created += batch;
-                yield return null;
+                    created += batch;
+                    yield return null;
+                }
             }
         }
 
@@ -893,12 +917,13 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
                 bool spawnedParticleFlag = false;
                 if (visibleFlag)
                 {
+                    GameObject particlePrefab = ResolveParticlePrefabForTarget(ghost.gameObject);
                     bool skipBySpacingFlag = minSpacingSqr > 0f &&
                         IsTooCloseToExisting(worldBounds.center, m_spawnedOyoguParticlePositions, minSpacingSqr);
-                    if (!skipBySpacingFlag)
+                    if (particlePrefab != null && !skipBySpacingFlag)
                     {
                         float scale = CalculateParticleScale(worldBounds, m_oyoguParticleScaleMultiplier, targetCamera);
-                        SpawnScaledParticle(worldBounds.center, scale);
+                        SpawnScaledParticle(particlePrefab, worldBounds.center, scale);
                         m_spawnedOyoguParticlePositions.Add(worldBounds.center);
                         spawnedParticleFlag = true;
                     }
@@ -957,26 +982,31 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             return;
         }
 
-        if (m_spawnParticlePrefab != null)
+        if (m_swarmMaxParticleCount > 0 && visibleCount > m_swarmMaxParticleCount)
         {
-            if (m_swarmMaxParticleCount > 0 && visibleCount > m_swarmMaxParticleCount)
+            float step = (float)visibleCount / m_swarmMaxParticleCount;
+            for (int i = 0; i < m_swarmMaxParticleCount; i++)
             {
-                float step = (float)visibleCount / m_swarmMaxParticleCount;
-                for (int i = 0; i < m_swarmMaxParticleCount; i++)
+                int index = Mathf.Clamp(Mathf.FloorToInt((i + 0.5f) * step), 0, visibleCount - 1);
+                GameObject particlePrefab = ResolveParticlePrefabForTarget(visibleGhosts[index].gameObject);
+                if (particlePrefab != null)
                 {
-                    int index = Mathf.Clamp(Mathf.FloorToInt((i + 0.5f) * step), 0, visibleCount - 1);
                     Bounds targetBounds = m_tempSwarmVisibleBounds[index];
                     float scale = CalculateParticleScale(targetBounds, m_swarmParticleScaleMultiplier, targetCamera);
-                    SpawnScaledParticle(targetBounds.center, scale);
+                    SpawnScaledParticle(particlePrefab, targetBounds.center, scale);
                 }
             }
-            else
+        }
+        else
+        {
+            for (int i = 0; i < visibleCount; i++)
             {
-                for (int i = 0; i < visibleCount; i++)
+                GameObject particlePrefab = ResolveParticlePrefabForTarget(visibleGhosts[i].gameObject);
+                if (particlePrefab != null)
                 {
                     Bounds targetBounds = m_tempSwarmVisibleBounds[i];
                     float scale = CalculateParticleScale(targetBounds, m_swarmParticleScaleMultiplier, targetCamera);
-                    SpawnScaledParticle(targetBounds.center, scale);
+                    SpawnScaledParticle(particlePrefab, targetBounds.center, scale);
                 }
             }
         }
@@ -1017,7 +1047,9 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         ConductorGhost conductorGhost = spawnedManager.GetComponentInChildren<ConductorGhost>(true);
         GameObject targetObject = conductorGhost != null ? conductorGhost.gameObject : spawnedManager.gameObject;
 
-        if (TryResolveVisibleTargetBounds(
+        GameObject particlePrefab = ResolveParticlePrefabForTarget(targetObject);
+        if (particlePrefab != null &&
+            TryResolveVisibleTargetBounds(
             targetObject,
             new Vector3(1.88f, 1.40f, 0.80f),
             targetCamera,
@@ -1026,7 +1058,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             out Bounds worldBounds))
         {
             float scale = CalculateParticleScale(worldBounds, m_conductorParticleScaleMultiplier, targetCamera);
-            SpawnScaledParticle(worldBounds.center, scale);
+            SpawnScaledParticle(particlePrefab, worldBounds.center, scale);
         }
     }
 
@@ -1201,9 +1233,123 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         return Mathf.Clamp(rawScale, m_minParticleScale, m_maxParticleScale);
     }
 
-    private GameObject CreatePreparedParticleInstance(Vector3 worldPosition, bool activeOnCreateFlag)
+    private GameObject ResolveParticlePrefabForTarget(GameObject targetObject)
     {
-        GameObject fxObject = Instantiate(m_spawnParticlePrefab, worldPosition, Quaternion.identity);
+        if (!m_useColorMatchedParticlesFlag || targetObject == null)
+        {
+            return m_spawnParticlePrefab;
+        }
+
+        // 1. ボディマテリアル名から色を判定（dark_blue は blue より先に判定）
+        Renderer[] renderers = targetObject.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer targetRenderer = renderers[i];
+            if (targetRenderer == null || targetRenderer.sharedMaterial == null)
+            {
+                continue;
+            }
+
+            string matName = targetRenderer.sharedMaterial.name.ToLowerInvariant();
+            if (matName.Contains("dark_blue") || matName.Contains("darkblue"))
+            {
+                return m_darkBlueParticlePrefab != null ? m_darkBlueParticlePrefab : m_spawnParticlePrefab;
+            }
+
+            if (matName.Contains("orange"))
+            {
+                return m_orangeParticlePrefab != null ? m_orangeParticlePrefab : m_spawnParticlePrefab;
+            }
+
+            if (matName.Contains("purple") || matName.Contains("parple"))
+            {
+                return m_purpleParticlePrefab != null ? m_purpleParticlePrefab : m_spawnParticlePrefab;
+            }
+
+            if (matName.Contains("red"))
+            {
+                return m_redParticlePrefab != null ? m_redParticlePrefab : m_spawnParticlePrefab;
+            }
+
+            if (matName.Contains("blue"))
+            {
+                return m_blueParticlePrefab != null ? m_blueParticlePrefab : m_spawnParticlePrefab;
+            }
+        }
+
+        // 2. フォールバック：プレハブ／オブジェクト名の末尾 A〜E で判定
+        string objName = targetObject.name;
+        if (objName.Contains("GhostE"))
+        {
+            return m_darkBlueParticlePrefab != null ? m_darkBlueParticlePrefab : m_spawnParticlePrefab;
+        }
+        if (objName.Contains("GhostD"))
+        {
+            return m_redParticlePrefab != null ? m_redParticlePrefab : m_spawnParticlePrefab;
+        }
+        if (objName.Contains("GhostC"))
+        {
+            return m_purpleParticlePrefab != null ? m_purpleParticlePrefab : m_spawnParticlePrefab;
+        }
+        if (objName.Contains("GhostB"))
+        {
+            return m_orangeParticlePrefab != null ? m_orangeParticlePrefab : m_spawnParticlePrefab;
+        }
+        if (objName.Contains("GhostA"))
+        {
+            return m_blueParticlePrefab != null ? m_blueParticlePrefab : m_spawnParticlePrefab;
+        }
+
+        return m_spawnParticlePrefab;
+    }
+
+    private List<GameObject> CollectPrewarmParticlePrefabs()
+    {
+        List<GameObject> prefabs = new List<GameObject>(5);
+        if (m_useColorMatchedParticlesFlag)
+        {
+            AddUniquePrefab(prefabs, m_blueParticlePrefab);
+            AddUniquePrefab(prefabs, m_orangeParticlePrefab);
+            AddUniquePrefab(prefabs, m_purpleParticlePrefab);
+            AddUniquePrefab(prefabs, m_redParticlePrefab);
+            AddUniquePrefab(prefabs, m_darkBlueParticlePrefab);
+        }
+
+        if (prefabs.Count == 0)
+        {
+            AddUniquePrefab(prefabs, m_spawnParticlePrefab);
+        }
+
+        return prefabs;
+    }
+
+    private static void AddUniquePrefab(List<GameObject> list, GameObject prefab)
+    {
+        if (prefab != null && !list.Contains(prefab))
+        {
+            list.Add(prefab);
+        }
+    }
+
+    private void EnqueueParticleToPool(GameObject prefab, GameObject instance)
+    {
+        if (prefab == null || instance == null)
+        {
+            return;
+        }
+
+        if (!m_particlePoolsByPrefab.TryGetValue(prefab, out Queue<GameObject> queue))
+        {
+            queue = new Queue<GameObject>();
+            m_particlePoolsByPrefab[prefab] = queue;
+        }
+
+        queue.Enqueue(instance);
+    }
+
+    private GameObject CreatePreparedParticleInstance(GameObject particlePrefab, Vector3 worldPosition, bool activeOnCreateFlag)
+    {
+        GameObject fxObject = Instantiate(particlePrefab, worldPosition, Quaternion.identity);
         ParticleSystem[] particleSystems = fxObject.GetComponentsInChildren<ParticleSystem>(true);
 
         for (int i = 0; i < particleSystems.Length; i++)
@@ -1223,17 +1369,25 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         return fxObject;
     }
 
-    private void SpawnScaledParticle(Vector3 worldPosition, float particleScale)
+    private void SpawnScaledParticle(GameObject particlePrefab, Vector3 worldPosition, float particleScale)
     {
-        GameObject fxObject = null;
-        while (m_particlePool.Count > 0 && fxObject == null)
+        if (particlePrefab == null)
         {
-            fxObject = m_particlePool.Dequeue();
+            return;
+        }
+
+        GameObject fxObject = null;
+        if (m_particlePoolsByPrefab.TryGetValue(particlePrefab, out Queue<GameObject> queue))
+        {
+            while (queue.Count > 0 && fxObject == null)
+            {
+                fxObject = queue.Dequeue();
+            }
         }
 
         if (fxObject == null)
         {
-            fxObject = CreatePreparedParticleInstance(worldPosition, true);
+            fxObject = CreatePreparedParticleInstance(particlePrefab, worldPosition, true);
         }
         else
         {
@@ -1241,7 +1395,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             fxObject.SetActive(true);
         }
 
-        fxObject.transform.localScale = m_spawnParticlePrefab.transform.localScale * particleScale;
+        fxObject.transform.localScale = particlePrefab.transform.localScale * particleScale;
 
         ParticleSystem[] particleSystems = fxObject.GetComponentsInChildren<ParticleSystem>(true);
         float maxLifetime = DEFAULT_PARTICLE_MIN_LIFETIME;
@@ -1264,14 +1418,20 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
 
     private void ClearUnusedParticlePool()
     {
-        while (m_particlePool.Count > 0)
+        foreach (KeyValuePair<GameObject, Queue<GameObject>> pair in m_particlePoolsByPrefab)
         {
-            GameObject pooled = m_particlePool.Dequeue();
-            if (pooled != null)
+            Queue<GameObject> queue = pair.Value;
+            while (queue.Count > 0)
             {
-                Destroy(pooled);
+                GameObject pooled = queue.Dequeue();
+                if (pooled != null)
+                {
+                    Destroy(pooled);
+                }
             }
         }
+
+        m_particlePoolsByPrefab.Clear();
     }
 
     private static Camera ResolveActiveCamera()
