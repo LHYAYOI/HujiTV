@@ -127,9 +127,9 @@ public class CartController : MonoBehaviour
             return; 
         }
 
+
         // 進む
         m_distance += m_speed * Time.deltaTime;
-
 
         // Transform位置更新
         float value = splineOffset / length;
@@ -137,12 +137,24 @@ public class CartController : MonoBehaviour
         float3 position, tangent, up;
         m_spline.Evaluate(0, value, out position, out tangent, out up);
 
-        transform.rotation = 
-            Quaternion.Lerp(transform.rotation,
-            Quaternion.LookRotation(tangent, up),
-            Time.deltaTime * m_rotationSpeed);
-        transform.position = position;
+        // スプラインに沿った回転（坂やバンクの傾きはここから取る）
+        Quaternion splineRot = Quaternion.LookRotation(tangent, up);
 
+        // Y軸回転（左右の向き）だけカメラのものに差し替える
+        Vector3 euler = splineRot.eulerAngles;
+        
+        if(CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera")
+        {
+            euler.y = Camera.main.transform.eulerAngles.y;
+        }
+        Quaternion targetRot = Quaternion.Euler(euler);
+
+        transform.rotation = Quaternion.Slerp(
+            transform.rotation,
+            targetRot,
+            Time.deltaTime * m_rotationSpeed);
+
+        transform.position = position;
     }
 
     private void SwitchMoveUpdate()
