@@ -61,6 +61,8 @@ public class MiniGhostEnemy : SplineMoveEnemy
 
     private bool m_stealthModeFlag;             // ステルス戦闘モードか
     private bool m_stealthUseSplineFlag;        // ステルス中にスプライン移動を使うか
+    private bool m_stealthFixedIdleFlag;        // ステルス中に固定位置でアイドル待機するか
+    private bool m_stealthCatchBallModeFlag;    // ステルス中にキャッチボール待機するか
     private bool m_hasStealthSplineMoveSpeedFlag; // ステルス用スプライン速度の上書きがあるか
     private float m_stealthSplineMoveSpeed = 0.5f; // ステルス中のスプライン移動速度
     private bool m_stealthDetectedFlag;         // ステルス中にプレイヤーへ気づいたか
@@ -77,10 +79,13 @@ public class MiniGhostEnemy : SplineMoveEnemy
     private float m_stealthPhaseOffset;                 // 位相オフセット
     private float m_stealthHoverElapsed;                // フヨフヨ経過時間
     private float m_stealthYawSwayAngle = 15f;          // 未発見時の左右揺れ角度
+    private Animator m_stealthAnimator;                 // ステルス演出用Animator参照
     private Action m_onVanishCompleted;                 // ドロン消滅完了通知
 
     public bool StealthModeFlag => m_stealthModeFlag;
     public bool StealthUseSplineFlag => m_stealthUseSplineFlag;
+    public bool StealthFixedIdleFlag => m_stealthFixedIdleFlag;
+    public bool StealthCatchBallModeFlag => m_stealthCatchBallModeFlag;
     public bool HasStealthSplineMoveSpeedFlag => m_hasStealthSplineMoveSpeedFlag;
     public float StealthSplineMoveSpeed => m_stealthSplineMoveSpeed;
     public bool StealthDetectedFlag => m_stealthDetectedFlag;
@@ -604,6 +609,105 @@ public class MiniGhostEnemy : SplineMoveEnemy
         }
     }
 
+    // ステルス戦闘用の固定位置アイドル待機モードを設定する（壁の額縁等を見て待機）
+    public void ConfigureStealthFixedIdle(Vector3 worldPosition, Vector3 lookDirection)
+    {
+        m_stealthModeFlag = true;
+        m_stealthUseSplineFlag = false;
+        m_stealthFixedIdleFlag = true;
+        m_stealthCatchBallModeFlag = false;
+        m_stealthDetectedFlag = false;
+        m_stealthAllowHitFlag = false;
+        m_keepBulletsOnDyingFlag = false;
+        m_skipDeadAnimationOnDyingFlag = false;
+
+        if (m_targetableObject != null)
+        {
+            m_targetableObject.SetTargetable(false);
+        }
+
+        if (m_toonMaterialBlend != null)
+        {
+            m_toonMaterialBlend.blend = 0f;
+        }
+
+        transform.position = worldPosition;
+
+        Vector3 flatDirection = lookDirection;
+        flatDirection.y = 0f;
+        if (flatDirection.sqrMagnitude > 0.0001f)
+        {
+            // MiniGhostモデルはローカル-Zが正面のため反転ベクトルでLookRotationする
+            transform.rotation = Quaternion.LookRotation(-flatDirection.normalized, Vector3.up);
+        }
+
+        m_stealthAnimator = GetComponentInChildren<Animator>();
+        ChangeState(MINI_GHOST_STATE_TYPE.IDLE);
+    }
+
+    // ステルス戦闘用のキャッチボール待機モードを設定する（相手方向を向き、投げアニメで掛け合い）
+    public void ConfigureStealthCatchBall(Vector3 worldPosition, Vector3 partnerLookDirection)
+    {
+        ConfigureStealthFixedIdle(worldPosition, partnerLookDirection);
+        m_stealthCatchBallModeFlag = true;
+    }
+
+    // ステルス未発見時のキャッチボール用投げアニメーション（ghost_mini_throw_clip）を遷移待ちなしで即再生する
+    public void PlayStealthThrowAnimation(float crossFadeDuration = 0.12f)
+    {
+        if (m_isDying || m_stealthDetectedFlag)
+        {
+            return;
+        }
+
+        if (m_stealthAnimator == null)
+        {
+            m_stealthAnimator = GetComponentInChildren<Animator>();
+        }
+
+        if (m_stealthAnimator != null)
+        {
+            // throw -> Idle の1.0sブレンド中でもブロックされず即座に normalizedTime=0 から再生開始する
+            m_stealthAnimator.ResetTrigger("tThrow");
+            m_stealthAnimator.CrossFadeInFixedTime("throw", Mathf.Max(0f, crossFadeDuration), 0, 0f);
+        }
+    }
+
+    // 現在の throw ステートの正規化再生時刻（0〜1）を取得する（クロスフェード中は遷移先を優先）
+    public bool TryGetStealthThrowNormalizedTime(out float normalizedTime)
+    {
+        normalizedTime = 0f;
+
+        if (m_stealthAnimator == null)
+        {
+            m_stealthAnimator = GetComponentInChildren<Animator>();
+        }
+
+        if (m_stealthAnimator == null)
+        {
+            return false;
+        }
+
+        if (m_stealthAnimator.IsInTransition(0))
+        {
+            AnimatorStateInfo nextInfo = m_stealthAnimator.GetNextAnimatorStateInfo(0);
+            if (nextInfo.IsName("throw"))
+            {
+                normalizedTime = nextInfo.normalizedTime;
+                return true;
+            }
+        }
+
+        AnimatorStateInfo currentInfo = m_stealthAnimator.GetCurrentAnimatorStateInfo(0);
+        if (currentInfo.IsName("throw"))
+        {
+            normalizedTime = currentInfo.normalizedTime;
+            return true;
+        }
+
+        return false;
+    }
+
     // 時間切れでプレイヤーに気づき、1発投擲したあとにその場でドロンと消える
     public void TriggerDetectedThrowAndVanish(float staggerDelay, float postThrowDelay, Action onCompleted)
     {
@@ -613,6 +717,8 @@ public class MiniGhostEnemy : SplineMoveEnemy
             return;
         }
 
+        m_stealthFixedIdleFlag = false;
+        m_stealthCatchBallModeFlag = false;
         m_stealthDetectedFlag = true;
         m_stealthAllowHitFlag = false;
         m_keepBulletsOnDyingFlag = true;
