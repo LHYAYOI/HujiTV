@@ -108,17 +108,18 @@ namespace YasudaHaruto.BookValidation
                 while (m_bookController.IsBusy)
                     yield return null;
 
-            int turnSamples = 2;
+            float turnSeconds = .38f;
             while (CanContinueTabNavigation && !m_bookController.FlipView.TurnLocked && !m_bookController.IsClosed &&
                 m_bookController.CurrentSpread != targetSpread)
             {
-                int next = m_bookController.CurrentSpread + (targetSpread > m_bookController.CurrentSpread ? 1 : -1);
-                m_bookController.ShowTabStep(next, turnSamples);
-                turnSamples = Mathf.Min(turnSamples + 1, 6);
+                int current = m_bookController.CurrentSpread;
+                int next = current + (targetSpread > current ? 1 : -1);
+                m_bookController.ShowTabStep(next, turnSeconds);
                 while (m_bookController.IsBusy)
                     yield return null;
                 if (m_bookController.CurrentSpread != next)
                     break;
+                turnSeconds = Mathf.Max(.24f, turnSeconds - .035f);
             }
             m_turningToTab = false;
             m_tabNavigation = null;
@@ -183,6 +184,7 @@ namespace YasudaHaruto.BookValidation
                 Debug.LogError("BookGameController : " + exception.Message, this);
                 return false;
             }
+            m_presentedGuideMask = 0;
             m_canEdit = canEdit;
 
             m_bookController.SpreadShown += OnSpreadShown;
@@ -267,6 +269,46 @@ namespace YasudaHaruto.BookValidation
 
 
 
+
+        private int m_presentedGuideMask;
+
+        internal void PresentNextGuide(GuideResultCatalog catalog, int received, IReadOnlyList<byte> order)
+        {
+            if ((received & ~m_presentedGuideMask) == 0 || !m_initialized || m_turningToTab ||
+                m_editing || !BookView.IsReady) return;
+            foreach (byte pageId in order)
+            {
+                if ((m_presentedGuideMask & (1 << (pageId - 20))) != 0) continue;
+                var entry = Array.Find(catalog.Entries, item => item.complete.PageId == pageId);
+                if (entry == null) continue;
+                var guides = m_inventory.Contains(entry.complete.PageId) ? m_inventory : m_otherCatalog;
+                if (guides == null) return;
+                int index = 0;
+                while (index < guides.Pages.Count && guides.Pages[index].Data != entry.hidden) index++;
+                if (index == guides.Pages.Count) return;
+                var candidate = guides.Replace(index, entry.complete);
+                EndCurrentInteraction();
+                m_editing = true;
+                m_captureCandidate = candidate;
+                if (!BookView.TryApplyInventory(guides.BuildVisualPages(candidate), index + 1, false, success =>
+                {
+                    if (success)
+                    {
+                        guides.Commit(candidate);
+                        if (guides != m_inventory) { m_otherCatalog = m_inventory; m_inventory = guides; }
+                        m_presentedGuideMask |= entry.Bit;
+                    }
+                    m_captureCandidate = null;
+                    m_editing = false;
+                }, openAtTarget: true))
+                {
+                    m_captureCandidate = null;
+                    m_editing = false;
+                    ActivateSpread(BookView.CurrentSpread);
+                }
+                return;
+            }
+        }
 
         public PAGE_ADD_RESULT RequestAdd(PageData data, bool present = true)
         {

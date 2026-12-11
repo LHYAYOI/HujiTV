@@ -252,7 +252,7 @@ namespace YasudaHaruto.BookValidation
                 {
                     var image = new GameObject("Page Illustration", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
                     var illustrations = page.LeftVisualData.Images;
-                    var sprite = illustrations != null && illustrations.Count > 0 ? illustrations[0]?.Sprite : null;
+                    var sprite = page.TabIllustration ? page.TabIllustration : illustrations != null && illustrations.Count > 0 ? illustrations[0]?.Sprite : null;
                     if (sprite != null)
                     {
                         // The guide illustrations occupy the center of the printed page art.

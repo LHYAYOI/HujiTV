@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -11,6 +12,10 @@ namespace YasudaHaruto.RollerCoaster
         [SerializeField] private SplineController2 m_landingTrack;
         [SerializeField] private GameObject m_ridePresentation;
         [SerializeField] private bool m_seamlessEntry;
+        [SerializeField, Tooltip("踊り場の走行区間に重なる、別の部屋の背景物")]
+        private GameObject[] m_overlappingScenery;
+        private readonly List<GameObject> m_hiddenScenery = new List<GameObject>();
+        private bool m_onLandingRoute;
 
         [Header("蜘蛛の部屋への出口")]
         [SerializeField] private SplineContainer m_exitTunnelPrefab;
@@ -52,7 +57,36 @@ namespace YasudaHaruto.RollerCoaster
             m_transferSun = null;
         }
 
-        private void OnDisable() => RestoreSun();
+        private void LateUpdate()
+        {
+            if (m_overlappingScenery == null || m_overlappingScenery.Length == 0) return;
+            var spline = m_ride.Cart.CurrentSpline;
+            bool onRoute = m_landingTrack.gameObject.activeInHierarchy && spline &&
+                spline.transform.IsChildOf(m_landingRoom);
+            if (onRoute == m_onLandingRoute) return;
+            if (!onRoute) { RestoreScenery(); return; }
+            m_onLandingRoute = true;
+            foreach (var scenery in m_overlappingScenery)
+            {
+                if (!scenery || !scenery.activeSelf) continue;
+                m_hiddenScenery.Add(scenery);
+                scenery.SetActive(false);
+            }
+        }
+
+        private void RestoreScenery()
+        {
+            foreach (var scenery in m_hiddenScenery)
+                if (scenery) scenery.SetActive(true);
+            m_hiddenScenery.Clear();
+            m_onLandingRoute = false;
+        }
+
+        private void OnDisable()
+        {
+            RestoreScenery();
+            RestoreSun();
+        }
 
         private void Awake()
         {

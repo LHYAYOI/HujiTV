@@ -62,6 +62,13 @@ namespace YasudaHaruto.BookValidation
         public bool Contains(byte pageId) => m_pages.Exists(page => page.Data.PageId == pageId);
 
 
+        public List<PageInstance> Replace(int index, PageData data)
+        {
+            var candidate = new List<PageInstance>(m_pages);
+            candidate[index] = m_factory.Create(data);
+            return candidate;
+        }
+
         public List<PageInstance> Add(PageData data, out PageInstance added)
         {
             added = m_factory.Create(data);

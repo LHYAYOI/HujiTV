@@ -33,7 +33,9 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private PageDatabase m_pageDatabase;
         private BookNetworkClient m_networkClient;
         private bool? m_pendingCastSelection;
+        private byte m_selectionMagicId;
         private bool m_isReloadingSession;
+        private GuideResultCatalog m_resultCatalog;
 
         public BookGameController GameController => m_gameController;
 
@@ -68,6 +70,11 @@ namespace YasudaHaruto.BookValidation
             bool training = networkClient != null && networkClient.LessonStep != 0;
             var lesson = training ? Tutorial.RideLesson.Load() : null;
             var initialPages = m_pageDatabase.GetInitialPages();
+            if (m_showPageTabs && !training)
+            {
+                m_resultCatalog = GuideResultCatalog.Load();
+                m_resultCatalog.PrepareHiddenPages(initialPages);
+            }
             PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
@@ -105,8 +112,10 @@ namespace YasudaHaruto.BookValidation
         {
             if (m_isReloadingSession)
                 return;
+            if (m_resultCatalog && m_networkClient && m_networkClient.RevealedGuideMask != 0)
+                m_gameController.PresentNextGuide(m_resultCatalog, m_networkClient.RevealedGuideMask, m_networkClient.GuideOrder);
             if (m_pendingCastSelection.HasValue && m_networkClient != null &&
-                m_networkClient.SendCastSelection(m_pendingCastSelection.Value))
+                m_networkClient.SendCastSelection(m_pendingCastSelection.Value, m_selectionMagicId))
                 m_pendingCastSelection = null;
         }
 
@@ -115,8 +124,9 @@ namespace YasudaHaruto.BookValidation
 
         private void OnCastSelectionChanged(bool active)
         {
+            m_selectionMagicId = m_gameController.CurrentPage?.Data?.Action?.MagicData?.MagicId ?? 0;
             m_pendingCastSelection = active;
-            if (m_networkClient != null && m_networkClient.SendCastSelection(active))
+            if (m_networkClient != null && m_networkClient.SendCastSelection(active, m_selectionMagicId))
                 m_pendingCastSelection = null;
         }
 

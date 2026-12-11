@@ -1,0 +1,104 @@
+using System.Collections;
+using System.Collections.Generic;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.Splines;
+
+namespace YasudaHaruto
+{
+    public sealed class GuideReturnRide : MonoBehaviour
+    {
+        private const float SecondsPerGuide = GuideResultPaper.RevealSeconds + GuideResultPaper.FlightSeconds;
+        private CartController m_cart;
+        private SplineContainer m_route;
+        private SplineContainer m_bedroom;
+        private float m_length;
+        private float m_cruiseSpeed;
+        private bool m_readyToPark;
+        public bool HasArrived { get; private set; }
+
+        public void Begin(CartController cart, SplineContainer bedroom)
+        {
+            m_cart = cart;
+            m_bedroom = bedroom;
+            var catalog = GuideResultCatalog.Load();
+            var defeated = new List<GuideResultCatalog.Entry>();
+            foreach (var species in EncounterDefeatRecord.DefeatOrder)
+            {
+                var entry = System.Array.Find(catalog.Entries, item => item.species == species);
+                if (entry != null) defeated.Add(entry);
+            }
+
+            var tunnel = new GameObject("帰還トンネル");
+            tunnel.transform.SetParent(transform, true);
+            m_route = tunnel.AddComponent<SplineContainer>();
+            var start = cart.transform.position;
+            var end = (Vector3)bedroom.EvaluatePosition(0f);
+            var forward = cart.transform.forward;
+            var arrival = ((Vector3)bedroom.EvaluateTangent(0f)).normalized;
+            var approach = end - arrival * 24f;
+            var first = start + forward * 24f;
+            var middle = (first + approach) * .5f;
+            middle.y = Mathf.Min(start.y, end.y) - 9f;
+            var points = new[] { start, start + forward * 6f, first, middle, approach,
+                end - arrival * 6f, end };
+            var spline = new Spline();
+            foreach (var point in points) spline.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
+            m_route.Spline = spline;
+            m_length = m_route.CalculateLength();
+            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length);
+            CameraManager.Instance?.SwitchCamera("FPSCamera");
+            cart.SetSpline(m_route, 0f, false, true);
+            m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
+            cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
+            StartCoroutine(ShowResults(defeated));
+        }
+
+        private IEnumerator ShowResults(List<GuideResultCatalog.Entry> entries)
+        {
+            yield return new WaitForSeconds(2.5f);
+            var canvas = new GameObject("リザルトの見開き", typeof(RectTransform)).AddComponent<Canvas>();
+            canvas.transform.SetParent(transform, false);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            var camera = Camera.main;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = camera.nearClipPlane + .2f;
+            canvas.sortingOrder = 20;
+            var papers = new List<GuideResultPaper>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var paper = new GameObject(entries[i].complete.name, typeof(RectTransform)).AddComponent<GuideResultPaper>();
+                paper.transform.SetParent(canvas.transform, false);
+                paper.Initialize(camera, m_cart.transform, (RectTransform)canvas.transform, entries[i], i, entries.Count);
+                papers.Add(paper);
+            }
+            yield return new WaitForSeconds(.85f);
+            foreach (var paper in papers) yield return paper.Reveal();
+            yield return new WaitForSeconds(.8f);
+            for (int i = 0; i < papers.Count; i++)
+            {
+                yield return papers[i].FlyToCart(entries[i].complete.PageId);
+            }
+            Destroy(canvas.gameObject);
+            m_readyToPark = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (!m_route || HasArrived) return;
+            float remaining = m_length - m_cart.SplineOffset;
+            if (remaining <= .03f && m_readyToPark)
+            {
+                m_cart.SetSpeed(0f);
+                m_cart.SetSpline(m_bedroom, 0f, false, true);
+                HasArrived = true;
+                return;
+            }
+            float dt = Mathf.Max(Time.deltaTime, .001f);
+            float limit = Mathf.Max(0f, remaining - (m_readyToPark ? 0f : 4f));
+            float speed = Mathf.MoveTowards(m_cart.Speed, m_cruiseSpeed, 2.5f * dt);
+            m_cart.SetSpeed(Mathf.Min(speed, Mathf.Sqrt(5f * limit), limit / dt));
+        }
+    }
+}
+

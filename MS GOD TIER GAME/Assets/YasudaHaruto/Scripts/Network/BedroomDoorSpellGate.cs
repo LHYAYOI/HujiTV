@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace YasudaHaruto
 {
@@ -7,52 +6,21 @@ namespace YasudaHaruto
     {
         [SerializeField, Min(1f)] private float m_stopDistance = 4f;
         [SerializeField, Min(0.1f)] private float m_departureSeconds = 0.55f;
-        private DoorAutoOpen m_door;
-        private CartController m_cart;
+        [SerializeField] private DoorAutoOpen m_door;
+        [SerializeField] private SplineController2 m_hallway;
+        [SerializeField] private CartController m_cart;
         private GimmickSplineStop m_stop;
         private TargetableObject m_target;
         private bool m_waiting;
         private bool m_checkedStart;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register()
+        private void Start()
         {
-            SceneManager.sceneLoaded -= Install;
-            SceneManager.sceneLoaded += Install;
-        }
-
-        private static void Install(Scene scene, LoadSceneMode mode)
-        {
-            if (scene.path != "Assets/YasudaHaruto/Scenes/Yasuda_GameScene.unity")
-                return;
-
-            DoorAutoOpen door = null;
-            CartController cart = null;
-            foreach (var root in scene.GetRootGameObjects())
-            {
-                if (door == null)
-                    door = root.GetComponentInChildren<DoorAutoOpen>();
-                if (cart == null)
-                    cart = root.GetComponentInChildren<CartController>();
-            }
-
-            var mesh = door != null ? door.GetComponentInChildren<MeshRenderer>() : null;
-            var prefab = Resources.Load<GameObject>("BedroomDoorSpellGate");
-            if (mesh == null || cart == null || prefab == null)
-            {
-                Debug.LogError("Bedroom door gate: missing door, cart or target prefab.");
-                return;
-            }
-
-            var targetObject = Instantiate(prefab, mesh.bounds.center, Quaternion.identity);
-            SceneManager.MoveGameObjectToScene(targetObject, scene);
-            var gate = targetObject.GetComponent<BedroomDoorSpellGate>();
-            gate.m_door = door;
-            gate.m_cart = cart;
-            gate.GetComponent<BoxCollider>().enabled = false;
-            gate.m_stop = gate.GetComponent<GimmickSplineStop>();
-            gate.m_target = gate.GetComponent<TargetableObject>();
-            door.enabled = false;
+            transform.position = m_door.GetComponentInChildren<MeshRenderer>().bounds.center;
+            GetComponent<BoxCollider>().enabled = false;
+            m_stop = GetComponent<GimmickSplineStop>();
+            m_target = GetComponent<TargetableObject>();
+            m_door.enabled = false;
         }
 
         private void LateUpdate()
@@ -67,7 +35,8 @@ namespace YasudaHaruto
             if (!m_checkedStart)
             {
                 m_checkedStart = true;
-                if (offset.sqrMagnitude <= m_stopDistance * m_stopDistance)
+                if (m_cart.CurrentSpline == m_hallway.Spline &&
+                    offset.sqrMagnitude <= m_stopDistance * m_stopDistance)
                 {
                     m_door.enabled = true;
                     m_door.Open();

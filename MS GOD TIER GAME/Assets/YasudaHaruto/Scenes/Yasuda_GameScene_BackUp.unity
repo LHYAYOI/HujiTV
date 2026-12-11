@@ -7229,11 +7229,14 @@ MonoBehaviour:
   m_rooms: {fileID: 184349030}
   m_stop: {fileID: 1282778720}
   m_switchPoint: {fileID: 12098859}
+  m_openMagic: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
   m_routes:
   - m_position: {x: 2.19, y: 1.05, z: -90.05}
     m_toSpline: {fileID: 1976810795}
     m_openDoors: {fileID: 627623543}
     m_hinge: {fileID: 459702287}
+    m_frame: {fileID: 3334941183121694651}
+    m_roomDoorAnimator: {fileID: 1558330254}
     m_target: {fileID: 2934180000}
     m_objects:
     - {fileID: 543450652447246617}
@@ -7244,6 +7247,8 @@ MonoBehaviour:
     m_toSpline: {fileID: 750375029}
     m_openDoors: {fileID: 534032576}
     m_hinge: {fileID: 1972267679}
+    m_frame: {fileID: 3350339055348626735}
+    m_roomDoorAnimator: {fileID: 1315364644}
     m_target: {fileID: 2934180001}
     m_objects:
     - {fileID: 725372873}
@@ -7253,6 +7258,8 @@ MonoBehaviour:
     m_toSpline: {fileID: 610823757}
     m_openDoors: {fileID: 1672001401}
     m_hinge: {fileID: 935644056}
+    m_frame: {fileID: 1565428697984331906}
+    m_roomDoorAnimator: {fileID: 1574132868}
     m_target: {fileID: 2934180002}
     m_objects:
     - {fileID: 2934172011}
@@ -8555,37 +8562,37 @@ MonoBehaviour:
         y: -8.32
         z: -141.35
       TangentIn:
-        x: -0
-        y: -0
-        z: -0.14998884
+        x: 0
+        y: 0
+        z: -0.72
       TangentOut:
         x: 0
         y: 0
-        z: 0.14998884
+        z: 0.72
       Rotation:
         value:
-          x: -0.027355157
-          y: 0.9708829
-          z: -0.19531532
-          w: -0.13597831
+          x: 0
+          y: 1
+          z: 0
+          w: 0
     - Position:
-        x: -5.3
-        y: -8.900001
-        z: -142.68
+        x: -4.92
+        y: -8.32
+        z: -143.6
       TangentIn:
-        x: -0
-        y: -0
-        z: -0.49117753
+        x: 0
+        y: 0
+        z: -0.72
       TangentOut:
         x: 0
         y: 0
-        z: 0.65030056
+        z: 0.72
       Rotation:
         value:
-          x: 0.019685965
-          y: 0.89859873
-          z: -0.20759793
-          w: -0.3860518
+          x: 0
+          y: 1
+          z: 0
+          w: 0
     - Position:
         x: -7.816581
         y: -9.505962
@@ -10528,7 +10535,7 @@ MonoBehaviour:
   travelDistance: 150
   inkSeconds: 5
   rideSpeed: 2.4
-  secondPhase: {fileID: 7118505801234996923, guid: 5b82b4373b4a5954c85e7020407c505f, type: 3}
+  secondPhase: {fileID: 2934193021}
   onCleared:
     m_PersistentCalls:
       m_Calls: []
@@ -20091,6 +20098,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 184349030}
     m_Modifications:
     - target: {fileID: 2195333936272262634, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
+      propertyPath: m_exitStairs
+      value: 
+      objectReference: {fileID: 417466451}
+    - target: {fileID: 2195333936272262634, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
       propertyPath: m_cart
       value: 
       objectReference: {fileID: 540407830}
@@ -24350,7 +24361,7 @@ Transform:
   m_GameObject: {fileID: 935644055}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0.486249, y: 0, z: 0.11314}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -60041,7 +60052,7 @@ Transform:
   m_GameObject: {fileID: 881941733053530591}
   serializedVersion: 2
   m_LocalRotation: {x: -0.000000037748947, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -12.982557, y: 2.0132241, z: 2.369323}
+  m_LocalPosition: {x: -13.468806, y: 2.0132241, z: 2.256183}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -61588,6 +61599,63 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!1001 &701801001
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 166122347, guid: 8d1442f63c8444e8beeb7ffe45054ade, type: 3}
+      propertyPath: m_door
+      value:
+      objectReference: {fileID: 1178507306}
+    - target: {fileID: 166122347, guid: 8d1442f63c8444e8beeb7ffe45054ade, type: 3}
+      propertyPath: m_cart
+      value:
+      objectReference: {fileID: 540407830}
+    - target: {fileID: 166122347, guid: 8d1442f63c8444e8beeb7ffe45054ade, type: 3}
+      propertyPath: m_hallway
+      value:
+      objectReference: {fileID: 2019704239}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 8d1442f63c8444e8beeb7ffe45054ade, type: 3}
+--- !u!1001 &2934193020
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_target
+      value: 
+      objectReference: {fileID: 540407834}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+--- !u!114 &2934193021 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+  m_PrefabInstance: {fileID: 2934193020}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29e17b63d2ba9114995869bbee9ca835, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PoltergeistController
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -61619,3 +61687,5 @@ SceneRoots:
   - {fileID: 922654321}
   - {fileID: 243473559}
   - {fileID: 450721174}
+  - {fileID: 701801001}
+  - {fileID: 2934193020}

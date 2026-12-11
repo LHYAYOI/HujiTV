@@ -39,6 +39,9 @@ public class PageData : ScriptableObject
     [SerializeField] private BookPageData m_rightVisualData;
 
 
+    [SerializeField] private Sprite m_tabIllustration;
+    public Sprite TabIllustration => m_tabIllustration;
+
     public byte PageId => m_pageId;
 
     public PAGE_INSERT_TYPE InsertType => m_insertType;

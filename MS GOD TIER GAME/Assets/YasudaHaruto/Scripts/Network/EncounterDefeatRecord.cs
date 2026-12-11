@@ -4,13 +4,14 @@ using UnityEngine;
 namespace YasudaHaruto
 {
     // Stable gameplay identities. The reward screen can map each species to its illustration.
-    public enum ENCOUNTER_SPECIES { MINI_GHOST, CHARGING_SWARM, MAESTRO, SPIDER }
+    public enum ENCOUNTER_SPECIES { MINI_GHOST, CHARGING_SWARM, MAESTRO, SPIDER, WALL, POLTERGEIST }
 
     /// <summary>上画面の1プレイ分の撃破記録。結果シーンからも参照できる。</summary>
     [RequireComponent(typeof(BattleManager))]
     public sealed class EncounterDefeatRecord : MonoBehaviour
     {
-        private static readonly HashSet<ENCOUNTER_SPECIES> s_defeated = new();
+        private static readonly List<ENCOUNTER_SPECIES> s_defeated = new();
+        public static IReadOnlyList<ENCOUNTER_SPECIES> DefeatOrder => s_defeated;
         private BattleManager m_battles;
 
         public static bool WasDefeated(ENCOUNTER_SPECIES species) => s_defeated.Contains(species);
@@ -64,8 +65,9 @@ namespace YasudaHaruto
 
         internal static void Record(ENCOUNTER_SPECIES species)
         {
-            if (s_defeated.Add(species))
-                Debug.Log($"Encounter defeated: {species}");
+            if (s_defeated.Contains(species)) return;
+            s_defeated.Add(species);
+            Debug.Log($"Encounter defeated: {species}");
         }
     }
 }

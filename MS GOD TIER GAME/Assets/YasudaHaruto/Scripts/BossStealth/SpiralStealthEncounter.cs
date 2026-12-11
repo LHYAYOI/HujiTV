@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
+using Unity.Cinemachine;
 using UnityEngine.Splines;
 
 namespace YasudaHaruto
@@ -10,15 +11,22 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController cart;
         [SerializeField] private SplineContainer descent;
+        [SerializeField] private Transform bedroomReturnRail;
         [SerializeField] private SplineController2 approach;
         [SerializeField] private Light lantern;
         [SerializeField] private Shader shaftFogShader;
         [SerializeField] private Mesh stairWallSeam;
         [SerializeField] private SpiralPortrait portrait;
         [SerializeField] private MagicData lightSpell, extinguishSpell;
+        [SerializeField, Min(.1f), InspectorName("通常の消灯時間（秒）"),
+         Tooltip("消す魔法でワゴンが止まってから、自動点灯・発進するまでの時間")]
+        private float m_darkSeconds = 4f;
+        [SerializeField, Min(0f), InspectorName("通過まで消灯を延長する接近猶予（秒）"),
+         Tooltip("ボスが乗客の高さに来る何秒前から、消す魔法を通過まで有効にするか。見回し中の消灯も対象")]
+        private float m_safeLeadSeconds = 3f;
         [SerializeField] private AudioSource warning;
         [SerializeField] private GameObject fallingDust;
-        [SerializeField, Min(1f), Tooltip("点灯してワゴンが実際に進む距離（m）")] private float travelDistance = 150f;
+        [SerializeField, Min(1f), Tooltip("下降用に確保する階段の最低距離（m）")] private float travelDistance = 150f;
         [SerializeField, Min(.1f), Tooltip("両方の本でインクが消えるまでの秒数")] private float inkSeconds = 5f;
         [SerializeField, Min(.1f)] private float rideSpeed = 2.4f;
         [SerializeField] private PoltergeistController secondPhase;
@@ -33,7 +41,18 @@ namespace YasudaHaruto
         private float approachLength;
         private SpiralPortraitPatrol m_patrol;
         private SpiralStealthLighting m_lighting;
+        private SpiralStairRoute m_route;
+        private StateMachine m_bossStates;
+        private CinemachineCameraOffset m_battleLean;
+        private bool m_battle, m_landing;
+        private float m_arrivalSpeed;
+        private float m_defeatedAt;
+        private GameObject m_arrivalLook;
         private bool m_lit;
+        private float m_darkRemaining;
+        private bool m_holdForPass;
+        private float m_landingEnd;
+        private bool m_onLandingApproach;
 
         private void Start()
         {
@@ -60,6 +79,11 @@ namespace YasudaHaruto
         private void LateUpdate()
         {
             if (IsCleared) return;
+            if (m_battle)
+            {
+                if (cart.CurrentSpline == descent) AdvanceBattle();
+                return;
+            }
             if (server != BookNetworkServer.Instance)
             {
                 if (server) server.CastMagicReceived -= OnCast;
@@ -95,45 +119,72 @@ namespace YasudaHaruto
             }
             DistanceTravelled += Vector3.Distance(previousPosition, cart.transform.position);
             previousPosition = cart.transform.position;
-            if (DistanceTravelled >= travelDistance)
+            bool wasIntroduction = m_patrol.IsIntroduction;
+            if (!m_lit)
+            {
+                m_darkRemaining -= Time.deltaTime;
+                if (m_holdForPass && m_patrol.HasPassed) m_holdForPass = false;
+                if (!m_holdForPass && m_darkRemaining <= 0f) SetLit(true);
+            }
+            if (m_onLandingApproach)
+            {
+                m_onLandingApproach = cart.SplineOffset < m_landingEnd - .01f;
+                SetLit(m_lit);
+            }
+            var reaction = m_onLandingApproach ? SpiralPortraitPatrol.Reaction.NONE
+                : m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, m_lit, Time.deltaTime);
+            if (reaction == SpiralPortraitPatrol.Reaction.DISCOVERED)
+            {
+                portrait.StartRampage();
+                view.Shake(fallingDust);
+                if (!TryGetComponent<BookDrippingInk>(out var ink)) ink = gameObject.AddComponent<BookDrippingInk>();
+                ink.Show(inkSeconds);
+                if (server) server.SendTemporaryInk(inkSeconds);
+                m_lighting.ShowDamage();
+            }
+            if (m_patrol.IsComplete)
             {
                 StartCoroutine(HandOff());
                 return;
             }
-            bool wasIntroduction = m_patrol.IsIntroduction;
-            var reaction = m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, m_lit, Time.deltaTime);
-            if (reaction != SpiralPortraitPatrol.Reaction.NONE)
-            {
-                portrait.StartRampage();
-                view.Shake(fallingDust);
-                if (reaction == SpiralPortraitPatrol.Reaction.DISCOVERED)
-                {
-                    if (!TryGetComponent<BookDrippingInk>(out var ink)) ink = gameObject.AddComponent<BookDrippingInk>();
-                    ink.Show(inkSeconds);
-                    if (server) server.SendTemporaryInk(inkSeconds);
-                    m_lighting.ShowDamage();
-                }
-            }
-            if (wasIntroduction && !m_patrol.IsIntroduction) SetLit(m_lit);
+            if (wasIntroduction != m_patrol.IsIntroduction) SetLit(m_lit);
             m_lighting.UpdateFeedback(m_lit, m_patrol.WarningWeight, Time.deltaTime);
             Vector3 focus = portrait.ShaftCenter;
             focus.y = m_patrol.PatrolAltitude(cart.transform.position.y + 1.45f);
-            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.IsIntroduction, false);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, false);
         }
 
+        public void AlignEntrance(SplineContainer exit)
+        {
+            Vector3 heading = Vector3.ProjectOnPlane((Vector3)exit.EvaluateTangent(1f), Vector3.up);
+            Vector3 entryHeading = Vector3.ProjectOnPlane((Vector3)descent.EvaluateTangent(0f), Vector3.up);
+            var stairs = descent.transform.parent;
+            // The wall-room hallway already supplies the two opening leaves.
+            var stairDoor = stairs.Find("door15");
+            if (stairDoor) stairDoor.gameObject.SetActive(false);
+            stairs.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(entryHeading, heading, Vector3.up), Vector3.up) * stairs.rotation;
+            stairs.position += (Vector3)exit.EvaluatePosition(1f) - (Vector3)descent.EvaluatePosition(0f);
+        }
         [ContextMenu("Play Mode / 階段上から開始")]
         public void Enter() => BeginDescent(0f);
 
         private void BeginDescent(float startOffset)
         {
-            if (!Application.isPlaying || IsRunning || IsCleared) return;
-            SpiralStairRoute.Extend(descent, startOffset + travelDistance, stairWallSeam);
+            if (!Application.isPlaying || IsRunning || m_battle || IsCleared) return;
+            if (!portrait.TryGetComponent(out m_patrol))
+                m_patrol = portrait.gameObject.AddComponent<SpiralPortraitPatrol>();
+            float routeLength = Mathf.Max(travelDistance, rideSpeed * m_patrol.MaximumRideSeconds);
+            m_route = new SpiralStairRoute(descent, stairWallSeam);
+            m_route.SetMiddleEnd(startOffset + routeLength + 18f);
+            // 平場の縁にある2番目のノットより少し手前で停車する。
+            float landingLength = Vector3.Distance(descent.transform.TransformPoint(descent.Spline[0].Position),
+                descent.transform.TransformPoint(descent.Spline[1].Position));
+            m_landingEnd = Mathf.Max(0f, landingLength - .3f);
+            m_onLandingApproach = startOffset < m_landingEnd - .01f;
             cart.SetSpline(descent, startOffset, false, true);
             previousPosition = cart.transform.position;
             IsRunning = true;
             portrait.gameObject.SetActive(true);
-            if (!portrait.TryGetComponent(out m_patrol))
-                m_patrol = portrait.gameObject.AddComponent<SpiralPortraitPatrol>();
             m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * 1.45f);
             view = gameObject.AddComponent<SpiralStealthView>();
             view.Begin(shaftFogShader);
@@ -141,50 +192,117 @@ namespace YasudaHaruto
             m_lighting.Begin(damageScreen, lantern);
             var focus = portrait.ShaftCenter;
             focus.y = m_patrol.PatrolAltitude(previousPosition.y + 1.45f);
-            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.IsIntroduction, true);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, true);
             SetLit(true);
         }
 
         private IEnumerator HandOff()
         {
             IsRunning = false;
-            IsCleared = true;
-            cart.SetSpeed(0f);
+            m_battle = true;
+            cart.SetSpeed(rideSpeed);
             lantern.enabled = false;
             m_lighting.enabled = false;
-            Vector3 focus = portrait.transform.position;
-            focus.y = cart.transform.position.y + 1.5f;
             portrait.gameObject.SetActive(false);
-            var look = Quaternion.LookRotation(Vector3.ProjectOnPlane(focus - cart.transform.position, Vector3.up));
             if (!RoutineRunner.instance) RoutineRunner.instance = gameObject.AddComponent<RoutineRunner>();
-            // StateMachine.Start が各ステートを初期化してから Encounter を開始する。
-            var boss = Instantiate(secondPhase, focus, look);
-            boss.enabled = false;
+            var boss = secondPhase;
+            m_bossStates = boss.GetComponent<StateMachine>();
+            PositionBattleBoss();
             boss.gameObject.SetActive(true);
             view.enabled = false;
             if (CameraManager.Instance)
             {
                 CameraManager.Instance.SwitchCamera("BattleCamera");
+                CameraManager.Instance.DollyCamera(.8f, 65f, 0f);
+                var battleCamera = CameraManager.Instance.GetCurrentCamera().GetCamera();
+                if (battleCamera) m_battleLean = battleCamera.gameObject.AddComponent<CinemachineCameraOffset>();
                 CameraManager.Instance.RegisterLookTarget(boss.gameObject);
                 CameraManager.Instance.SetLookTarget(1f);
             }
             yield return null;
-            boss.enabled = true;
+            boss.ChangeState("Encounter");
+        }
+
+        private void PositionBattleBoss()
+        {
+            Vector3 seat = cart.transform.position;
+            Vector3 inward = Vector3.ProjectOnPlane(portrait.ShaftCenter - seat, Vector3.up).normalized;
+            // Keep the animated frames in the shaft, facing the rider throughout each revolution.
+            secondPhase.transform.SetPositionAndRotation(seat + inward * 10f + Vector3.up * 2f,
+                Quaternion.LookRotation(inward));
+        }
+
+        private void AdvanceBattle()
+        {
+            if (m_battleLean)
+                m_battleLean.Offset = Vector3.MoveTowards(m_battleLean.Offset, m_landing ? Vector3.zero :
+                    new Vector3(0f, .12f, .65f), Time.deltaTime);
+            if (!m_arrivalLook) PositionBattleBoss();
+            if (!m_landing)
+            {
+                if (!(m_bossStates.GetCurrentState() is Death))
+                {
+                    m_route.SetMiddleEnd(cart.SplineOffset + 8f);
+                    return;
+                }
+                EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.POLTERGEIST);
+                m_landing = true;
+                m_defeatedAt = Time.time;
+                m_route.SetMiddleEnd(cart.SplineOffset + 1f);
+                m_arrivalSpeed = Mathf.Max(rideSpeed, (descent.CalculateLength() - cart.SplineOffset) / 6f);
+            }
+
+            if (!m_arrivalLook && Time.time - m_defeatedAt >= 3f && CameraManager.Instance)
+            {
+                m_arrivalLook = new GameObject("Look down the last stairs");
+                m_arrivalLook.transform.SetParent(cart.transform, false);
+                m_arrivalLook.transform.localPosition = new Vector3(0f, .8f, 6f);
+                CameraManager.Instance.RegisterLookTarget(m_arrivalLook);
+                CameraManager.Instance.SetLookTarget(1f);
+            }
+            float end = descent.CalculateLength();
+            float remaining = end - cart.SplineOffset;
+            if (remaining > .015f)
+            {
+                float speed = Mathf.MoveTowards(cart.Speed, m_arrivalSpeed, Time.deltaTime * 2f);
+                cart.SetSpeed(Mathf.Min(speed, Mathf.Sqrt(5f * remaining), remaining / Mathf.Max(.001f, Time.deltaTime)));
+                return;
+            }
+            cart.SetSpeed(0f);
+            cart.SetSpline(descent, end, false, true);
+            if (m_battleLean) Destroy(m_battleLean);
+            if (m_arrivalLook)
+            {
+                if (CameraManager.Instance) CameraManager.Instance.ResetCameraOrientation();
+                Destroy(m_arrivalLook);
+            }
+            m_battle = false;
+            IsCleared = true;
             onCleared.Invoke();
+            if (bedroomReturnRail)
+                gameObject.AddComponent<GuideReturnRide>().Begin(cart, bedroomReturnRail.GetComponent<SplineController2>().Spline);
         }
 
         private void OnCast(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION directionReceived)
         {
             if (!IsRunning || cart.CurrentSpline != descent) return;
             if (id == lightSpell.MagicId) SetLit(true);
-            else if (id == extinguishSpell.MagicId) SetLit(false);
+            else if (id == extinguishSpell.MagicId && m_lit)
+            {
+                m_darkRemaining = m_darkSeconds;
+                m_holdForPass = m_patrol.CanHideForThisPass(m_safeLeadSeconds);
+                SetLit(false);
+            }
         }
 
         private void SetLit(bool lit)
         {
             m_lit = lit;
             // 導入中も呪文で明暗を切り替えられる。退避開始時に最後の灯りの状態で発進する。
-            cart.SetSpeed(lit && !m_patrol.IsIntroduction ? rideSpeed : 0f);
+            float speed = m_patrol.IsIntroduction ? 0f : rideSpeed;
+            if (m_onLandingApproach)
+                speed = Mathf.Min(rideSpeed, (m_landingEnd - cart.SplineOffset) / Mathf.Max(.001f, Time.deltaTime));
+            cart.SetSpeed(lit ? speed : 0f);
         }
     }
 }
