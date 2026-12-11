@@ -8381,6 +8381,11 @@ MonoBehaviour:
   m_faceCameraAfterOpening: 1
   m_waveHeight: 0.05
   m_arrivalHoldDuration: 0.45
+  m_useHorizontalSuction: 0
+  m_pickupCamera: {fileID: 0}
+  m_suctionViewportHeight: 0.3
+  m_extraDropDistance: 0
+  m_minimumPaperViewportHeight: 0
 --- !u!1 &727763954 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6362957621724478253, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
@@ -11237,7 +11242,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 2019704239}
+      objectReference: {fileID: 1846558912}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -14946,7 +14951,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8158479922000696081, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: near clip plane
-      value: 0.01
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: 8158479922000696081, guid: 4487dfc90121ce04c8da989321422093, type: 3}
       propertyPath: m_CullingMask.m_Bits

@@ -198,6 +198,9 @@ public class StealthBattleController : MonoBehaviour
     private CinemachineCamera m_zoomedCamera;
     private float m_zoomBaseFov;
     private bool m_hasZoomedCameraFlag;
+    private CinemachineCamera m_lastZoomedCamera;
+    private float m_lastZoomBaseFov;
+    private bool m_hasLastZoomBaseFovFlag;
     private bool m_allSpawnedFlag;
     private GameObject m_detectedLookTargetObject;
     private bool m_trackingDetectedLookTargetFlag;
@@ -780,6 +783,9 @@ public class StealthBattleController : MonoBehaviour
             m_zoomedCamera = activeCamera;
             m_zoomBaseFov = activeCamera.Lens.FieldOfView;
             m_hasZoomedCameraFlag = true;
+            m_lastZoomedCamera = activeCamera;
+            m_lastZoomBaseFov = m_zoomBaseFov;
+            m_hasLastZoomBaseFovFlag = true;
         }
 
         bool syncVignetteFlag = m_syncVignetteWithZoomFlag && m_stealthEdgeFx != null;
@@ -832,6 +838,9 @@ public class StealthBattleController : MonoBehaviour
             StopCoroutine(m_zoomCoroutine);
             m_zoomCoroutine = null;
         }
+
+        // シャンデリア着弾等の外部 CameraZoom コルーチンがステルス終了後の FOV を上書きしないよう停止する
+        StopExternalCameraZoom(targetCamera);
 
         if (syncVignetteFlag && m_vignetteCoroutine != null)
         {
@@ -900,6 +909,10 @@ public class StealthBattleController : MonoBehaviour
 
         if (targetCamera != null)
         {
+            if (clearTrackedCameraOnCompleteFlag)
+            {
+                StopExternalCameraZoom(targetCamera);
+            }
             targetCamera.Lens.FieldOfView = targetFov;
         }
 
@@ -921,11 +934,35 @@ public class StealthBattleController : MonoBehaviour
     {
         if (m_hasZoomedCameraFlag && m_zoomedCamera != null)
         {
+            StopExternalCameraZoom(m_zoomedCamera);
             m_zoomedCamera.Lens.FieldOfView = m_zoomBaseFov;
         }
 
         m_zoomedCamera = null;
         m_hasZoomedCameraFlag = false;
+    }
+
+    private void StopExternalCameraZoom(CinemachineCamera targetCamera)
+    {
+        if (targetCamera == null)
+        {
+            return;
+        }
+
+        CameraZoom cameraZoom = targetCamera.GetComponent<CameraZoom>();
+        if (cameraZoom == null)
+        {
+            return;
+        }
+
+        if (cameraZoom.isActiveAndEnabled)
+        {
+            cameraZoom.ChangeFOV(0f, targetCamera.Lens.FieldOfView);
+        }
+        else
+        {
+            cameraZoom.StopAllCoroutines();
+        }
     }
 
     private CinemachineCamera ResolveActiveStealthCamera()
@@ -1089,6 +1126,17 @@ public class StealthBattleController : MonoBehaviour
             CameraManager.Instance.RegisterLookTarget(null);
             CameraManager.Instance.SetLookTarget(0f);
             CameraManager.Instance.ResetCameraOrientation();
+
+            // 念のため FPSCamera 復帰後にも BattleCamera の外部 CameraZoom を止め、基準 FOV へ戻す
+            CinemachineCamera battleCamera = CameraManager.Instance.GetCameraByName("BattleCamera").GetCamera();
+            if (battleCamera != null && m_hasLastZoomBaseFovFlag && m_lastZoomedCamera == battleCamera)
+            {
+                StopExternalCameraZoom(battleCamera);
+                if (m_zoomCoroutine == null)
+                {
+                    battleCamera.Lens.FieldOfView = m_lastZoomBaseFov;
+                }
+            }
         }
 
         m_cameraResetCoroutine = null;
