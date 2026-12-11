@@ -49,6 +49,14 @@ public class SwarmGhost : MonoBehaviour
     [Header("モデル単位のマテリアルブレンド")]
     [SerializeField] private TeamToonMaterialBlend m_toonMaterialBlend;
 
+    [Header("定位置到着後のフヨフヨ浮遊設定")]
+    [SerializeField] private bool m_enableResidentHoverFlag = true;
+    [SerializeField] private float m_residentHoverAmplitudeY = 0.14f;
+    [SerializeField] private float m_residentHoverAmplitudeX = 0.06f;
+    [SerializeField] private float m_residentHoverSpeedMin = 1.4f;
+    [SerializeField] private float m_residentHoverSpeedMax = 2.4f;
+    [SerializeField] private float m_residentSettleTurnSpeed = 120f;
+
 
 
     private Transform m_target; // プレイヤーのTransformを保持する変数
@@ -77,6 +85,16 @@ public class SwarmGhost : MonoBehaviour
     private bool m_emergeMoveFlag = false; // 湧き出し移動中フラグ
 
     private bool m_disperseFlag = false; // 退散中フラグ
+
+    private bool m_residentHoverActiveFlag = false; // 定位置フヨフヨ浮遊中フラグ
+
+    private float m_residentHoverTime = 0f; // 浮遊経過時間
+
+    private float m_residentHoverPhase = 0f; // 浮遊位相オフセット
+
+    private float m_residentHoverSpeed = 1.8f; // 個体ごとの浮遊角速度
+
+    private Quaternion m_residentIdleFacingRotation = Quaternion.identity; // 定位置到着後の自然な向き
 
     private SwarmGhostManager m_swarmGhostManager;  // 群れお化けマネージャーの参照
 
@@ -111,8 +129,27 @@ public class SwarmGhost : MonoBehaviour
         //    StartCharge();
         //}
 
-        if (!m_isChargingFlag && !m_emergeMoveFlag && !m_disperseFlag)
+        if (!m_isChargingFlag && !m_emergeMoveFlag && !m_disperseFlag && !m_isDying)
         {
+            if (m_residentHoverActiveFlag)
+            {
+                m_residentHoverTime += Time.deltaTime;
+                // 到着直後の位置ワープ・カクツキを防ぐため 0→1 へ滑らかに浮遊振幅を立ち上げる
+                float hoverFadeIn = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(m_residentHoverTime / 0.65f));
+                float angle = m_residentHoverTime * m_residentHoverSpeed + m_residentHoverPhase;
+                float offsetY = Mathf.Sin(angle) * m_residentHoverAmplitudeY * hoverFadeIn;
+                float offsetX = Mathf.Cos(angle * 0.7f + m_residentHoverPhase) * m_residentHoverAmplitudeX * hoverFadeIn;
+                transform.position = m_initialPosition + new Vector3(offsetX, offsetY, 0f);
+
+                if (!m_turnToPlayerFlag)
+                {
+                    transform.rotation = Quaternion.RotateTowards(
+                        transform.rotation,
+                        m_residentIdleFacingRotation,
+                        m_residentSettleTurnSpeed * Time.deltaTime);
+                }
+            }
+
             if (m_turnToPlayerFlag)
             {
                 TurnToPlayer();
@@ -207,6 +244,8 @@ public class SwarmGhost : MonoBehaviour
             return;
         }
 
+        m_residentHoverActiveFlag = false;
+
         if (m_animator == null ||
             m_target == null ||
             m_chargeStates == null ||
@@ -257,6 +296,21 @@ public class SwarmGhost : MonoBehaviour
             onDestroyed?.Invoke();
             return;
         }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+        m_emergeMoveFlag = false;
+
+        if (m_disperseCoroutine != null)
+        {
+            StopCoroutine(m_disperseCoroutine);
+            m_disperseCoroutine = null;
+        }
+        m_disperseFlag = false;
+        m_residentHoverActiveFlag = false;
 
         if (target != null)
         {
@@ -340,10 +394,12 @@ public class SwarmGhost : MonoBehaviour
             yield break;
         }
 
+        int chargeStateIndex = -1;
         if (m_animator != null && m_chargeStates != null && m_chargeStates.Length > 0)
         {
-            int index = Random.Range(0, m_chargeStates.Length);
-            m_animator.CrossFadeInFixedTime($"Base Layer.{m_chargeStates[index]}", 0.3f, 0, 0f);
+            chargeStateIndex = Random.Range(0, m_chargeStates.Length);
+            m_animator.speed = m_defaultAnimatorSpeed;
+            m_animator.CrossFadeInFixedTime($"Base Layer.{m_chargeStates[chargeStateIndex]}", 0.3f, 0, 0f);
         }
 
         // ChargeRoutine と同じくアニメーションの再生を 0.5 秒待ってから直進する
@@ -396,6 +452,8 @@ public class SwarmGhost : MonoBehaviour
                 yield break;
             }
 
+            KeepChargeAnimationAlive(ref chargeStateIndex);
+
             Vector3 currentPosition = transform.position;
             Vector3 nextPosition = Vector3.MoveTowards(
                 currentPosition,
@@ -403,6 +461,195 @@ public class SwarmGhost : MonoBehaviour
                 moveSpeed * Time.deltaTime);
 
             transform.position = nextPosition;
+
+            if (!m_hasNotifiedTargetArrivalFlag &&
+                HasCrossedTarget(currentPosition, nextPosition, targetPosition, direction))
+            {
+                m_hasNotifiedTargetArrivalFlag = true;
+                onReachedTarget?.Invoke();
+            }
+
+            yield return null;
+        }
+
+        m_isChargingFlag = false;
+        m_chargeCoroutine = null;
+        onDestroyed?.Invoke();
+        Destroy(gameObject);
+    }
+
+    // 左右の廊下（視界外）から正面視界内へ大きく回り込んでプレイヤーへ突撃し、カメラ外でデストロイする
+    public void StartCurvedCorridorChargeAndDestroy(
+        Transform target,
+        Vector3 visibleConvergePoint,
+        float passDistanceOverride,
+        float moveSpeedOverride,
+        float startDelay,
+        System.Action onReachedTarget,
+        System.Action onDestroyed)
+    {
+        if (m_isDying || m_chargeCoroutine != null)
+        {
+            onDestroyed?.Invoke();
+            return;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+        m_emergeMoveFlag = false;
+
+        if (m_disperseCoroutine != null)
+        {
+            StopCoroutine(m_disperseCoroutine);
+            m_disperseCoroutine = null;
+        }
+        m_disperseFlag = false;
+        m_residentHoverActiveFlag = false;
+
+        if (target != null)
+        {
+            m_target = target;
+        }
+
+        if (m_target == null)
+        {
+            onDestroyed?.Invoke();
+            Destroy(gameObject);
+            return;
+        }
+
+        float resolvedSpeed = moveSpeedOverride > 0f ? moveSpeedOverride : Mathf.Max(5.5f, m_moveSpeed * 2.0f);
+        float resolvedPassDistance = passDistanceOverride > 0f ? passDistanceOverride : Mathf.Max(2.5f, m_passDistance);
+
+        m_chargeCoroutine = StartCoroutine(CurvedCorridorChargeRoutine(
+            visibleConvergePoint,
+            resolvedPassDistance,
+            resolvedSpeed,
+            Mathf.Max(0f, startDelay),
+            onReachedTarget,
+            onDestroyed));
+    }
+
+    private IEnumerator CurvedCorridorChargeRoutine(
+        Vector3 visibleConvergePoint,
+        float passDistance,
+        float moveSpeed,
+        float startDelay,
+        System.Action onReachedTarget,
+        System.Action onDestroyed)
+    {
+        m_isChargingFlag = true;
+        m_hasNotifiedTargetArrivalFlag = false;
+
+        if (startDelay > 0f)
+        {
+            yield return new WaitForSeconds(startDelay);
+        }
+
+        if (m_isDying || m_target == null)
+        {
+            m_isChargingFlag = false;
+            m_chargeCoroutine = null;
+            onDestroyed?.Invoke();
+            yield break;
+        }
+
+        // フェーズ1: 廊下の奥からプレイヤー正面の視界内ポイントへ弧を描いて飛び出す
+        Vector3 startPos = transform.position;
+        Vector3 swoopControl = Vector3.Lerp(startPos, visibleConvergePoint, 0.5f) + Vector3.up * Random.Range(0.2f, 0.9f);
+        float swoopDistance = Vector3.Distance(startPos, swoopControl) + Vector3.Distance(swoopControl, visibleConvergePoint);
+        float swoopDuration = Mathf.Clamp(swoopDistance / Mathf.Max(1.0f, moveSpeed), 0.35f, 1.8f);
+
+        // 廊下の奥からカメラ通過まで突撃アニメーション（move_*）のみで途切れなく突撃する
+        int chargeStateIndex = -1;
+        if (m_animator != null && m_chargeStates != null && m_chargeStates.Length > 0)
+        {
+            chargeStateIndex = Random.Range(0, m_chargeStates.Length);
+            float estimatedDashDistance = Vector3.Distance(visibleConvergePoint, m_target.position) + passDistance;
+            float estimatedTotalDuration = swoopDuration + estimatedDashDistance / Mathf.Max(1.0f, moveSpeed * 1.15f);
+            // 2.033s の突撃クリップが移動途中で終わらないよう少しゆったり再生し、終端手前では別突撃ステートへ滑らかにつなぐ
+            float pacedSpeed = Mathf.Clamp(1.85f / Mathf.Max(0.8f, estimatedTotalDuration), 0.72f, 1.0f);
+            m_animator.speed = m_defaultAnimatorSpeed * pacedSpeed;
+            m_animator.Play($"Base Layer.{m_chargeStates[chargeStateIndex]}", 0, 0.15f);
+        }
+
+        float elapsed = 0f;
+        Vector3 prevPos = startPos;
+        while (elapsed < swoopDuration)
+        {
+            if (m_isDying || m_target == null)
+            {
+                m_isChargingFlag = false;
+                m_chargeCoroutine = null;
+                onDestroyed?.Invoke();
+                yield break;
+            }
+
+            KeepChargeAnimationAlive(ref chargeStateIndex);
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / swoopDuration);
+            float oneMinusT = 1f - t;
+            Vector3 nextPos =
+                (oneMinusT * oneMinusT) * startPos +
+                (2f * oneMinusT * t) * swoopControl +
+                (t * t) * visibleConvergePoint;
+
+            transform.position = nextPos;
+
+            Vector3 vel = nextPos - prevPos;
+            if (vel.sqrMagnitude > 0.000001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(vel.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRot, 540f * Time.deltaTime);
+            }
+            prevPos = nextPos;
+
+            yield return null;
+        }
+
+        transform.position = visibleConvergePoint;
+
+        // フェーズ2: 突撃アニメーションのまま視界内からカメラ正面へ向かって一気に突進し、通過後にデストロイ
+        Vector3 targetPosition = m_target.position;
+        Vector3 direction = targetPosition - transform.position;
+        if (direction.sqrMagnitude > 0.0001f)
+        {
+            direction.Normalize();
+        }
+        else
+        {
+            direction = transform.forward;
+        }
+
+        Vector3 passPosition = targetPosition + direction * passDistance;
+        float dashSpeed = moveSpeed * 1.15f;
+
+        while (Vector3.Distance(transform.position, passPosition) > 0.05f)
+        {
+            if (m_isDying)
+            {
+                m_isChargingFlag = false;
+                m_chargeCoroutine = null;
+                onDestroyed?.Invoke();
+                yield break;
+            }
+
+            KeepChargeAnimationAlive(ref chargeStateIndex);
+
+            Vector3 currentPosition = transform.position;
+            Vector3 nextPosition = Vector3.MoveTowards(
+                currentPosition,
+                passPosition,
+                dashSpeed * Time.deltaTime);
+
+            transform.position = nextPosition;
+
+            Quaternion chargeRot = Quaternion.LookRotation(direction, Vector3.up);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, chargeRot, 540f * Time.deltaTime);
 
             if (!m_hasNotifiedTargetArrivalFlag &&
                 HasCrossedTarget(currentPosition, nextPosition, targetPosition, direction))
@@ -853,12 +1100,14 @@ public class SwarmGhost : MonoBehaviour
         System.Action<SwarmGhost> onArrivedCallback)
     {
         m_emergeMoveFlag = true;
+        m_turnToPlayerFlag = false;
         transform.position = startPosition;
 
-        Vector3 startScale = m_originalScale * 0.2f;
+        Vector3 startScale = m_originalScale * 0.25f;
         transform.localScale = startScale;
 
         StartMaterialBlend(1f, 0f, 0.25f);
+        PlaySwimAnimationSafe();
 
         float duration = Mathf.Max(0.05f, moveDuration);
         float elapsed = 0f;
@@ -866,6 +1115,8 @@ public class SwarmGhost : MonoBehaviour
         float swayAmplitude = Random.Range(0.08f, 0.2f);
         float swayFrequency = Random.Range(2.5f, 4.5f);
 
+        Quaternion arrivalFacingRot = ComputeResidentIdleFacingRotation(targetPosition);
+        bool idleCrossFadeStartedFlag = false;
         Vector3 previousPosition = startPosition;
 
         while (elapsed < duration)
@@ -878,9 +1129,9 @@ public class SwarmGhost : MonoBehaviour
 
             elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(elapsed / duration);
-            float easedT = Easing.EaseOutSine(t);
+            float easedT = Easing.EaseInOutSine(t);
 
-            // 2次ベジェ曲線でタンスから常駐エリア／上部方向へ移動
+            // 2次ベジェ曲線でタンスから天井を貫通せず定位置へ直接移動
             float oneMinusT = 1f - easedT;
             Vector3 curvePos =
                 (oneMinusT * oneMinusT) * startPosition +
@@ -893,11 +1144,27 @@ public class SwarmGhost : MonoBehaviour
 
             transform.position = curvePos;
 
-            Vector3 velocity = curvePos - previousPosition;
-            if (velocity.sqrMagnitude > 0.000001f)
+            if (!destroyOnArrivalFlag && t >= 0.78f)
             {
-                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 360f * Time.deltaTime);
+                if (!idleCrossFadeStartedFlag)
+                {
+                    idleCrossFadeStartedFlag = true;
+                    CrossFadeToIdleSmooth(0.45f);
+                }
+
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    arrivalFacingRot,
+                    240f * Time.deltaTime);
+            }
+            else
+            {
+                Vector3 velocity = curvePos - previousPosition;
+                if (velocity.sqrMagnitude > 0.000001f)
+                {
+                    Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 360f * Time.deltaTime);
+                }
             }
             previousPosition = curvePos;
 
@@ -937,7 +1204,7 @@ public class SwarmGhost : MonoBehaviour
 
                 fadeElapsed += Time.deltaTime;
                 float ft = Mathf.Clamp01(fadeElapsed / fadeDuration);
-                transform.position += continueDir * (1.2f * Time.deltaTime);
+                transform.position += continueDir * (0.8f * Time.deltaTime);
                 transform.localScale = Vector3.Lerp(fadeStartScale, Vector3.zero, Easing.EaseInSine(ft));
                 yield return null;
             }
@@ -947,10 +1214,463 @@ public class SwarmGhost : MonoBehaviour
             yield break;
         }
 
-        // 常駐スロットへ合流
+        // 常駐スロットへ合流：到着直前のクロスフェードに続けてスムーズに浮遊開始
+        if (!idleCrossFadeStartedFlag)
+        {
+            CrossFadeToIdleSmooth(0.45f);
+        }
         m_initialPosition = targetPosition;
-        m_turnToPlayerFlag = true;
+        m_turnToPlayerFlag = false;
+        BeginResidentHover(targetPosition, arrivalFacingRot);
         onArrivedCallback?.Invoke(this);
+    }
+
+    // 引き出しから部屋の四方へ向かって飛び出し、壁を抜けてから定位置へ移動する（上限到達時は到達後消滅）
+    public void StartWallLoopEmergeMove(
+        Vector3 startPosition,
+        Vector3 burstApexPosition,
+        Vector3 wallOuterPosition,
+        Vector3 targetPosition,
+        float outwardDuration,
+        float inwardDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        bool turnToPlayerOnArrivalFlag = false,
+        System.Action<SwarmGhost> onArrivedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            return;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        m_emergeCoroutine = StartCoroutine(WallLoopEmergeMoveCoroutine(
+            startPosition,
+            burstApexPosition,
+            wallOuterPosition,
+            targetPosition,
+            outwardDuration,
+            inwardDuration,
+            destroyOnArrivalFlag,
+            fadeOutDuration,
+            turnToPlayerOnArrivalFlag,
+            onArrivedCallback));
+    }
+
+    private IEnumerator WallLoopEmergeMoveCoroutine(
+        Vector3 startPosition,
+        Vector3 burstApexPosition,
+        Vector3 wallOuterPosition,
+        Vector3 targetPosition,
+        float outwardDuration,
+        float inwardDuration,
+        bool destroyOnArrivalFlag,
+        float fadeOutDuration,
+        bool turnToPlayerOnArrivalFlag,
+        System.Action<SwarmGhost> onArrivedCallback)
+    {
+        m_emergeMoveFlag = true;
+        m_turnToPlayerFlag = false;
+        transform.position = startPosition;
+
+        Vector3 startScale = m_originalScale * 0.2f;
+        transform.localScale = startScale;
+        StartMaterialBlend(1f, 0f, 0.25f);
+        PlaySwimAnimationSafe();
+
+        float phase1Duration = Mathf.Max(0.1f, outwardDuration);
+        float phase2Duration = Mathf.Max(0.1f, inwardDuration);
+        float swayPhase = Random.Range(0f, Mathf.PI * 2f);
+        float swayAmplitude = Random.Range(0.08f, 0.2f);
+        float swayFrequency = Random.Range(2.5f, 4.5f);
+
+        // フェーズ1: 引き出しから部屋の四方へ飛び出し、壁の外側まで抜ける
+        float elapsed = 0f;
+        Vector3 previousPosition = startPosition;
+        while (elapsed < phase1Duration)
+        {
+            if (m_isDying || m_disperseFlag)
+            {
+                m_emergeCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / phase1Duration);
+            float easedT = Easing.EaseOutSine(t);
+
+            float oneMinusT = 1f - easedT;
+            Vector3 curvePos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * easedT) * burstApexPosition +
+                (easedT * easedT) * wallOuterPosition;
+
+            float sway = Mathf.Sin(elapsed * swayFrequency + swayPhase) * swayAmplitude;
+            curvePos.x += sway;
+            curvePos.y += Mathf.Cos(elapsed * swayFrequency * 0.8f + swayPhase) * swayAmplitude * 0.5f;
+
+            transform.position = curvePos;
+
+            Vector3 velocity = curvePos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 420f * Time.deltaTime);
+            }
+            previousPosition = curvePos;
+
+            float scaleT = Mathf.Clamp01(t / 0.35f);
+            transform.localScale = Vector3.Lerp(startScale, m_originalScale, Easing.EaseOutSine(scaleT));
+
+            yield return null;
+        }
+
+        transform.localScale = m_originalScale;
+
+        // フェーズ2: 壁の外側から定位置（または上限到達時の消滅先）へ滑り込む
+        Vector3 inwardControl = Vector3.Lerp(wallOuterPosition, targetPosition, 0.5f);
+        inwardControl.y += Random.Range(0.2f, 0.9f);
+        Quaternion arrivalFacingRot = ComputeResidentIdleFacingRotation(targetPosition);
+        bool idleCrossFadeStartedFlag = false;
+
+        elapsed = 0f;
+        while (elapsed < phase2Duration)
+        {
+            if (m_isDying || m_disperseFlag)
+            {
+                m_emergeCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / phase2Duration);
+            float easedT = Easing.EaseInOutSine(t);
+
+            float oneMinusT = 1f - easedT;
+            Vector3 curvePos =
+                (oneMinusT * oneMinusT) * wallOuterPosition +
+                (2f * oneMinusT * easedT) * inwardControl +
+                (easedT * easedT) * targetPosition;
+
+            float sway = Mathf.Sin(elapsed * swayFrequency + swayPhase) * swayAmplitude * (1f - t);
+            curvePos.x += sway;
+
+            transform.position = curvePos;
+
+            // 到着直前（78%以降）で泳ぎ→待機へ滑らかにクロスフェードし、正面寄りの向きへ自然に整える
+            if (!destroyOnArrivalFlag && t >= 0.78f)
+            {
+                if (!idleCrossFadeStartedFlag)
+                {
+                    idleCrossFadeStartedFlag = true;
+                    CrossFadeToIdleSmooth(0.45f);
+                }
+
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    arrivalFacingRot,
+                    240f * Time.deltaTime);
+            }
+            else
+            {
+                Vector3 velocity = curvePos - previousPosition;
+                if (velocity.sqrMagnitude > 0.000001f)
+                {
+                    Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 360f * Time.deltaTime);
+                }
+            }
+            previousPosition = curvePos;
+
+            yield return null;
+        }
+
+        transform.position = targetPosition;
+        transform.localScale = m_originalScale;
+        m_emergeMoveFlag = false;
+        m_emergeCoroutine = null;
+
+        if (destroyOnArrivalFlag)
+        {
+            // 上限到達時: 定位置エリア到達後にフェード＆縮小して消滅
+            float fadeDuration = Mathf.Max(0.05f, fadeOutDuration);
+            StartMaterialBlend(0f, 1f, fadeDuration);
+
+            Vector3 continueDir = (targetPosition - inwardControl);
+            if (continueDir.sqrMagnitude <= 0.0001f)
+            {
+                continueDir = Vector3.up;
+            }
+            continueDir.Normalize();
+
+            float fadeElapsed = 0f;
+            Vector3 fadeStartScale = transform.localScale;
+            while (fadeElapsed < fadeDuration)
+            {
+                if (m_isDying || m_disperseFlag)
+                {
+                    yield break;
+                }
+
+                fadeElapsed += Time.deltaTime;
+                float ft = Mathf.Clamp01(fadeElapsed / fadeDuration);
+                transform.position += continueDir * (0.8f * Time.deltaTime);
+                transform.localScale = Vector3.Lerp(fadeStartScale, Vector3.zero, Easing.EaseInSine(ft));
+                yield return null;
+            }
+
+            onArrivedCallback?.Invoke(this);
+            Destroy(gameObject);
+            yield break;
+        }
+
+        // 常駐スロットへ合流：個体ごとのランダム位相でフヨフヨ浮遊＋自然な正面寄り回転を途切れなく開始
+        if (!idleCrossFadeStartedFlag)
+        {
+            CrossFadeToIdleSmooth(0.45f);
+        }
+        m_initialPosition = targetPosition;
+        m_turnToPlayerFlag = turnToPlayerOnArrivalFlag;
+        BeginResidentHover(targetPosition, arrivalFacingRot);
+        onArrivedCallback?.Invoke(this);
+    }
+
+    // 常駐上限到達時：引き出しから噴水状に飛び出し、中央へ戻らず天井・壁の外（画面外）まで抜けて消滅する
+    public void StartWallPassThroughEmergeMove(
+        Vector3 startPosition,
+        Vector3 burstApexPosition,
+        Vector3 exitOuterPosition,
+        float outwardDuration,
+        System.Action<SwarmGhost> onFinishedCallback = null)
+    {
+        if (m_isDying || m_disperseFlag)
+        {
+            onFinishedCallback?.Invoke(this);
+            return;
+        }
+
+        if (m_emergeCoroutine != null)
+        {
+            StopCoroutine(m_emergeCoroutine);
+            m_emergeCoroutine = null;
+        }
+
+        m_emergeMoveFlag = true;
+        m_residentHoverActiveFlag = false;
+        m_turnToPlayerFlag = false;
+        transform.position = startPosition;
+
+        m_emergeCoroutine = StartCoroutine(WallPassThroughEmergeRoutine(
+            startPosition,
+            burstApexPosition,
+            exitOuterPosition,
+            outwardDuration,
+            onFinishedCallback));
+    }
+
+    private IEnumerator WallPassThroughEmergeRoutine(
+        Vector3 startPosition,
+        Vector3 burstApexPosition,
+        Vector3 exitOuterPosition,
+        float outwardDuration,
+        System.Action<SwarmGhost> onFinishedCallback)
+    {
+        if (m_originalScale.sqrMagnitude <= 0.0001f)
+        {
+            m_originalScale = Vector3.one;
+        }
+
+        Vector3 startScale = m_originalScale * 0.35f;
+        transform.localScale = startScale;
+        StartMaterialBlend(1f, 0f, 0.25f);
+        PlaySwimAnimationSafe();
+
+        float duration = Mathf.Max(0.2f, outwardDuration);
+        float swayPhase = Random.Range(0f, Mathf.PI * 2f);
+        float swayAmplitude = Random.Range(0.08f, 0.22f);
+        float swayFrequency = Random.Range(2.5f, 4.5f);
+
+        float elapsed = 0f;
+        Vector3 previousPosition = startPosition;
+        while (elapsed < duration)
+        {
+            if (m_isDying || m_disperseFlag)
+            {
+                m_emergeCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            // 壁・天井を抜ける際に失速しすぎないよう滑らかな進行カーブにする
+            float curvedT = Mathf.Lerp(t, Easing.EaseInOutSine(t), 0.35f);
+
+            float oneMinusT = 1f - curvedT;
+            Vector3 curvePos =
+                (oneMinusT * oneMinusT) * startPosition +
+                (2f * oneMinusT * curvedT) * burstApexPosition +
+                (curvedT * curvedT) * exitOuterPosition;
+
+            float sway = Mathf.Sin(elapsed * swayFrequency + swayPhase) * swayAmplitude;
+            curvePos.x += sway;
+            curvePos.y += Mathf.Cos(elapsed * swayFrequency * 0.8f + swayPhase) * swayAmplitude * 0.5f;
+
+            transform.position = curvePos;
+
+            Vector3 velocity = curvePos - previousPosition;
+            if (velocity.sqrMagnitude > 0.000001f)
+            {
+                Quaternion moveRot = Quaternion.LookRotation(velocity.normalized, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, moveRot, 420f * Time.deltaTime);
+            }
+            previousPosition = curvePos;
+
+            float scaleT = Mathf.Clamp01(t / 0.28f);
+            transform.localScale = Vector3.Lerp(startScale, m_originalScale, Easing.EaseOutSine(scaleT));
+
+            yield return null;
+        }
+
+        m_emergeMoveFlag = false;
+        m_emergeCoroutine = null;
+
+        onFinishedCallback?.Invoke(this);
+        Destroy(gameObject);
+    }
+
+    // 湧き出し・廊下接近中の泳ぎアニメーション（oyogu）を再生する
+    private void PlaySwimAnimationSafe()
+    {
+        if (m_animator == null || !m_animator.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        int oyoguHash = Animator.StringToHash("oyogu");
+        if (m_animator.HasState(0, oyoguHash))
+        {
+            m_animator.speed = m_defaultAnimatorSpeed;
+            m_animator.Play("Base Layer.oyogu", 0, Random.value);
+        }
+    }
+
+    // 退散開始時などに待機状態から泳ぎアニメーション（oyogu）へ滑らかにクロスフェードする
+    private void CrossFadeToSwimSmooth(float fadeDuration = 0.2f)
+    {
+        if (m_animator == null || !m_animator.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        int oyoguHash = Animator.StringToHash("oyogu");
+        if (!m_animator.HasState(0, oyoguHash))
+        {
+            return;
+        }
+
+        m_animator.speed = m_defaultAnimatorSpeed;
+        AnimatorStateInfo stateInfo = m_animator.GetCurrentAnimatorStateInfo(0);
+        if (stateInfo.shortNameHash != oyoguHash)
+        {
+            m_animator.CrossFadeInFixedTime("Base Layer.oyogu", Mathf.Max(0.05f, fadeDuration), 0, Random.value);
+        }
+    }
+
+    // 到着時に泳ぎから待機アニメーション（idle）へ滑らかにクロスフェードする
+    private void CrossFadeToIdleSmooth(float fadeDuration = 0.45f)
+    {
+        if (m_animator == null || !m_animator.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        int idleHash = Animator.StringToHash("idle");
+        if (m_animator.HasState(0, idleHash))
+        {
+            m_animator.speed = m_defaultAnimatorSpeed;
+            m_animator.CrossFadeInFixedTime("Base Layer.idle", Mathf.Max(0.05f, fadeDuration), 0, Random.value);
+        }
+    }
+
+    // 突撃移動中に非ループ突撃クリップがカメラ到達前に終了・停止しないよう別の突撃ステートへ滑らかにつなぐ
+    private void KeepChargeAnimationAlive(ref int currentChargeIndex)
+    {
+        if (m_animator == null || !m_animator.isActiveAndEnabled || m_chargeStates == null || m_chargeStates.Length == 0)
+        {
+            return;
+        }
+
+        if (currentChargeIndex < 0 || currentChargeIndex >= m_chargeStates.Length)
+        {
+            return;
+        }
+
+        if (m_animator.IsInTransition(0))
+        {
+            return;
+        }
+
+        string currentStateName = m_chargeStates[currentChargeIndex];
+        AnimatorStateInfo stateInfo = m_animator.GetCurrentAnimatorStateInfo(0);
+        if (stateInfo.IsName(currentStateName) && !stateInfo.loop && stateInfo.normalizedTime >= 0.85f)
+        {
+            if (m_chargeStates.Length > 1)
+            {
+                int nextIndex = (currentChargeIndex + 1) % m_chargeStates.Length;
+                currentChargeIndex = nextIndex;
+                // 同一ステートへの CrossFade は Unity 上でリセットされないため、別ステートの突撃姿勢区間（0.35）へ遷移する
+                m_animator.CrossFadeInFixedTime($"Base Layer.{m_chargeStates[nextIndex]}", 0.22f, 0, 0.35f);
+            }
+            else
+            {
+                m_animator.Play($"Base Layer.{currentStateName}", 0, 0.35f);
+            }
+        }
+    }
+
+    private Quaternion ComputeResidentIdleFacingRotation(Vector3 anchorPosition)
+    {
+        // 到着後はカメラ／手前方向をベースに±25°の自然なバラつきを持った向きへ整える
+        Vector3 lookDir = Vector3.forward;
+        if (m_target != null)
+        {
+            Vector3 toCam = m_target.position - anchorPosition;
+            toCam.y = 0f;
+            if (toCam.sqrMagnitude > 0.0001f)
+            {
+                lookDir = toCam.normalized;
+            }
+        }
+        else if (Camera.main != null)
+        {
+            Vector3 toCam = Camera.main.transform.position - anchorPosition;
+            toCam.y = 0f;
+            if (toCam.sqrMagnitude > 0.0001f)
+            {
+                lookDir = toCam.normalized;
+            }
+        }
+
+        return Quaternion.LookRotation(lookDir, Vector3.up)
+            * Quaternion.Euler(0f, Random.Range(-25f, 25f), 0f);
+    }
+
+    private void BeginResidentHover(Vector3 anchorPosition, Quaternion idleFacingRotation)
+    {
+        m_initialPosition = anchorPosition;
+        m_residentHoverTime = 0f;
+        m_residentHoverPhase = Random.Range(0f, Mathf.PI * 2f);
+        m_residentHoverSpeed = Random.Range(
+            Mathf.Min(m_residentHoverSpeedMin, m_residentHoverSpeedMax),
+            Mathf.Max(m_residentHoverSpeedMin, m_residentHoverSpeedMax));
+
+        m_residentIdleFacingRotation = idleFacingRotation;
+        m_residentHoverActiveFlag = m_enableResidentHoverFlag;
     }
 
     // クリア時に散り散りになって後方（ドア3つ側）や画面外へ退散しながら消滅する
@@ -970,6 +1690,7 @@ public class SwarmGhost : MonoBehaviour
         m_disperseFlag = true;
         m_isChargingFlag = false;
         m_emergeMoveFlag = false;
+        m_residentHoverActiveFlag = false;
 
         if (m_chargeCoroutine != null)
         {
@@ -1013,6 +1734,9 @@ public class SwarmGhost : MonoBehaviour
         {
             yield return new WaitForSeconds(startDelay);
         }
+
+        // 退散開始時に泳ぎアニメーションへ滑らかに切り替える
+        CrossFadeToSwimSmooth(0.2f);
 
         Vector3 startPosition = transform.position;
         Vector3 startScale = transform.localScale;
@@ -1100,6 +1824,7 @@ public class SwarmGhost : MonoBehaviour
         }
 
         m_isDying = true;
+        m_residentHoverActiveFlag = false;
 
         // 移動中や帰還中のコルーチンを停止
         if (m_chargeCoroutine != null)
