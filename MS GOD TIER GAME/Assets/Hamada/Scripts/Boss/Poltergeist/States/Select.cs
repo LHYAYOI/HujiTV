@@ -27,6 +27,7 @@ public class Select : StateBase
         m_controller = m_stateOwner.GetComponent<PoltergeistController>();
     }
 
+    //選択ステート開始時：タイマーと攻撃済み状態を初期化し、クイズ絵と狙撃コライダーを有効化する
     public override void EnterState()
     {
         StopTimeUpRoutine();
@@ -38,6 +39,7 @@ public class Select : StateBase
         m_controller.SelectStateCollidersActivateFlag(true);
     }
 
+    //制限時間を計測し、時間切れになったらコライダーを閉じて渦切り替え→攻撃ステートへ移る
     public override void UpdateState()
     {
         if (m_isTimeUp)
@@ -64,6 +66,7 @@ public class Select : StateBase
         }
     }
 
+    //選択ステート終了時：時間切れ待機コルーチンと選択用コライダーを片付ける
     public override void ExitState()
     {
         StopTimeUpRoutine();
@@ -74,6 +77,7 @@ public class Select : StateBase
         }
     }
 
+    //進行中の時間切れ演出コルーチンを停止する
     private void StopTimeUpRoutine()
     {
         if (m_timeUpRoutine == null)

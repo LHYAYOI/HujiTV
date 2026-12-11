@@ -136,6 +136,7 @@ public class RunAwayPortraitController : MonoBehaviour
         }
     }
 
+    // 動的生成したFrame発光用マテリアルを破棄してメモリリークを防ぐ
     private void OnDestroy()
     {
         for (int i = 0; i < m_frameGlowEntries.Count; i++)
@@ -478,13 +479,14 @@ public class RunAwayPortraitController : MonoBehaviour
         }
     }
 
-    // 話してる：1秒ごとに首を縦に振ってうなずく挙動
+    // 話してる：1秒ごとに首を縦に振ってうなずく挙動を計算する
     private void CalculateTalkMotion(out Vector3 offset, out Quaternion rotationOffset)
     {
         float interval = Mathf.Max(0.1f, m_talkNodInterval);
         float nodDuration = Mathf.Clamp(m_talkNodDuration, 0.05f, interval);
         float cycleTime = Mathf.Repeat(m_behaviorTimer, interval);
 
+        // 1周期の先頭nodDuration秒だけ「素早く下げて滑らかに戻す」うなずき波形を作る
         float nodAmount = 0.0f;
         if (cycleTime < nodDuration)
         {
@@ -501,6 +503,7 @@ public class RunAwayPortraitController : MonoBehaviour
             }
         }
 
+        // うなずきに合わせた沈み込み＋合間の軽い上下浮遊を合成する
         float idlePhase = m_behaviorTimer * m_talkIdleFrequency * Mathf.PI * 2.0f;
         float bobY = Mathf.Sin(idlePhase) * m_talkIdleAmplitudeY - (nodAmount * m_talkNodDropY);
 
@@ -509,7 +512,7 @@ public class RunAwayPortraitController : MonoBehaviour
         rotationOffset = Quaternion.Euler(m_talkNodAngleX * nodAmount, 0.0f, 0.0f);
     }
 
-    // お化け生成：Z軸を左右に揺らす挙動
+    // お化け生成：Z軸を中心に左右へ揺らす挙動を計算する
     private void CalculateSpawnGhostMotion(out Vector3 offset, out Quaternion rotationOffset)
     {
         float phase = m_behaviorTimer * m_spawnGhostShakeFrequency * Mathf.PI * 2.0f;
@@ -519,12 +522,13 @@ public class RunAwayPortraitController : MonoBehaviour
         rotationOffset = Quaternion.Euler(0.0f, 0.0f, swayZ);
     }
 
+    // Frameの紫発光の目標ON/OFFフラグを設定する
     private void SetFrameGlowActive(bool isActive)
     {
         m_isFrameGlowTargetActive = isActive;
     }
 
-    // Frameの紫発光を即時リセットする
+    // Frameの紫発光をフェードなしで即時リセットする
     private void ResetFrameGlowImmediate()
     {
         m_isFrameGlowTargetActive = false;
@@ -532,7 +536,7 @@ public class RunAwayPortraitController : MonoBehaviour
         ApplyFrameGlowWeight(0.0f);
     }
 
-    // お化け生成ステート中のFrame紫発光を毎フレーム滑らかに更新する
+    // お化け生成ステート中のFrame紫発光ウェイトを毎フレーム滑らかにフェード更新する
     private void UpdateFramePurpleGlow()
     {
         if (!m_isFrameGlowTargetActive && m_frameGlowWeight <= 0.0001f)
@@ -557,6 +561,7 @@ public class RunAwayPortraitController : MonoBehaviour
         ApplyFrameGlowWeight(m_frameGlowWeight);
     }
 
+    // 現在の発光ウェイトと脈動をFrameの各マテリアル（_EmissionColor）へ適用し、0になったら元へ戻す
     private void ApplyFrameGlowWeight(float weight)
     {
         if (m_frameGlowEntries.Count == 0)
