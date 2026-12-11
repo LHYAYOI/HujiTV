@@ -24,8 +24,10 @@ namespace YasudaHaruto.WallRoom
         [Tooltip("対面中だけ適用する照準距離。出口へ進む時に本編の既定値へ戻す。")]
         [SerializeField, Min(1f)] private float m_targetRange = 60f;
         [SerializeField] private SpiralStealthEncounter m_exitStairs;
+        [SerializeField] private bool m_exitToResult;
         [SerializeField] private Transform m_exitEndCap;
         private float m_exitDistance;
+        private GuideReturnRide m_returnRide;
         private bool m_released;
         private bool m_doorOpening;
         private Quaternion m_closedRotation;
@@ -73,10 +75,15 @@ namespace YasudaHaruto.WallRoom
         public void Resume()
         {
             m_released = true;
-            if (m_exitStairs)
+            if (m_exitToResult || m_exitStairs)
             {
+                if (m_exitToResult && !m_returnRide)
+                {
+                    m_returnRide = gameObject.AddComponent<GuideReturnRide>();
+                    m_returnRide.PrepareWallExit(m_route);
+                }
                 if (m_exitEndCap) m_exitEndCap.gameObject.SetActive(false);
-                m_exitStairs.AlignEntrance(m_route);
+                if (!m_exitToResult) m_exitStairs.AlignEntrance(m_route);
                 m_exitDistance = m_route.CalculateLength();
             }
             if (TargetSelector.Instance) TargetSelector.Instance.Resetrange();
@@ -90,10 +97,12 @@ namespace YasudaHaruto.WallRoom
         private void Update()
         {
             if (!m_released || m_cart.CurrentSpline != m_route) return;
-            if (m_exitStairs && m_cart.SplineOffset >= m_exitDistance)
+            if ((m_exitToResult || m_exitStairs) && m_cart.SplineOffset >= m_exitDistance - .03f)
             {
                 m_released = false;
-                m_exitStairs.Enter();
+                if (m_exitToResult)
+                    m_returnRide.BeginTerminalReturn(m_cart);
+                else m_exitStairs.Enter();
                 return;
             }
             if (!m_doorOpening)

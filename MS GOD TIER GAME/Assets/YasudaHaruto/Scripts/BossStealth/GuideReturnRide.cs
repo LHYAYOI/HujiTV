@@ -15,7 +15,17 @@ namespace YasudaHaruto
         private float m_length;
         private float m_cruiseSpeed;
         private bool m_readyToPark;
+        private bool m_leftStage;
         public bool HasArrived { get; private set; }
+
+        public void BeginTerminalReturn(CartController cart) => Begin(cart, null);
+
+        // 扉が開く前に、出口レールの実際の終点・接線にトンネルを接続する。
+        // 準備中はワゴンの速度やカメラに触れない。
+        public void PrepareWallExit(SplineContainer exit)
+        {
+            BuildRoute(exit.EvaluatePosition(1f), ((Vector3)exit.EvaluateTangent(1f)).normalized, null);
+        }
 
         public void Begin(CartController cart, SplineContainer bedroom)
         {
@@ -29,29 +39,46 @@ namespace YasudaHaruto
                 if (entry != null) defeated.Add(entry);
             }
 
+            bool enteringFromWall = m_route != null;
+            if (!enteringFromWall) BuildRoute(cart.transform.position, cart.transform.forward, bedroom);
+            CameraManager.Instance?.SwitchCamera("FPSCamera");
+            float offset = enteringFromWall ? Mathf.Max(0f, cart.SplineOffset - cart.CurrentSpline.CalculateLength()) : 0f;
+            cart.SetSpline(m_route, offset, false, !enteringFromWall);
+            m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
+            if (!enteringFromWall) cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
+            StartCoroutine(ShowResults(defeated));
+        }
+
+        private void BuildRoute(Vector3 start, Vector3 forward, SplineContainer bedroom)
+        {
             var tunnel = new GameObject("帰還トンネル");
             tunnel.transform.SetParent(transform, true);
             m_route = tunnel.AddComponent<SplineContainer>();
-            var start = cart.transform.position;
-            var end = (Vector3)bedroom.EvaluatePosition(0f);
-            var forward = cart.transform.forward;
-            var arrival = ((Vector3)bedroom.EvaluateTangent(0f)).normalized;
+            var end = bedroom ? (Vector3)bedroom.EvaluatePosition(0f) : start + forward * 100f;
+            var arrival = bedroom ? ((Vector3)bedroom.EvaluateTangent(0f)).normalized :
+                Vector3.ProjectOnPlane(forward, Vector3.up).normalized;
             var approach = end - arrival * 24f;
             var first = start + forward * 24f;
             var middle = (first + approach) * .5f;
             middle.y = Mathf.Min(start.y, end.y) - 9f;
             var points = new[] { start, start + forward * 6f, first, middle, approach,
-                end - arrival * 6f, end };
+                end - arrival * 6f };
             var spline = new Spline();
             foreach (var point in points) spline.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
+            int mouthIndex = spline.Count;
+            if (bedroom)
+                spline.Add(new BezierKnot((float3)end), TangentMode.AutoSmooth);
+            else
+            {
+                var station = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
+                station.DockAt(end, arrival);
+                station.AppendTo(spline);
+            }
             m_route.Spline = spline;
             m_length = m_route.CalculateLength();
-            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length);
-            CameraManager.Instance?.SwitchCamera("FPSCamera");
-            cart.SetSpline(m_route, 0f, false, true);
-            m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
-            cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
-            StartCoroutine(ShowResults(defeated));
+            // 円形の入口から先には駅モデルの内壁と線路がある。
+            float tunnelEnd = spline.ConvertIndexUnit(mouthIndex, PathIndexUnit.Knot, PathIndexUnit.Normalized);
+            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length, tunnelEnd);
         }
 
         private IEnumerator ShowResults(List<GuideResultCatalog.Entry> entries)
@@ -85,12 +112,29 @@ namespace YasudaHaruto
 
         private void LateUpdate()
         {
-            if (!m_route || HasArrived) return;
+            if (!m_cart || HasArrived) return;
+            if (!m_bedroom && !m_leftStage && m_cart.SplineOffset > 9f)
+            {
+                // 出口がトンネルの背後に隠れた時点で元の舞台を片づける。
+                // 壁ルートと駅は別セットなので、駅の開口から元の部屋が見えないようにする。
+                m_leftStage = true;
+                foreach (var renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                {
+                    var item = renderer.transform;
+                    if (item.gameObject.scene == gameObject.scene && !item.IsChildOf(m_cart.transform) &&
+                        !item.IsChildOf(m_route.transform) && !item.GetComponentInParent<GuideResultPaper>())
+                        renderer.enabled = false;
+                }
+                var camera = Camera.main;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(.065f, .085f, .14f);
+            }
             float remaining = m_length - m_cart.SplineOffset;
             if (remaining <= .03f && m_readyToPark)
             {
                 m_cart.SetSpeed(0f);
-                m_cart.SetSpline(m_bedroom, 0f, false, true);
+                if (m_bedroom) m_cart.SetSpline(m_bedroom, 0f, false, true);
+                else StartCoroutine(ReturnToTitle());
                 HasArrived = true;
                 return;
             }
@@ -98,6 +142,13 @@ namespace YasudaHaruto
             float limit = Mathf.Max(0f, remaining - (m_readyToPark ? 0f : 4f));
             float speed = Mathf.MoveTowards(m_cart.Speed, m_cruiseSpeed, 2.5f * dt);
             m_cart.SetSpeed(Mathf.Min(speed, Mathf.Sqrt(5f * limit), limit / dt));
+        }
+
+        private IEnumerator ReturnToTitle()
+        {
+            // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
+            yield return new WaitForSeconds(.8f);
+            RideSceneFlow.Instance.Go(RideStop.Title);
         }
     }
 }
