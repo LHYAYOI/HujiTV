@@ -40,6 +40,11 @@ public class MiniGhostEnemy : SplineMoveEnemy
     [Header("ミニお化けのTargetable")]
     [SerializeField] private TargetableObject m_targetableObject;
 
+    [Header("ターゲットUI位置のボーン追従設定（アニメ中のUIズレ防止）")]
+    [SerializeField] private bool m_syncTargetToBodyBoneFlag = true;
+    [SerializeField] private string m_targetFollowBoneName = "Spine3";
+    [SerializeField] private Vector3 m_targetFollowBoneLocalOffset = new Vector3(-0.085f, -0.042f, 0.0f);
+
     [Header("効く魔法の種類")]
     [SerializeField] private MAGIC_TYPE m_effectiveMagicType = MAGIC_TYPE.NONE;
 
@@ -80,6 +85,7 @@ public class MiniGhostEnemy : SplineMoveEnemy
     private float m_stealthHoverElapsed;                // フヨフヨ経過時間
     private float m_stealthYawSwayAngle = 15f;          // 未発見時の左右揺れ角度
     private Animator m_stealthAnimator;                 // ステルス演出用Animator参照
+    private Transform m_targetFollowBone;               // ターゲットUI追従用の胴体ボーン参照
     private Action m_onVanishCompleted;                 // ドロン消滅完了通知
 
     public bool StealthModeFlag => m_stealthModeFlag;
@@ -107,6 +113,7 @@ public class MiniGhostEnemy : SplineMoveEnemy
         {
             m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
         }
+        ResolveTargetFollowBone();
         ResolveStateComponents();
         InitializeStateComponents();
         ChangeState(MINI_GHOST_STATE_TYPE.SPAWN);
@@ -147,6 +154,68 @@ public class MiniGhostEnemy : SplineMoveEnemy
         {
             TurnToPlayer();
         }
+    }
+
+    private void LateUpdate()
+    {
+        if (!m_syncTargetToBodyBoneFlag || m_targetableObject == null)
+        {
+            return;
+        }
+
+        if (m_targetFollowBone == null)
+        {
+            ResolveTargetFollowBone();
+        }
+
+        if (m_targetFollowBone != null)
+        {
+            // アニメーションで動く胴体中心（Spine3基準）へ Target を毎フレーム追従させて照準UIのズレを防ぐ
+            m_targetableObject.transform.position = m_targetFollowBone.TransformPoint(m_targetFollowBoneLocalOffset);
+        }
+    }
+
+    private void ResolveTargetFollowBone()
+    {
+        if (m_targetFollowBone != null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(m_targetFollowBoneName))
+        {
+            m_targetFollowBone = FindChildBoneRecursive(transform, m_targetFollowBoneName);
+        }
+
+        if (m_targetFollowBone == null)
+        {
+            m_targetFollowBone = FindChildBoneRecursive(transform, "Spine2") ?? FindChildBoneRecursive(transform, "Pelvis");
+        }
+    }
+
+    private Transform FindChildBoneRecursive(Transform parent, string boneName)
+    {
+        if (parent == null)
+        {
+            return null;
+        }
+
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+            if (child.name == boneName)
+            {
+                return child;
+            }
+
+            Transform found = FindChildBoneRecursive(child, boneName);
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     // プレイヤーの方向を向く

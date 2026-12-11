@@ -64,7 +64,10 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     [Tooltip("シャンデリア下の群れオバケ制御コンポーネント")]
     [SerializeField] private SwarmGhostStealthBattleController m_swarmStealthController;
 
-    [Tooltip("指揮棒オバケのスポーントリガー（PageRewardBattle）")]
+    [Tooltip("指揮棒オバケのステルス戦闘コントローラー（優先使用・新仕様）")]
+    [SerializeField] private ConductorStealthBattleController m_conductorStealthController;
+
+    [Tooltip("指揮棒オバケのスポーントリガー（旧 PageRewardBattle 互換用）")]
     [SerializeField] private PageRewardBattle m_conductorSpawnTrigger;
 
     [Tooltip("生成された指揮棒オバケを取得するための ActiveEnemyManager")]
@@ -211,6 +214,8 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     private ConductorGhostManager m_prewarmedConductorManager;
     private bool m_hasStartedPrewarmFlag = false;
     private bool m_hasTriggeredFlag = false;
+
+    private bool HasConductorSpawnTargetFlag => m_conductorStealthController != null || m_conductorSpawnTrigger != null;
 
     private void Awake()
     {
@@ -410,7 +415,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         }
 
         // 3. 指揮棒オバケを準備（奥の見えない位置なら裏で即時有効化）
-        if (m_conductorSpawnTrigger != null)
+        if (HasConductorSpawnTargetFlag)
         {
             ConductorGhostManager manager = m_prewarmedConductorManager;
             if (manager == null)
@@ -828,7 +833,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             yield return null;
         }
 
-        if (!m_hasTriggeredFlag && m_conductorSpawnTrigger != null && m_prewarmedConductorManager == null)
+        if (!m_hasTriggeredFlag && HasConductorSpawnTargetFlag && m_prewarmedConductorManager == null)
         {
             m_prewarmedConductorManager = SpawnConductorManagerInternal();
             if (m_prewarmedConductorManager != null)
@@ -1021,7 +1026,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
 
     private void SpawnConductorGhostImmediate(Camera targetCamera, Plane[] frustumPlanes, float maxParticleDistance)
     {
-        if (m_conductorSpawnTrigger == null)
+        if (!HasConductorSpawnTargetFlag)
         {
             return;
         }
@@ -1064,6 +1069,22 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
 
     private ConductorGhostManager SpawnConductorManagerInternal()
     {
+        if (m_conductorStealthController != null)
+        {
+            m_conductorStealthController.SpawnConductorEncounter();
+            if (m_conductorStealthController.ConductorManager != null)
+            {
+                return m_conductorStealthController.ConductorManager;
+            }
+
+            return FindFirstObjectByType<ConductorGhostManager>(FindObjectsInactive.Include);
+        }
+
+        if (m_conductorSpawnTrigger == null)
+        {
+            return null;
+        }
+
         List<EnemyBase> activeEnemies = m_activeEnemyManager != null
             ? m_activeEnemyManager.GetActiveEnemies()
             : null;

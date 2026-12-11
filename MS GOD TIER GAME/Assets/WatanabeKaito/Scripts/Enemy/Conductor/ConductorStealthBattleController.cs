@@ -86,6 +86,7 @@ public class ConductorStealthBattleController : MonoBehaviour
     private bool m_hasPassedThroughFlag = false;
 
     public CONDUCTOR_STEALTH_STATE_TYPE StateType => m_stateType;
+    public ConductorGhostManager ConductorManager => m_conductorManager;
 
     private void Awake()
     {
