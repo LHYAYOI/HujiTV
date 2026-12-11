@@ -516,6 +516,11 @@ MonoBehaviour:
   m_onExit:
     m_PersistentCalls:
       m_Calls: []
+--- !u!4 &615150957 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8168879456679229751, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
+  m_PrefabInstance: {fileID: 7380165159862134326}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &640671324
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2940,14 +2945,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 4003536864475799769, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_Enabled
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4127743170761228127, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0.352
-      objectReference: {fileID: 0}
     - target: {fileID: 5010491038190079636, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
       propertyPath: m_Name
       value: RunAwayPortrait
@@ -2992,22 +2989,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 6131411853622062027, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.00406
-      objectReference: {fileID: 0}
-    - target: {fileID: 6443637770057551238, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_Name
-      value: Frame
-      objectReference: {fileID: 0}
-    - target: {fileID: 6443637770057551238, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_IsActive
-      value: 1
-      objectReference: {fileID: 0}
     - target: {fileID: 7405985824343525180, guid: 0cc08d98c6e4b114588f45224e80421a, type: 3}
-      propertyPath: m_animator
+      propertyPath: m_frameTarget
       value: 
-      objectReference: {fileID: 0}
+      objectReference: {fileID: 615150957}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
