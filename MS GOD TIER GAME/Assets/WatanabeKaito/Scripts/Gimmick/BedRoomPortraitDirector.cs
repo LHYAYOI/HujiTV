@@ -54,6 +54,9 @@ public class BedRoomPortraitDirector : MonoBehaviour
     [Tooltip("額縁が逃げ始めてからトロッコを再開するまでの見送り時間（秒）")]
     [SerializeField, Min(0f)] private float m_cornerEscapeWatchDuration = 2.85f;
 
+    [Tooltip("見送りを遮る家具。空の場合は従来の固定時間を使う。")]
+    [SerializeField] private Renderer[] m_watchOccluders;
+
     [Tooltip("額縁注目時のカメラ補間時間（秒）")]
     [SerializeField, Min(0f)] private float m_cornerWatchLookDuration = 0.5f;
 
@@ -104,6 +107,7 @@ public class BedRoomPortraitDirector : MonoBehaviour
     private GameObject m_portraitTrackLookTarget;
     private Coroutine m_moveCoroutine;
     private Coroutine m_watchResumeCoroutine;
+    private CartController m_heldWatchCart;
     private Coroutine m_topWallPauseCoroutine;
 
     public BEDROOM_PORTRAIT_PHASE_TYPE PhaseType => m_phaseType;
@@ -182,11 +186,23 @@ public class BedRoomPortraitDirector : MonoBehaviour
             return;
         }
 
+        // 遮蔽で見送りを終える区間では、実際に到着した乗車ワゴンだけが停止を開始する。
+        bool holdForVisibility = m_watchCornerEscapeFlag && m_watchOccluders != null &&
+            m_watchOccluders.Length > 0 && m_cornerEscapeSplineStop != null &&
+            m_phaseType == BEDROOM_PORTRAIT_PHASE_TYPE.CORNER_CHATTING;
+        var arrivingCart = hitData?.GetHitObjectComponent<CartController>();
+        if (holdForVisibility && !arrivingCart) return;
         m_cornerEscapeStopTriggeredFlag = true;
 
         if (m_cornerEscapeSplineStop != null && hitData != null)
         {
             m_cornerEscapeSplineStop.StopHit(hitData);
+            // 撃破後に残っている加速が速度ゼロを上書きしても、視線が外れるまでは進ませない。
+            if (holdForVisibility && arrivingCart.enabled)
+            {
+                m_heldWatchCart = arrivingCart;
+                arrivingCart.enabled = false;
+            }
         }
 
         TriggerEscapeToTopWall();
@@ -291,13 +307,34 @@ public class BedRoomPortraitDirector : MonoBehaviour
             }
         }
 
-        if (m_cornerEscapeWatchDuration > 0f)
+        if (m_watchOccluders != null && m_watchOccluders.Length > 0 && m_portraitRoot && Camera.main)
+        {
+            var camera = Camera.main;
+            var portrait = m_portraitRoot.GetComponentInChildren<Renderer>();
+            float hidden = 0f;
+            for (float t = 0; t < m_cornerEscapeWatchDuration; t += Time.deltaTime)
+            {
+                yield return null;
+                // 注視への補間中や家具の縁をかすめた1フレームで発進しないようにする。
+                if (!portrait || t < m_cornerWatchLookDuration) continue;
+                Bounds frame = portrait.bounds;
+                Vector3 top = Vector3.up * frame.extents.y * .8f;
+                Vector3 side = camera.transform.right * Mathf.Min(frame.extents.magnitude * .4f, .35f);
+                bool visible = CanSee(camera, frame.center) || CanSee(camera, frame.center + top)
+                    || CanSee(camera, frame.center - top) || CanSee(camera, frame.center + side)
+                    || CanSee(camera, frame.center - side);
+                hidden = visible ? 0f : hidden + Time.deltaTime;
+                if (hidden >= .15f) break;
+            }
+        }
+        else if (m_cornerEscapeWatchDuration > 0f)
         {
             yield return new WaitForSeconds(m_cornerEscapeWatchDuration);
         }
 
         m_trackingPortraitCameraFlag = false;
 
+        ReleaseWatchCart();
         if (m_cornerEscapeSplineStop != null)
         {
             if (m_returnToFpsAfterCornerEscapeFlag && CameraManager.Instance != null)
@@ -317,6 +354,34 @@ public class BedRoomPortraitDirector : MonoBehaviour
         }
 
         m_watchResumeCoroutine = null;
+    }
+
+    private void OnDisable() => ReleaseWatchCart();
+
+    private void ReleaseWatchCart()
+    {
+        if (!m_heldWatchCart) return;
+        m_heldWatchCart.enabled = true;
+        m_heldWatchCart = null;
+    }
+
+    private bool CanSee(Camera camera, Vector3 point)
+    {
+        Vector3 screen = camera.WorldToViewportPoint(point);
+        if (screen.z <= 0f || screen.x < 0f || screen.x > 1f || screen.y < 0f || screen.y > 1f)
+            return false;
+
+        // 寝室のベッドにはColliderがない。回転・移動する家具のローカル描画範囲を使う。
+        foreach (var furniture in m_watchOccluders)
+        {
+            if (!furniture || !furniture.enabled || !furniture.gameObject.activeInHierarchy) continue;
+            var local = furniture.transform;
+            Vector3 origin = local.InverseTransformPoint(camera.transform.position);
+            Vector3 segment = local.InverseTransformPoint(point) - origin;
+            if (furniture.localBounds.IntersectRay(new Ray(origin, segment.normalized), out float distance)
+                && distance < segment.magnitude) return false;
+        }
+        return true;
     }
 
     private IEnumerator EscapeToTopWallRoutine()

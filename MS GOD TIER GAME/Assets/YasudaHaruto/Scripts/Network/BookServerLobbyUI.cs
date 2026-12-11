@@ -52,7 +52,7 @@ public sealed class BookServerLobbyUI : MonoBehaviour
         m_startButton = buttonObject.GetComponent<Button>();
         m_startButton.targetGraphic = buttonObject.GetComponent<Image>();
         m_startButton.onClick.AddListener(OnStartPressed);
-        var label = CreateLabel(buttonObject.transform, "ゲームを開始", 0, 28);
+        var label = CreateLabel(buttonObject.transform, "タイトルへ", 0, 28);
         ((RectTransform)label.transform).sizeDelta = new Vector2(340, 70);
         if (FindFirstObjectByType<EventSystem>() == null)
         {

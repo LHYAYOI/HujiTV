@@ -621,6 +621,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.12, b: 0.12, a: 0.95}
 --- !u!114 &17753985
@@ -4263,6 +4268,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!114 &166122346
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -11127,6 +11133,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &252758905
@@ -13634,6 +13645,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.12, b: 0.12, a: 0.95}
 --- !u!114 &327357820
@@ -14238,6 +14254,8 @@ MonoBehaviour:
     - {fileID: 228594332}
     - {fileID: 1255804155}
     - {fileID: 1976810796}
+    m_roomDoorAnimator: {fileID: 0}
+    m_frame: {fileID: 0}
   - m_position: {x: -2.4, y: 1.05, z: -90.05}
     m_toSpline: {fileID: 750375029}
     m_openDoors: {fileID: 534032576}
@@ -14247,6 +14265,8 @@ MonoBehaviour:
     - {fileID: 725372873}
     - {fileID: 2934172001}
     - {fileID: 750375030}
+    m_roomDoorAnimator: {fileID: 0}
+    m_frame: {fileID: 0}
   - m_position: {x: -7.82, y: 1.05, z: -90.05}
     m_toSpline: {fileID: 610823757}
     m_openDoors: {fileID: 1672001401}
@@ -14260,6 +14280,9 @@ MonoBehaviour:
     - {fileID: 1418964462}
     - {fileID: 1370730331}
     - {fileID: 610823758}
+    m_roomDoorAnimator: {fileID: 0}
+    m_frame: {fileID: 0}
+  m_openMagic: {fileID: 0}
 --- !u!4 &349777640 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -17772,6 +17795,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.SpiralStealthEncounter
   cart: {fileID: 540407830}
   descent: {fileID: 417466450}
+  bedroomReturnRail: {fileID: 0}
   approach: {fileID: 1119496382}
   lantern: {fileID: 1409717931}
   shaftFogShader: {fileID: 4800000, guid: 5f2c94fc4fe742018f5399f842573730, type: 3}
@@ -17779,6 +17803,8 @@ MonoBehaviour:
   portrait: {fileID: 1758863177}
   lightSpell: {fileID: 11400000, guid: 38cb0a8d56613874a99e28dc7e7bb5e4, type: 2}
   extinguishSpell: {fileID: 11400000, guid: 0a3d25cb19394d369dfef9f801457276, type: 2}
+  m_darkSeconds: 4
+  m_safeLeadSeconds: 3
   warning: {fileID: 417466449}
   fallingDust: {fileID: 6418825490495879162, guid: 72e7b6e50b395c0419814e2975214827, type: 3}
   travelDistance: 150
@@ -19150,6 +19176,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.42, b: 0.12, a: 0.95}
 --- !u!114 &448865839
@@ -32187,6 +32218,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &654981289
@@ -37763,7 +37799,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 2019704239}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -43752,6 +43788,7 @@ MonoBehaviour:
   m_landingTrack: {fileID: 1119496382}
   m_ridePresentation: {fileID: 1150826674}
   m_seamlessEntry: 1
+  m_overlappingScenery: []
   m_exitTunnelPrefab: {fileID: 7766063492562110235, guid: 095ca6d87f34fc4478ca87c0d976bc6b, type: 3}
   m_exitSocketLocal: {x: 45.55, y: -6.44, z: -10.8}
   m_rejoinDistance: 44
@@ -43980,6 +44017,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &935981774
@@ -65955,6 +65997,7 @@ MonoBehaviour:
   m_trackEscapingPortraitFlag: 0
   m_returnToFpsAfterCornerEscapeFlag: 0
   m_cornerEscapeWatchDuration: 2.85
+  m_watchOccluders: []
   m_cornerWatchLookDuration: 0.45
   m_portraitLookOffset: {x: 0, y: 0.35, z: 0}
   m_noticeDuration: 0.65
@@ -71631,6 +71674,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 0.95, g: 0.15, b: 0.45, a: 0.95}
 --- !u!114 &1660888425
@@ -75445,6 +75493,9 @@ MonoBehaviour:
   m_searchDuration: 2.4
   m_introSpeed: 0.75
   m_hideDistance: 7
+  m_roundTrips: 2
+  m_searchPause: 0.6
+  m_introSearchDepth: 4.2
 --- !u!137 &1758863181 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: -3887185075125053422, guid: 80add1e457b145fda1b148fa154afdf5, type: 3}
@@ -83937,6 +83988,12 @@ MonoBehaviour:
   m_swarmRiseOffsetY: 0.25
   m_oyoguRevealSpeedRampDuration: 0.45
   m_spawnParticlePrefab: {fileID: 8948492735044646950, guid: 55891785c3e479b418892592d8528909, type: 3}
+  m_useColorMatchedParticlesFlag: 1
+  m_blueParticlePrefab: {fileID: 0}
+  m_orangeParticlePrefab: {fileID: 0}
+  m_purpleParticlePrefab: {fileID: 0}
+  m_redParticlePrefab: {fileID: 0}
+  m_darkBlueParticlePrefab: {fileID: 0}
   m_baseReferenceGhostSize: 1.2
   m_globalParticleScaleMultiplier: 1
   m_oyoguParticleScaleMultiplier: 1
@@ -84101,6 +84158,11 @@ MonoBehaviour:
   m_scaleRange: {x: 0.88, y: 1.12}
   m_spawnOnStartFlag: 0
   m_disableShadowsOnSpawnedGhostsFlag: 1
+  m_disperseDuration: 1.25
+  m_disperseRiseHeight: 2.8
+  m_disperseSideSpread: 4.2
+  m_disperseBackOffset: 1.5
+  m_wallPassEffect: {fileID: 0}
   m_drawGizmosFlag: 1
   m_gizmoColor: {r: 1, g: 0.42, b: 0.12, a: 0.95}
 --- !u!114 &2032737597
@@ -87002,6 +87064,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.WallRoom.BranchDoorTarget
   m_IsTargetableFlag: 0
+  m_targetUIScale: 1
   m_branch: {fileID: 348273171}
   m_routeIndex: 0
 --- !u!114 &2934180001
@@ -87017,6 +87080,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.WallRoom.BranchDoorTarget
   m_IsTargetableFlag: 0
+  m_targetUIScale: 1
   m_branch: {fileID: 348273171}
   m_routeIndex: 1
 --- !u!114 &2934180002
@@ -87032,6 +87096,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.WallRoom.BranchDoorTarget
   m_IsTargetableFlag: 0
+  m_targetUIScale: 1
   m_branch: {fileID: 348273171}
   m_routeIndex: 2
 --- !u!1 &2934180100

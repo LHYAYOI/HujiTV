@@ -71,7 +71,7 @@ namespace YasudaHaruto.WallRoom
 
             public void Rattle(bool aimed, float dt)
             {
-                if (!aimed && m_rattleWeight == 0f) return;
+                if (!m_hinge || (!aimed && m_rattleWeight == 0f)) return;
                 m_rattleWeight = Mathf.MoveTowards(m_rattleWeight, aimed ? 1f : 0f,
                     dt / (aimed ? .15f : .42f));
                 m_rattlePhase += dt * (2f * Mathf.PI * 3.8f);
@@ -83,7 +83,8 @@ namespace YasudaHaruto.WallRoom
             }
             public void SetGlow(float amount)
             {
-                if (m_brightness == amount) return;
+                // ワープでシーンを破棄すると、EndVisit より先に扉が破棄される場合がある。
+                if (!m_hinge || m_brightness == amount) return;
                 if (!m_panel) m_panel = m_hinge.GetComponentInChildren<MeshRenderer>();
                 m_tint ??= new MaterialPropertyBlock();
                 m_brightness = amount;
@@ -130,9 +131,9 @@ namespace YasudaHaruto.WallRoom
             UpdateStoppedCamera();
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
-            if (keyboard.digit1Key.wasPressedThisFrame) SetRoute(0);
-            else if (keyboard.digit2Key.wasPressedThisFrame) SetRoute(1);
-            else if (keyboard.digit3Key.wasPressedThisFrame) SetRoute(2);
+            if (keyboard.f1Key.wasPressedThisFrame) SetRoute(0);
+            else if (keyboard.f2Key.wasPressedThisFrame) SetRoute(1);
+            else if (keyboard.f3Key.wasPressedThisFrame) SetRoute(2);
         }
 
         private void BeginVisit()
@@ -261,7 +262,17 @@ namespace YasudaHaruto.WallRoom
         private void SetDoorTargets(bool available)
         {
             foreach (var route in m_routes)
-                route.m_target.SetTargetable(available);
+                if (route.m_target) route.m_target.SetTargetable(available);
+        }
+
+        public void PlaceAtWallExit(CartController cart)
+        {
+            var wall = m_routes[1];
+            m_rooms.position = wall.m_position;
+            foreach (var item in wall.m_objects) item.gameObject.SetActive(true);
+            var rail = wall.m_toSpline.Spline;
+            cart.SetSpline(rail, rail.CalculateLength(), false, true);
+            cart.SetSpeed(0f);
         }
 
         public void SetRoute(int index)

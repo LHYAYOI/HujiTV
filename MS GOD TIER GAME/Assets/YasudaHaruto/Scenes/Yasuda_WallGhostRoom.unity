@@ -151,6 +151,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 223aa5f2b2a9632e58223a6cf339f779, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BookDrippingInk
+  m_damageSource: {fileID: 0}
+  m_damageInkSeconds: 5
 --- !u!114 &1632920
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -227,6 +229,10 @@ MonoBehaviour:
   m_advancesPerZoom: 6
   m_reframeSeconds: 1.5
   m_startHere: 1
+  m_targetRange: 60
+  m_exitStairs: {fileID: 0}
+  m_exitToResult: 0
+  m_exitEndCap: {fileID: 0}
 --- !u!4 &1632923
 Transform:
   m_ObjectHideFlags: 0
@@ -2535,7 +2541,7 @@ Light:
   serializedVersion: 12
   m_Type: 1
   m_Color: {r: 0.24528301, g: 0.2327489, b: 0.23024207, a: 1}
-  m_Intensity: 0.5
+  m_Intensity: 6.35
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -9793,6 +9799,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!4 &6274341003821825090
 Transform:
   m_ObjectHideFlags: 0
@@ -10045,6 +10052,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 1
+  m_targetUIScale: 1
 --- !u!1 &6787402114944322497
 GameObject:
   m_ObjectHideFlags: 0
@@ -11000,6 +11008,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 0
+  m_targetUIScale: 1
 --- !u!33 &8586671872645061606
 MeshFilter:
   m_ObjectHideFlags: 0
