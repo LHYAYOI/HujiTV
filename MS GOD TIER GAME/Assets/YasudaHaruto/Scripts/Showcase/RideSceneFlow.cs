@@ -10,10 +10,11 @@ namespace YasudaHaruto
     public enum RideStop { Title = 1, Bedroom, CatchBall, Maestro, Doors, Wall, Result }
 
     /// <summary>上画面専用の移動窓口。シーン読み込み中も暗転とサーバー接続を維持する。</summary>
-    public sealed class RideSceneFlow : MonoBehaviour
+    public sealed partial class RideSceneFlow : MonoBehaviour
     {
         public const string Title = "Assets/YasudaHaruto/Scenes/Yasuda_Terminal.unity";
         public const string Game = "Assets/YasudaHaruto/Scenes/Yasuda_GameScene.unity";
+        public const string Happyou = "Assets/Main/Main_Game_Scene_Happyou.unity";
         private const string Lobby = "Assets/YasudaHaruto/Scenes/BookServerLobby.unity";
         public static RideSceneFlow Instance { get; private set; }
         public RideStop? PendingStop { get; private set; }
@@ -32,7 +33,7 @@ namespace YasudaHaruto
 
         private static void OnLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.path != Lobby && scene.path != Title && scene.path != Game) return;
+            if (scene.path != Lobby && scene.path != Title && scene.path != Game && scene.path != Happyou) return;
             if (Instance) return;
             Instance = new GameObject("上画面のシーン進行").AddComponent<RideSceneFlow>();
             DontDestroyOnLoad(Instance.gameObject);
@@ -55,7 +56,7 @@ namespace YasudaHaruto
         private void OnJump(InputAction.CallbackContext input)
         {
             string scene = SceneManager.GetActiveScene().path;
-            if (scene != Title && scene != Game && scene != Lobby) return;
+            if (scene != Title && scene != Game && scene != Lobby && scene != Happyou) return;
             if (input.control is KeyControl key)
                 Go((RideStop)((int)key.keyCode - (int)Key.Digit1 + 1));
         }
@@ -64,11 +65,20 @@ namespace YasudaHaruto
         {
             if (m_loading) return;
             m_history.Clear();
-            StartsNewSession = stop == RideStop.Bedroom || SceneManager.GetActiveScene().path != Game;
+            string scene = SceneManager.GetActiveScene().path;
+            bool presentation = scene == Happyou || scene == Lobby;
+            if (scene == Happyou && m_atTitle && stop <= RideStop.Bedroom)
+            {
+                if (stop == RideStop.Bedroom) Depart();
+                return;
+            }
+            m_atTitle = false;
+            m_logoAlpha = 0;
+            StartsNewSession = stop == RideStop.Bedroom || (scene != Game && scene != Happyou);
             if (!StartsNewSession && stop > RideStop.Bedroom)
                 m_history.AddRange(EncounterDefeatRecord.DefeatOrder);
             PendingStop = stop == RideStop.Title ? null : stop;
-            StartCoroutine(Change(stop == RideStop.Title ? Title : Game));
+            StartCoroutine(Change(presentation ? Happyou : stop == RideStop.Title ? Title : Game));
         }
 
         // Startの実行順をStageSplineと寝室の見回しの間に置いた受け側が一度だけ消費する。
@@ -79,22 +89,25 @@ namespace YasudaHaruto
             m_history.Clear();
         }
 
-        private IEnumerator Change(string path)
+        private static AsyncOperation Load(string path)
         {
-            m_loading = true;
-            yield return Fade(1f);
-            AsyncOperation load = null;
             try
             {
 #if UNITY_EDITOR
                 if (!Application.CanStreamedLevelBeLoaded(path))
-                    load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path,
+                    return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(path,
                         new LoadSceneParameters(LoadSceneMode.Single));
-                else
 #endif
-                    load = SceneManager.LoadSceneAsync(path);
+                return SceneManager.LoadSceneAsync(path);
             }
-            catch (System.Exception error) { Debug.LogException(error); }
+            catch (System.Exception error) { Debug.LogException(error); return null; }
+        }
+
+        private IEnumerator Change(string path)
+        {
+            m_loading = true;
+            yield return Fade(1f);
+            var load = Load(path);
             if (load != null) yield return load;
             else { PendingStop = null; m_history.Clear(); }
             yield return null;
@@ -113,6 +126,7 @@ namespace YasudaHaruto
 
         private void OnGUI()
         {
+            DrawStation();
             if (m_black <= 0f) return;
             GUI.depth = -10000;
             var old = GUI.color;

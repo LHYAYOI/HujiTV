@@ -9,6 +9,8 @@ namespace YasudaHaruto
     public sealed class RideCheckpoints : MonoBehaviour
     {
         [SerializeField] private CartController m_cart;
+        [SerializeField] private Texture2D m_titleLogo;
+        [SerializeField] private BedroomWakeUpEntry m_wakeUp;
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private SplineController2 m_hall;
         [SerializeField] private BedroomEncounterMarker m_firstEncounter;
@@ -17,12 +19,41 @@ namespace YasudaHaruto
         [SerializeField] private PageRewardBattle m_maestroSpawn;
         [SerializeField] private WallRoomBranch m_doors;
 
+        private void Awake()
+        {
+            // 途中開始時は AreaBgmTrigger.Start より先に寝室の自動再生を止める。
+            var flow = RideSceneFlow.Instance;
+            if (!m_titleLogo || !flow || !(flow.PendingStop >= RideStop.Maestro)) return;
+            var bedroomMusic = m_bedroom.GetComponentInParent<AreaBgmTrigger>();
+            if (bedroomMusic) bedroomMusic.enabled = false;
+        }
+
         private void Start()
         {
             var flow = RideSceneFlow.Instance;
+            if (flow && m_titleLogo)
+            {
+                flow.StationLogo = m_titleLogo;
+                if (!flow.PendingStop.HasValue)
+                {
+                    flow.Park(m_cart, m_bedroom, m_wakeUp);
+                    return;
+                }
+            }
             if (!flow || !flow.PendingStop.HasValue) return;
             var stop = flow.PendingStop.Value;
             flow.ConsumeStop();
+            if (m_titleLogo && stop >= RideStop.Maestro)
+            {
+                // 通常は廊下進入時に再生し、分岐への SwitchPoint で停止する。
+                if (stop == RideStop.Maestro)
+                {
+                    var spawn = m_hall.GetComponentInChildren<HallwaySimultaneousSpawnTrigger>(true);
+                    if (spawn && spawn.TryGetComponent(out AreaBgmTrigger music)) music.TriggerBgm();
+                    else Debug.LogWarning("廊下のBGMトリガーが見つかりません。", this);
+                }
+                else if (AudioManager.Instance) AudioManager.Instance.StopBGMFadeOut(1.5f);
+            }
             var server = BookNetworkServer.Instance;
             if (server && (flow.StartsNewSession || !server.IsGameStarted)) server.BeginNewRide();
             CameraManager.Instance.SwitchCamera("FPSCamera");
@@ -47,8 +78,13 @@ namespace YasudaHaruto
                     if (stop == RideStop.Wall) m_doors.SetRoute(1);
                     break;
                 case RideStop.Result:
-                    m_doors.PlaceAtWallExit(m_cart);
-                    gameObject.AddComponent<GuideReturnRide>().BeginTerminalReturn(m_cart);
+                    var result = gameObject.AddComponent<GuideReturnRide>();
+                    if (m_titleLogo) result.BeginResultPreview(m_cart);
+                    else
+                    {
+                        m_doors.PlaceAtWallExit(m_cart);
+                        result.BeginTerminalReturn(m_cart);
+                    }
                     break;
             }
         }

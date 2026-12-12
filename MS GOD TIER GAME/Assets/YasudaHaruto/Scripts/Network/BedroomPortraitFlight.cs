@@ -15,10 +15,13 @@ namespace YasudaHaruto
         [SerializeField, Min(.05f)] private float m_bedRiseForFullTilt = 1.2f;
         private float m_bedHeightBeforeCast;
         private bool m_casting;
+        private RunAwayPortraitController m_actor;
+        private BEDROOM_PORTRAIT_PHASE_TYPE m_previousPhase;
 
         private void Start()
         {
             m_previous = m_portrait.position;
+            m_actor = m_portrait.GetComponentInChildren<RunAwayPortraitController>(true);
             m_heading = m_portrait.rotation;
         }
 
@@ -35,6 +38,23 @@ namespace YasudaHaruto
             m_previous = position;
             if (!m_portrait.gameObject.activeInHierarchy) return;
             var phase = m_director.PhaseType;
+            if (m_actor && phase != m_previousPhase)
+            {
+                m_previousPhase = phase;
+                switch (phase)
+                {
+                    case BEDROOM_PORTRAIT_PHASE_TYPE.ESCAPING_TO_TOP:
+                    case BEDROOM_PORTRAIT_PHASE_TYPE.ESCAPING_TO_EXIT:
+                        m_actor.ChangeState("RunAway");
+                        break;
+                    case BEDROOM_PORTRAIT_PHASE_TYPE.TOP_WALL_WAITING:
+                        m_actor.ChangeState("Idle");
+                        break;
+                    case BEDROOM_PORTRAIT_PHASE_TYPE.LEFT_ROOM:
+                        m_actor.ChangeState("Teleport");
+                        break;
+                }
+            }
             Quaternion goal;
             Vector3 direction = Vector3.ProjectOnPlane(delta, Vector3.up);
             if (phase == BEDROOM_PORTRAIT_PHASE_TYPE.TOP_WALL_WAITING && m_casting)

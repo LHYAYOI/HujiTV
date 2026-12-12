@@ -16,6 +16,13 @@ namespace YasudaHaruto
 
         private IEnumerator Start()
         {
+            return LookAround();
+        }
+
+        public void BeginDeparture() => StartCoroutine(LookAround());
+
+        private IEnumerator LookAround()
+        {
             if (m_cart.CurrentSpline != m_bedroom || m_cart.SplineOffset >= 1f || !m_cart.enabled)
                 yield break;
 

@@ -39,7 +39,8 @@ namespace YasudaHaruto
             }
             else if (m_next == 1 && reached >= m_cast.GimmickPoint)
             {
-                m_next++;
+                // 固定浮遊の場合は昇降ゲートでの再停車を省く。
+                m_next = m_gate ? 2 : 3;
                 // 停車と注視を同じ到達判定で開始し、魔法を見届けて区間を出ると通常視点に戻す。
                 var hit = CartHit();
                 m_bedViewRange.EnterRange(hit);

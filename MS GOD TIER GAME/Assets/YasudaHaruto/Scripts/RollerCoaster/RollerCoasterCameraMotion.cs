@@ -60,6 +60,9 @@ namespace YasudaHaruto.RollerCoaster
 
         [Header("統合シーンの乗車視点")]
         [SerializeField, Min(0f)] private float m_stageMotionStart = 3f;
+        [SerializeField, Range(0f, .25f)] private float m_stageWagonLift;
+        private Transform m_wagon;
+        private Vector3 m_wagonBase;
         [SerializeField, Min(0.1f)] private float m_stageMotionBlendLength = 9f;
         [SerializeField, Min(0.1f)] private float m_stageExitBlendLength = 9f;
         [SerializeField, Min(0f)] private float m_stageExitClearance = 1f;
@@ -136,6 +139,11 @@ namespace YasudaHaruto.RollerCoaster
             }
 
             m_stageBrain = brain;
+            if (m_stageWagonLift > 0f && !m_wagon)
+            {
+                m_wagon = m_cart.transform.Find("wagon");
+                if (m_wagon) m_wagonBase = m_wagon.localPosition;
+            }
             m_stageBrainUpdateMethod = brain.UpdateMethod;
             m_stageExtension = activeCamera.gameObject.AddComponent<RollerCoasterRideCameraExtension>();
             // 元シーンと同じ車体基準のカメラ状態を計算し、ステージの仮想カメラへ渡す。
@@ -216,6 +224,8 @@ namespace YasudaHaruto.RollerCoaster
 
         public void EndRide()
         {
+            if (m_wagon) m_wagon.localPosition = m_wagonBase;
+            m_wagon = null;
             m_driving = false;
             m_fallShakeElapsed = 0;
             FallShakeRotation = LandingShakeRotation = Vector3.zero;
@@ -408,6 +418,7 @@ namespace YasudaHaruto.RollerCoaster
                 return;
 
             float weight = StagePresentationWeight(progress, m_length);
+            if (m_wagon) m_wagon.localPosition = m_wagonBase + Vector3.up * (m_stageWagonLift * weight);
             if (weight > 0f)
             {
                 m_virtualCamera.InternalUpdateCameraState(m_stageBrain.DefaultWorldUp, Time.deltaTime);

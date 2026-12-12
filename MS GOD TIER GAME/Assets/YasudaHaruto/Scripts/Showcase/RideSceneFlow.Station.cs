@@ -1,0 +1,310 @@
+using System.Collections;
+using System.Collections.Generic;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Splines;
+
+namespace YasudaHaruto
+{
+    public sealed partial class RideSceneFlow
+    {
+        private Texture2D m_logo;
+        private Texture m_view;
+        internal Texture2D StationLogo { set => m_logo = value; }
+        private float m_logoAlpha, m_viewAlpha;
+        private bool m_atTitle;
+        private TerminalTrack m_platform;
+        private CartController m_cart;
+        private SplineContainer m_bedroom;
+        private BedroomWakeUpEntry m_wakeUp;
+        private Color m_background;
+        private CameraClearFlags m_clearFlags;
+        private GUIStyle m_button;
+        private Font m_font;
+
+        // StageSpline の初期化後、寝室の起床判定より先にホームへ停める。
+        public void Park(CartController cart, SplineContainer bedroom, BedroomWakeUpEntry wakeUp)
+        {
+            m_cart = cart;
+            m_bedroom = bedroom;
+            m_wakeUp = wakeUp;
+            BookNetworkServer.Instance?.ResetRideInput();
+            m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
+                Vector3.down * 400f, Quaternion.identity);
+            m_platform.UseUpperGate();
+            var rail = new GameObject("出発線").AddComponent<SplineContainer>();
+            rail.transform.SetParent(m_platform.transform, true);
+            var spline = new Spline();
+            m_platform.AppendTo(spline);
+            rail.Spline = spline;
+            cart.SetSpline(rail, rail.CalculateLength(), false, true);
+            cart.SetSpeed(0);
+            cart.enabled = false;
+            var camera = Camera.main;
+            m_background = camera.backgroundColor;
+            m_clearFlags = camera.clearFlags;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            CameraManager.Instance?.SwitchCamera("FPSCamera");
+            ResetCameraHistory();
+            m_atTitle = true;
+        }
+
+        private static void ResetCameraHistory()
+        {
+            var camera = CameraManager.Instance?.GetCurrentCamera().GetCamera();
+            if (camera) camera.PreviousStateIsValid = false;
+        }
+
+        private void Update()
+        {
+            if (!m_atTitle) return;
+            m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
+            var keys = Keyboard.current;
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame))
+                Depart();
+        }
+
+        public void ShowArrival()
+        {
+            if (!m_loading) StartCoroutine(ResetAtStation());
+        }
+
+        private IEnumerator ResetAtStation()
+        {
+            m_loading = true;
+            // 到着した乗車視点を保持している間に、一度限りのトリガーと戦闘を初期化する。
+            m_logoAlpha = 0;
+            yield return new WaitForEndOfFrame();
+            m_view = ScreenCapture.CaptureScreenshotAsTexture();
+            m_viewAlpha = 1;
+            m_atTitle = true;
+            // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
+            while (m_logoAlpha < 1f) yield return null;
+            yield return new WaitForEndOfFrame();
+            var load = Load(Happyou);
+            if (load != null)
+            {
+                yield return load;
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                yield return BlendView(.65f);
+            }
+            m_loading = false;
+        }
+
+        private void Depart()
+        {
+            if (m_loading || !m_atTitle) return;
+            if (!m_platform)
+            {
+                // 再読込に失敗した場合は次の操作で再試行する。
+                ReleaseView();
+                m_atTitle = false;
+                m_logoAlpha = 0;
+                ShowArrival();
+                return;
+            }
+            StartCoroutine(LeaveStation());
+        }
+
+        private IEnumerator LeaveStation()
+        {
+            m_loading = true;
+            m_atTitle = false;
+            var camera = Camera.main;
+            float departureTime = Time.time;
+            float weight = 0f;
+            void Sway(CinemachineBrain brain)
+            {
+                if (brain.OutputCamera != camera) return;
+                float phase = (Time.time - departureTime) * 9f;
+                var rotation = brain.State.GetFinalOrientation();
+                float lift = .017f * Mathf.Sin(phase) * weight;
+                camera.transform.SetPositionAndRotation(brain.State.GetFinalPosition() + rotation * Vector3.up * lift,
+                    rotation * Quaternion.Euler(.38f * Mathf.Cos(phase) * weight, 0, .22f * Mathf.Sin(phase * .53f) * weight));
+            }
+            CinemachineCore.CameraUpdatedEvent.AddListener(Sway);
+            try
+            {
+                yield return RollOut(camera, value => weight = value);
+            }
+            finally
+            {
+                CinemachineCore.CameraUpdatedEvent.RemoveListener(Sway);
+            }
+            m_cart.SetSpeed(1f);
+            m_cart.enabled = true;
+            BookNetworkServer.Instance?.BeginNewRide();
+            m_wakeUp.BeginDeparture();
+            m_loading = false;
+        }
+
+        private IEnumerator RollOut(Camera camera, System.Action<float> setSway)
+        {
+            var start = m_platform.Berth;
+            float initialAlpha = m_logoAlpha;
+            const float seconds = 1.55f;
+            CameraManager.Instance?.SetRateOnTrolleyShake(1f);
+            for (float t = 0; t < seconds; t += Time.deltaTime)
+            {
+                setSway(Mathf.SmoothStep(0, 1, t / .65f));
+                m_logoAlpha = initialAlpha * (1f - Mathf.SmoothStep(0, 1, t / .7f));
+                // ホームで 4m/s まで加速し、トンネルに入るまでは等速で進む。
+                m_cart.transform.position = start + m_platform.Departure * (2f * t * t / seconds);
+                yield return null;
+            }
+            m_logoAlpha = 0;
+            for (float distance = 3.1f; distance < TerminalTrack.FadeStart; distance += 4f * Time.deltaTime)
+            {
+                m_cart.transform.position = start + m_platform.Departure * distance;
+                yield return null;
+            }
+            yield return RideThroughDarkness(camera, setSway);
+        }
+
+        private IEnumerator RideThroughDarkness(Camera camera, System.Action<float> setSway)
+        {
+            // 本番カメラの合成結果やUIを取り込まず、車体だけを黒背景に描画する。
+            const int isolatedLayer = 30;
+            var wagon = m_cart.transform.Find("wagon");
+            var frame = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32);
+            frame.Create();
+            var capture = new GameObject("Wagon only").AddComponent<Camera>();
+            capture.CopyFrom(camera);
+            // PC_Renderer の距離フォグ・光芒は通常カメラの黒いクリア色にも合成される。
+            // オフスクリーンの車体撮影では両方の対象外にする。
+            capture.cameraType = CameraType.Reflection;
+            // 乗車カメラの最終姿勢（Cinemachine の揺れを含む）を毎フレーム共有。
+            capture.transform.SetParent(camera.transform, false);
+            capture.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            capture.clearFlags = CameraClearFlags.SolidColor;
+            capture.backgroundColor = Color.black;
+            capture.cullingMask = 1 << isolatedLayer;
+            capture.useOcclusionCulling = false;
+            capture.targetTexture = frame;
+            var layers = new Dictionary<GameObject, int>();
+            int originalMask = camera.cullingMask;
+            try
+            {
+                camera.cullingMask |= 1 << isolatedLayer;
+                foreach (var renderer in (wagon ? wagon : m_cart.transform).GetComponentsInChildren<Renderer>())
+                {
+                    if (!(renderer is MeshRenderer || renderer is SkinnedMeshRenderer)) continue;
+                    var item = renderer.gameObject;
+                    if (layers.TryAdd(item, item.layer)) item.layer = isolatedLayer;
+                }
+                m_view = frame;
+                const float fadeSeconds = 2.2f;
+                var origin = m_platform.Berth + m_platform.Departure * TerminalTrack.FadeStart;
+                for (float t = 0; t < fadeSeconds; t += Mathf.Min(Time.deltaTime, .05f))
+                {
+                    // DrawStation 側で SmoothStep を適用。車体を残して周囲だけを暗くする。
+                    m_viewAlpha = t / fadeSeconds;
+                    m_cart.transform.position = origin + m_platform.Departure * (4f * t);
+                    yield return null;
+                }
+                m_viewAlpha = 1f;
+                origin += m_platform.Departure * (4f * fadeSeconds);
+                const float entrySpeed = .65f;
+                for (float t = 0; t < 1f; t += Mathf.Min(Time.deltaTime, .05f))
+                {
+                    float distance = 4f * t - .5f * (4f - entrySpeed) * t * t;
+                    m_cart.transform.position = origin + m_platform.Departure * distance;
+                    yield return null;
+                }
+
+                camera.clearFlags = m_clearFlags;
+                camera.backgroundColor = m_background;
+                Destroy(m_platform.gameObject);
+                m_cart.SetSpline(m_bedroom, 0, false, true);
+                ResetCameraHistory();
+                // 見回しの開始条件（先頭1m以内）を保ち、明転の終端で静かに止まる。
+                const float duration = 2.6f;
+                float elapsed = 0f;
+                while (elapsed < duration)
+                {
+                    yield return null;
+                    elapsed = Mathf.Min(duration, elapsed + Mathf.Min(Time.deltaTime, .05f));
+                    float u = elapsed / duration;
+                    setSway(Mathf.SmoothStep(1f, 0f, u));
+                    float distance = entrySpeed * elapsed * (1f - .5f * u);
+                    m_cart.SetSpline(m_bedroom, distance, false, true);
+                    m_viewAlpha = 1f - u;
+                }
+            }
+            finally
+            {
+                if (camera) camera.cullingMask = originalMask;
+                foreach (var pair in layers)
+                    if (pair.Key) pair.Key.layer = pair.Value;
+                if (capture)
+                {
+                    capture.enabled = false;
+                    capture.targetTexture = null;
+                    Destroy(capture.gameObject);
+                }
+                if (m_view == frame) ReleaseView();
+                else Destroy(frame);
+            }
+        }
+
+        private IEnumerator BlendView(float seconds)
+        {
+            while (m_viewAlpha > 0)
+            {
+                m_viewAlpha = Mathf.MoveTowards(m_viewAlpha, 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / seconds);
+                yield return null;
+            }
+            ReleaseView();
+        }
+
+        private void ReleaseView()
+        {
+            if (m_view) Destroy(m_view);
+            m_view = null;
+        }
+
+        private void DrawStation()
+        {
+            if (!m_view && m_logoAlpha <= 0) return;
+            var old = GUI.color;
+            GUI.depth = -9900;
+            if (m_view)
+            {
+                float opacity = Mathf.SmoothStep(0, 1, m_viewAlpha);
+                var screen = new Rect(0, 0, Screen.width, Screen.height);
+                GUI.color = new Color(1, 1, 1, opacity);
+                GUI.DrawTexture(screen, m_view, ScaleMode.ScaleAndCrop, opacity < 1f);
+            }
+            if (m_logo && m_logoAlpha > 0)
+            {
+                float unit = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+                float mid = Screen.width * .5f;
+                float alpha = Mathf.SmoothStep(0, 1, m_logoAlpha);
+                GUI.color = new Color(1, 1, 1, alpha);
+                GUI.DrawTexture(new Rect(mid - 370 * unit, Screen.height * .46f - 264 * unit,
+                    740 * unit, 528 * unit), m_logo, ScaleMode.ScaleToFit);
+                if (m_atTitle && !m_loading)
+                {
+                    if (m_button == null)
+                    {
+                        m_font = Font.CreateDynamicFontFromOSFont(new[] { "Meiryo", "Yu Gothic", "Arial" }, 36);
+                        m_button = new GUIStyle(GUI.skin.button) { font = m_font, fontStyle = FontStyle.Bold };
+                    }
+                    m_button.fontSize = Mathf.RoundToInt(28 * unit);
+                    if (GUI.Button(new Rect(mid - 135 * unit, Screen.height * .86f, 270 * unit, 60 * unit),
+                        m_platform ? "出発する" : "もう一度準備する", m_button)) Depart();
+                }
+            }
+            GUI.color = old;
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseView();
+            if (m_font) Destroy(m_font);
+        }
+    }
+}
