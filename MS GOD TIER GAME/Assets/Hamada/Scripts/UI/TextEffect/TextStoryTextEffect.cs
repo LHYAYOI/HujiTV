@@ -9,7 +9,21 @@ public class TextStoryTextEffect : TextEffect
     [SerializeField] float m_startScale;
     [SerializeField] float m_targetScale;
 
+    public float AppearDurationOfOneChar => m_appearDurationOfOneChar;
+    public float DelayPerCharacter => m_delayPerCharacter;
+
     public override void Apply(TMP_TextInfo textInfo, int characterIndex, int localIndex, float elapsedTime)
+    {
+        Apply(textInfo, characterIndex, localIndex, elapsedTime, m_appearDurationOfOneChar, m_delayPerCharacter);
+    }
+
+    public void Apply(
+        TMP_TextInfo textInfo,
+        int characterIndex,
+        int localIndex,
+        float elapsedTime,
+        float appearDurationOfOneChar,
+        float delayPerCharacter)
     {
         TMP_CharacterInfo charInfo = textInfo.characterInfo[characterIndex];
 
@@ -25,13 +39,13 @@ public class TextStoryTextEffect : TextEffect
         Color32[] colors = meshInfo.colors32;
 
         // 文字ごとの開始タイミング
-        float startTime = localIndex * m_delayPerCharacter;
+        float startTime = localIndex * delayPerCharacter;
 
         // 文字の中心
         Vector3 center = (vertices[vertexIndex] + vertices[vertexIndex + 2]) * 0.5f;
 
         // 0～1の進行度
-        float t = Mathf.Clamp01((elapsedTime - startTime) / Mathf.Max(0.001f, m_appearDurationOfOneChar));
+        float t = Mathf.Clamp01((elapsedTime - startTime) / Mathf.Max(0.001f, appearDurationOfOneChar));
 
         // 滑らかな補間
         t = Easing.EaseOutCubic(t);
@@ -55,11 +69,16 @@ public class TextStoryTextEffect : TextEffect
 
     public override float GetDuration(int characterCount) 
     {
+        return GetDuration(characterCount, m_appearDurationOfOneChar, m_delayPerCharacter);
+    }
+
+    public float GetDuration(int characterCount, float appearDurationOfOneChar, float delayPerCharacter)
+    {
         if (characterCount <= 0) 
         {
             return 0;
         }
 
-        return m_appearDurationOfOneChar + (characterCount - 1) * m_delayPerCharacter;
+        return appearDurationOfOneChar + (characterCount - 1) * delayPerCharacter;
     }
 }

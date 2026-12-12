@@ -30,6 +30,7 @@ namespace YasudaHaruto
         [SerializeField, Min(.1f), Tooltip("両方の本でインクが消えるまでの秒数")] private float inkSeconds = 5f;
         [SerializeField, Min(.1f)] private float rideSpeed = 2.4f;
         [SerializeField] private PoltergeistController secondPhase;
+        [SerializeField] float m_bossHeight;
         [SerializeField] private UnityEvent onCleared = new UnityEvent();
         [SerializeField] private ScreenEffectManager damageScreen;
         public bool IsRunning { get; private set; }
@@ -228,7 +229,7 @@ namespace YasudaHaruto
             Vector3 seat = cart.transform.position;
             Vector3 inward = Vector3.ProjectOnPlane(portrait.ShaftCenter - seat, Vector3.up).normalized;
             // Keep the animated frames in the shaft, facing the rider throughout each revolution.
-            secondPhase.transform.SetPositionAndRotation(seat + inward * 10f + Vector3.up * 2f,
+            secondPhase.transform.SetPositionAndRotation(seat + inward * 10f + Vector3.up * m_bossHeight,
                 Quaternion.LookRotation(inward));
         }
 
