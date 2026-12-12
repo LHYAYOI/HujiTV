@@ -41,6 +41,9 @@ namespace YasudaHaruto.BookValidation
         [Tooltip("ON：最初の見開きで「前へ」、最後で「次へ」をすると閉じる。OFF（既定）：閉じるのは CloseBook だけ")]
         [SerializeField] private bool m_autoCloseAtEnds;
 
+        [Tooltip("表紙と裏表紙の内側にある固定見開きを飛ばし、本文だけをめくります")]
+        [SerializeField] private bool m_skipFixedSpreads;
+
         [Header("めくり中のページ更新")]
         [Tooltip("めくり・燃焼・復活の間も、元の見開き（持っているページ）を撮影し続ける。撮影Cameraと撮影用Canvasを実行時に複製する")]
         [SerializeField] private bool m_liveTurningPages = true;
@@ -63,6 +66,16 @@ namespace YasudaHaruto.BookValidation
 
         public int SpreadCount => Mathf.Max(1, (PageCount + 1) / 2);
 
+        // 栞・ルーン・リザルトが使う本文の見開き番号は1始まりのまま保つ。
+        private int EdgeOffset(int count) => m_skipFixedSpreads && count > 2 ? 1 : 0;
+        private int FirstSpread => EdgeOffset(SpreadCount);
+        private int LastSpread => SpreadCount - 1 - FirstSpread;
+
+        private void UpdateReadingProgress(int spread)
+        {
+            m_flipView.SetReadingProgress(spread - FirstSpread, LastSpread - FirstSpread + 1);
+        }
+
         public bool CoversEnabled => m_useCovers && m_flipView != null;
 
         public BookCoverState CoverState => m_coverState;
@@ -72,10 +85,10 @@ namespace YasudaHaruto.BookValidation
         public event Action<BookCoverState> CoverChanged;
 
         public bool CanTurnForward => !IsBusy && (m_coverState == BookCoverState.FrontCover ||
-            (m_coverState == BookCoverState.Open && (m_spreadIndex + 1 < SpreadCount || (CoversEnabled && m_autoCloseAtEnds))));
+            (m_coverState == BookCoverState.Open && (m_spreadIndex < LastSpread || (CoversEnabled && m_autoCloseAtEnds))));
 
         public bool CanTurnBackward => !IsBusy && (m_coverState == BookCoverState.BackCover ||
-            (m_coverState == BookCoverState.Open && (m_spreadIndex > 0 || (CoversEnabled && m_autoCloseAtEnds))));
+            (m_coverState == BookCoverState.Open && (m_spreadIndex > FirstSpread || (CoversEnabled && m_autoCloseAtEnds))));
 
         public bool AutoCloseAtEnds
         {
@@ -215,6 +228,9 @@ namespace YasudaHaruto.BookValidation
             for (int i = 0; i < pages.Count; i++)
                 candidate.Add(pages[i]);
             m_inventoryCompletion = completed;
+            int count = (candidate.Count + 1) / 2;
+            int edge = EdgeOffset(count);
+            targetSpread = Mathf.Clamp(targetSpread, edge, count - 1 - edge);
             StartCoroutine(ApplyInventory(candidate, targetSpread, present, openAtTarget));
             return true;
         }
@@ -265,7 +281,7 @@ namespace YasudaHaruto.BookValidation
             }
             if (!IsClosed)
                 m_flipView.ShowSpread(target);
-            m_flipView.SetReadingProgress(targetSpread, SpreadCount);
+            UpdateReadingProgress(targetSpread);
             m_displayImage.texture = m_flipView.OutputTexture;
             m_displayImage.enabled = true;
             var completion = m_inventoryCompletion;
@@ -401,6 +417,7 @@ namespace YasudaHaruto.BookValidation
                 m_runtimePages.Add(pages[i]);
             m_frontInsideSlot = true;
             m_inventoryInitialized = true;
+            m_spreadIndex = FirstSpread;
             ShowSpread(m_spreadIndex);
             return true;
         }
@@ -481,7 +498,7 @@ namespace YasudaHaruto.BookValidation
         {
             if (!isActiveAndEnabled || !m_inventoryInitialized)
                 return;
-            if (spreadIndex < 0 || spreadIndex >= Mathf.Max(1, (PageCount + 1) / 2))
+            if (spreadIndex < FirstSpread || spreadIndex > LastSpread)
                 return;
             if (IsBusy)
             {
@@ -538,7 +555,7 @@ namespace YasudaHaruto.BookValidation
                 }
                 if (m_coverState == BookCoverState.BackCover)
                     return;
-                if (m_spreadIndex + 1 >= SpreadCount)
+                if (m_spreadIndex >= LastSpread)
                 {
                     if (m_autoCloseAtEnds)
                         CloseBook(false);
@@ -561,7 +578,7 @@ namespace YasudaHaruto.BookValidation
                 }
                 if (m_coverState == BookCoverState.FrontCover)
                     return;
-                if (m_spreadIndex <= 0)
+                if (m_spreadIndex <= FirstSpread)
                 {
                     if (m_autoCloseAtEnds)
                         CloseBook(true);
@@ -584,7 +601,7 @@ namespace YasudaHaruto.BookValidation
                 return forward;
             if (m_coverState == BookCoverState.BackCover)
                 return !forward;
-            return forward ? (m_spreadIndex + 1 < SpreadCount || CoversEnabled) : (m_spreadIndex > 0 || CoversEnabled);
+            return forward ? (m_spreadIndex < LastSpread || CoversEnabled) : (m_spreadIndex > FirstSpread || CoversEnabled);
         }
 
 
@@ -598,12 +615,12 @@ namespace YasudaHaruto.BookValidation
                 OpenBook();
                 return;
             }
-            if (forward && m_spreadIndex + 1 >= SpreadCount)
+            if (forward && m_spreadIndex >= LastSpread)
             {
                 CloseBook(false);
                 return;
             }
-            if (!forward && m_spreadIndex <= 0)
+            if (!forward && m_spreadIndex <= FirstSpread)
             {
                 CloseBook(true);
                 return;
@@ -621,7 +638,7 @@ namespace YasudaHaruto.BookValidation
         {
             if (!CoversEnabled || !IsClosed || IsBusy || m_currentTexture == null || !isActiveAndEnabled)
                 return false;
-            int target = targetSpread < 0 ? m_spreadIndex : Mathf.Clamp(targetSpread, 0, SpreadCount - 1);
+            int target = targetSpread < 0 ? m_spreadIndex : Mathf.Clamp(targetSpread, FirstSpread, LastSpread);
             StartCoroutine(OpenRoutine(target));
             return true;
         }
@@ -674,7 +691,7 @@ namespace YasudaHaruto.BookValidation
             if (m_flipView.LastTurnCommitted)
             {
                 SetCoverState(cover);
-                int edge = front ? 0 : SpreadCount - 1;
+                int edge = front ? FirstSpread : LastSpread;
                 if (m_spreadIndex != edge)
                     yield return CaptureHidden(edge);
             }
@@ -712,7 +729,7 @@ namespace YasudaHaruto.BookValidation
                     m_flipView.ShowClosed(targetTexture, m_coverState == BookCoverState.FrontCover);
                 else
                     m_flipView.ShowSpread(targetTexture);
-                m_flipView.SetReadingProgress(m_spreadIndex, SpreadCount);
+                UpdateReadingProgress(m_spreadIndex);
             }
         }
 
@@ -844,7 +861,7 @@ namespace YasudaHaruto.BookValidation
             {
                 m_flipView.SetDisplay(m_displayImage);
                 m_displayImage.texture = m_flipView.OutputTexture;
-                m_flipView.SetReadingProgress(m_spreadIndex, SpreadCount);
+                UpdateReadingProgress(m_spreadIndex);
                 if (turnFlag)
                 {
                     if (tabTurnSeconds > 0)
@@ -873,7 +890,7 @@ namespace YasudaHaruto.BookValidation
                 {
                     m_flipView.ShowSpread(targetTexture);
                 }
-                m_flipView.SetReadingProgress(spreadIndex, SpreadCount);
+                UpdateReadingProgress(spreadIndex);
                 yield return null;
             }
             else if (m_modelView != null)

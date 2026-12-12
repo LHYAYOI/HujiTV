@@ -1,5 +1,21 @@
 # Project Status
 
+- 2026-12-12　BookScene で Skip Fixed Spreads を有効化。先頭と末尾のサンプル見開き（Page_001・004）を表示対象外にし、本文の番号と既存の表紙を維持。検証コピーで呪文1〜13・大全1〜5の両端、開閉、再表示、切替を確認（Logs/PortraitEdgesFull/run.txt）。
+
+- 2026-12-12　編集対象は Main_Game_Scene_Happyou に復帰。共有の大全ID22・24を12/12納品画像に更新。未解放はNG、解放後は通常。ID22のみ右ページにCompを載せ、GuideResultPaperで発光後に押印。検証コピーで撃破記録2件を与えたHappyouのリザルト（Logs/PortraitStamp/Ride.mp4）と、BookSceneに解放を直接通知した右ページ（Logs/PortraitStampBookUI/Book.jpg）を確認。撮影用Canvas切替で栞位置は実機と異なる可能性あり。端末間通信は未検証。
+
+- 2026-12-12　GimmickStoryText は1件ずつ表示。Display Interval 秒後に消去を開始し、StoryTextController.IsDisappearing が解除されてから次を表示。最後の1件のみ退出まで保持。検証コピーで3件の重なりなし、フェード中退出、再入場、消去時間0、単体表示を確認（Logs/PortraitPlayback/SequenceFade.log）。
+
+- 2026-12-12　指定の Arai/Script/Gimmick/GimmickStoryText.cs に Text Controllers リストを追加。OnEnter から登録順に Display Interval 秒おき（初期2秒）に表示し、OnExit で中断・表示分を消去。空リストは旧単体参照を使用。検証コピーで3件の順序、空欄、途中退出、再入場、無効化、単体互換を確認（Logs/PortraitPlayback/Sequence.log）。
+
+- 2026-12-12　指定の Hamada/Scripts/UI/StoryTextController.cs に任意の波打ち移動を追加。Point A/B 両方がある時だけ Appear から文章全体が移動。シーン・Prefab の設定変更なし。検証コピーで StoryText.prefab の未設定、開始、上下、親移動後の到着、再表示、フェード中断、復帰、無効化を確認（Logs/PortraitPlayback/Wave.log）。
+
+- 2026-12-12　TakeruTest 寝室の PsyPower は Perlin ノイズで Vale の強さと周期を変化。Pulse Rate は額縁1.85、ベッド1.45。拡大率の大きな額縁のみ Fit Surface で _range=0、_width=0.00003 に補正。検証コピー Logs/PortraitPsyFit/Ride.mp4、同フレームの901/902/903.jpgで補正前・後・発光なしを比較。
+
+- 2026-12-12　TakeruTest 寝室の額縁・ベッドで BedroomLiftAura の子メッシュに PhyPower.unitypackage の PsyPower を使用。Data/StageDecember に shadergraph と mat のみ取り込み。各対象の _Vale は0.65秒で0→1。検証コピーで1戦目を完了扱いにし、額縁の絵と枠→ベッド→浮上→減衰→消灯を確認（Logs/PortraitPsy/Ride.mp4）。
+
+- 2026-12-12　Main_Game_Scene_TakeruTest の分岐待機中は WallRoomBranch の Idle Pulse Strength を0.38に設定。扉と枠3組が同時に明滅し、消灯時間とピークを変化させる。0の他シーンでは順送りを維持。検証コピーで寝室の起床を省いて分岐から再生し、停車中237フレームで3枚の強度一致を確認。Logs/PortraitDoorPulseFinal/Ride.mp4。
+
 - 2026-12-12　以降の編集対象は Main_Game_Scene_TakeruTest。寝室のベッドからキャッチボール手前までの横への切り返しを解消。SpeedChange (4) で減速し、約0.92m短縮した分を停車・注視・再加速・廊下接続に反映。検証コピーで1戦目を省略して走行し、2.5→0.4m/sから41.44mで停車、2体が正面に入ることを確認。Logs/PortraitApproachFinal/Ride.mp4。戦闘後の廊下接続は未走行。
 
 - 2026-12-12　Happyou 寝室の hamon だけを同じサイズ・発光・放出頻度で繰り返し、出現移動の50%から0.3秒かけて消す。煙は単発のまま。検証コピーのUnity Play Modeで絵を抜けるまでの波紋を確認。Logs/PortraitContinuous/Ride.mp4。
