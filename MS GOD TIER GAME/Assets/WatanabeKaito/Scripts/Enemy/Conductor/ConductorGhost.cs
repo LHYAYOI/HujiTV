@@ -5,6 +5,7 @@ public enum CONDUCTOR_ANIM_STATE_TYPE // 指揮者オバケのアニメーショ
 {
     HIDDEN,           // 引き出し内に非表示
     IDLE_CONDUCTING,  // 常時指揮棒を振っている待機状態
+    WONDERING,        // 群れの引き出しが閉まり不思議がっている状態（wonder → wonder_loop ループ）
     NOTICING_PLAYER,  // 時間切れでプレイヤーに気づき振り向く状態
     COMMAND_ATTACK,   // 突撃命令で指揮棒を振る状態
     FIRE_RETREAT,     // 火をつけるを食らって引っ込む状態
@@ -82,6 +83,12 @@ public class ConductorGhost : MonoBehaviour
 
     [Tooltip("非ループの指揮棒モーションを再再生する間隔（秒。ループクリップ時は未使用）")]
     [SerializeField, Min(0f)] private float m_idleConductReplayInterval = 0.05f;
+
+    [Tooltip("群れ引き出し閉鎖時に不思議がるアニメーション用 Trigger 名")]
+    [SerializeField] private string m_wonderTriggerName = "tWonder";
+
+    [Tooltip("群れ引き出し閉鎖時の不思議がりステート名（再生後に wonder_loop へ遷移しループ）")]
+    [SerializeField] private string m_wonderStateName = "wonder";
 
     [Tooltip("時間切れでこちらに気づくアニメーション用 Trigger 名")]
     [SerializeField] private string m_noticeTriggerName = "tAware";
@@ -342,6 +349,10 @@ public class ConductorGhost : MonoBehaviour
                 TurnToRightChest();
                 UpdateIdleConductingAnimation();
             }
+            else if (m_animStateType == CONDUCTOR_ANIM_STATE_TYPE.WONDERING)
+            {
+                TurnToRightChest();
+            }
         }
 
         UpdateDrawerTargetables();
@@ -571,6 +582,7 @@ public class ConductorGhost : MonoBehaviour
 
     private void ResetAllAnimationTriggers()
     {
+        ResetTriggerSafe(m_wonderTriggerName);
         ResetTriggerSafe(m_noticeTriggerName);
         ResetTriggerSafe(m_commandAttackTriggerName);
         ResetTriggerSafe(m_fireDamageTriggerName);
@@ -615,6 +627,38 @@ public class ConductorGhost : MonoBehaviour
                 m_idleReplayCooldown = 0f;
                 m_animator.SetFloat("fSpeed", 1f);
                 m_animator.Play(m_idleConductStateName, 0, 0f);
+            }
+        }
+    }
+
+    // 群れオバケの引き出しが閉まった時に不思議がるモーション（ghost_conductor_wonder_clip → ghost_conductor_wonder_roop_clip ループ）へ移行する
+    private void EnterWonderState()
+    {
+        if (!m_isUpperVisibleFlag || m_maestroRetreatingFlag || m_maestroRetreatedFlag || m_timeoutSequenceFlag || m_battleEndedFlag)
+        {
+            return;
+        }
+
+        if (m_animStateType != CONDUCTOR_ANIM_STATE_TYPE.IDLE_CONDUCTING)
+        {
+            return;
+        }
+
+        m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.WONDERING;
+        m_facePlayerFlag = false;
+
+        if (m_animator != null && m_animator.isActiveAndEnabled)
+        {
+            ResetAllAnimationTriggers();
+            m_animator.SetFloat("fSpeed", 1f);
+            if (HasAnimatorParameter(m_wonderTriggerName, AnimatorControllerParameterType.Trigger))
+            {
+                m_animator.SetTrigger(m_wonderTriggerName);
+            }
+            else if (HasAnimatorState(m_wonderStateName))
+            {
+                m_animator.Play(m_wonderStateName, 0, 0f);
+                m_animator.Update(0f);
             }
         }
     }
@@ -913,6 +957,9 @@ public class ConductorGhost : MonoBehaviour
         {
             m_swarmGhostManager.StartDisperseAllSwarmGhosts();
         }
+
+        // マエストロがいる状態で群れの引き出しが閉まったら不思議がりモーションへ移行（最終フレームで停止）
+        EnterWonderState();
 
         UpdateDrawerTargetables();
     }
