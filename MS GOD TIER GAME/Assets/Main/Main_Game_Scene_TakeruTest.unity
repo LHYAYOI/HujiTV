@@ -15254,6 +15254,7 @@ MonoBehaviour:
     m_roomDoorAnimator: {fileID: 1574132868}
     m_frame: {fileID: 1565428697984331906}
   m_openMagic: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
+  m_idlePulseStrength: 0.38
 --- !u!4 &349777640 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -94299,6 +94300,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BedroomLiftAura
   m_subject: {fileID: 419851745}
   m_shader: {fileID: 4800000, guid: cf2cf5ba754546a9b60f4ceaa64aa22b, type: 3}
+  m_psyPower: {fileID: 2100000, guid: 206cdcf7c16ba744d9ea05f4b135c99f, type: 2}
+  m_fitSurface: 1
+  m_pulseRate: 1.85
+  m_peakVale: 1
   m_wrapSeconds: 0.65
 --- !u!114 &6220000103
 MonoBehaviour:
@@ -94314,6 +94319,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BedroomLiftAura
   m_subject: {fileID: 1513809633}
   m_shader: {fileID: 4800000, guid: cf2cf5ba754546a9b60f4ceaa64aa22b, type: 3}
+  m_psyPower: {fileID: 2100000, guid: 206cdcf7c16ba744d9ea05f4b135c99f, type: 2}
+  m_fitSurface: 0
+  m_pulseRate: 1.45
+  m_peakVale: 1
   m_wrapSeconds: 0.65
 --- !u!114 &6220000104
 MonoBehaviour:

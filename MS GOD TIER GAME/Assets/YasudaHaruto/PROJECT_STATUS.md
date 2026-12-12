@@ -1,5 +1,11 @@
 # Project Status
 
+- 2026-12-12　TakeruTest 寝室の PsyPower は Perlin ノイズで Vale の強さと周期を変化。Pulse Rate は額縁1.85、ベッド1.45。拡大率の大きな額縁のみ Fit Surface で _range=0、_width=0.00003 に補正。検証コピー Logs/PortraitPsyFit/Ride.mp4、同フレームの901/902/903.jpgで補正前・後・発光なしを比較。
+
+- 2026-12-12　TakeruTest 寝室の額縁・ベッドで BedroomLiftAura の子メッシュに PhyPower.unitypackage の PsyPower を使用。Data/StageDecember に shadergraph と mat のみ取り込み。各対象の _Vale は0.65秒で0→1。検証コピーで1戦目を完了扱いにし、額縁の絵と枠→ベッド→浮上→減衰→消灯を確認（Logs/PortraitPsy/Ride.mp4）。
+
+- 2026-12-12　Main_Game_Scene_TakeruTest の分岐待機中は WallRoomBranch の Idle Pulse Strength を0.38に設定。扉と枠3組が同時に明滅し、消灯時間とピークを変化させる。0の他シーンでは順送りを維持。検証コピーで寝室の起床を省いて分岐から再生し、停車中237フレームで3枚の強度一致を確認。Logs/PortraitDoorPulseFinal/Ride.mp4。
+
 - 2026-12-12　以降の編集対象は Main_Game_Scene_TakeruTest。寝室のベッドからキャッチボール手前までの横への切り返しを解消。SpeedChange (4) で減速し、約0.92m短縮した分を停車・注視・再加速・廊下接続に反映。検証コピーで1戦目を省略して走行し、2.5→0.4m/sから41.44mで停車、2体が正面に入ることを確認。Logs/PortraitApproachFinal/Ride.mp4。戦闘後の廊下接続は未走行。
 
 - 2026-12-12　Happyou 寝室の hamon だけを同じサイズ・発光・放出頻度で繰り返し、出現移動の50%から0.3秒かけて消す。煙は単発のまま。検証コピーのUnity Play Modeで絵を抜けるまでの波紋を確認。Logs/PortraitContinuous/Ride.mp4。
