@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -9,10 +10,21 @@ public class RunAwayPortraitController : MonoBehaviour
         None,
         Idle,
         RunAway,
-        Teleport
+        Teleport,
+        Talk,
+        SpawnGhost
     }
 
-    [SerializeField] Animator m_animator;
+    private struct FrameGlowMaterialEntry
+    {
+        public Material m_material;
+        public bool m_hasEmissionProperty;
+        public bool m_hadEmissionKeyword;
+        public Color m_originalEmissionColor;
+        public int m_baseColorPropertyId;
+        public Color m_originalBaseColor;
+    }
+
     [SerializeField] StateMachine m_stateMachine;
 
     [Header("初期ステート設定")]
@@ -45,8 +57,37 @@ public class RunAwayPortraitController : MonoBehaviour
     [SerializeField] string m_teleportAnimatorTrigger = "";
     [SerializeField] UnityEvent m_onTeleportFinished;
 
+    [Header("話してる（うなずき）設定")]
+    [SerializeField] float m_talkNodInterval = 1.0f;
+    [SerializeField] float m_talkNodDuration = 0.35f;
+    [SerializeField] float m_talkNodAngleX = -18.0f;
+    [SerializeField] float m_talkNodDropY = 0.08f;
+    [SerializeField] float m_talkIdleAmplitudeY = 0.05f;
+    [SerializeField] float m_talkIdleFrequency = 0.8f;
+
+    [Header("お化け生成（紫発光・Z揺れ）設定")]
+    [SerializeField] Transform m_frameTarget;
+    [SerializeField] string m_frameObjectName = "Frame";
+    [SerializeField] float m_spawnGhostShakeAngleZ = 14.0f;
+    [SerializeField] float m_spawnGhostShakeFrequency = 4.0f;
+    [SerializeField, ColorUsage(false, true)] Color m_spawnGhostGlowColor = new Color(0.65f, 0.15f, 1.0f, 1.0f);
+    [SerializeField] float m_spawnGhostGlowIntensity = 2.5f;
+    [SerializeField] float m_spawnGhostGlowPulseAmount = 0.35f;
+    [SerializeField] float m_spawnGhostGlowPulseFrequency = 3.0f;
+    [SerializeField] float m_spawnGhostGlowFadeDuration = 0.25f;
+
     BehaviorMode m_behaviorMode = BehaviorMode.None;
     Coroutine m_teleportRoutine;
+
+    List<FrameGlowMaterialEntry> m_frameGlowEntries = new List<FrameGlowMaterialEntry>();
+    bool m_isFrameGlowPrepared = false;
+    bool m_isFrameGlowTargetActive = false;
+    float m_frameGlowWeight = 0.0f;
+    float m_frameGlowPulseTimer = 0.0f;
+
+    static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
 
     Vector3 m_baseLocalPosition;
     Quaternion m_baseLocalRotation;
@@ -95,6 +136,19 @@ public class RunAwayPortraitController : MonoBehaviour
         }
     }
 
+    // 動的生成したFrame発光用マテリアルを破棄してメモリリークを防ぐ
+    private void OnDestroy()
+    {
+        for (int i = 0; i < m_frameGlowEntries.Count; i++)
+        {
+            if (m_frameGlowEntries[i].m_material != null)
+            {
+                Destroy(m_frameGlowEntries[i].m_material);
+            }
+        }
+        m_frameGlowEntries.Clear();
+    }
+
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.P)) 
@@ -112,10 +166,22 @@ public class RunAwayPortraitController : MonoBehaviour
             ChangeState("Teleport");
         }
 
+        if (Input.GetKeyDown(KeyCode.U))
+        {
+            ChangeState("Talk");
+        }
+
+        if (Input.GetKeyDown(KeyCode.Y))
+        {
+            ChangeState("SpawnGhost");
+        }
+
         if (!m_isInitialized)
         {
             return;
         }
+
+        UpdateFramePurpleGlow();
 
         if (m_behaviorMode == BehaviorMode.None || m_behaviorMode == BehaviorMode.Teleport)
         {
@@ -137,6 +203,14 @@ public class RunAwayPortraitController : MonoBehaviour
 
             case BehaviorMode.RunAway:
                 CalculateRunAwayMotion(out targetOffset, out targetRotationOffset);
+                break;
+
+            case BehaviorMode.Talk:
+                CalculateTalkMotion(out targetOffset, out targetRotationOffset);
+                break;
+
+            case BehaviorMode.SpawnGhost:
+                CalculateSpawnGhostMotion(out targetOffset, out targetRotationOffset);
                 break;
         }
 
@@ -182,8 +256,6 @@ public class RunAwayPortraitController : MonoBehaviour
         m_lastWrittenLocalRotation = transform.localRotation;
         m_localVisualCenter = CalculateLocalVisualCenter();
         m_isInitialized = true;
-
-        SetAnimatorTrigger("Idle");
     }
 
     public void ChangeState(string stateName)
@@ -198,16 +270,6 @@ public class RunAwayPortraitController : MonoBehaviour
         m_stateMachine.ChangeState(stateName);
     }
 
-    public void SetAnimatorTrigger(string triggerName)
-    {
-        if (m_animator == null || string.IsNullOrEmpty(triggerName))
-        {
-            return;
-        }
-
-        m_animator.SetTrigger(triggerName);
-    }
-
     // 待機ステート開始：その場で上下する挙動を開始
     public void StartIdle()
     {
@@ -215,12 +277,11 @@ public class RunAwayPortraitController : MonoBehaviour
         StopTeleportRoutine();
         RestoreScaleIfTeleported();
         SyncExternalTransformChanges();
+        SetFrameGlowActive(false);
 
         BeginMotionBlend();
         m_behaviorTimer = 0.0f;
         m_behaviorMode = BehaviorMode.Idle;
-
-        SetAnimatorTrigger(m_idleAnimatorTrigger);
     }
 
     // 逃げるステート開始：左右上下に揺れる挙動を開始
@@ -230,12 +291,47 @@ public class RunAwayPortraitController : MonoBehaviour
         StopTeleportRoutine();
         RestoreScaleIfTeleported();
         SyncExternalTransformChanges();
+        SetFrameGlowActive(false);
 
         BeginMotionBlend();
         m_behaviorTimer = 0.0f;
         m_behaviorMode = BehaviorMode.RunAway;
+    }
 
-        SetAnimatorTrigger(m_runAwayAnimatorTrigger);
+    // 話してるステート開始：1秒ごとに首を縦に振るうなずき挙動を開始
+    public void StartTalk()
+    {
+        InitializeIfNeeded();
+        StopTeleportRoutine();
+        RestoreScaleIfTeleported();
+        SyncExternalTransformChanges();
+        SetFrameGlowActive(false);
+
+        BeginMotionBlend();
+        m_behaviorTimer = 0.0f;
+        m_behaviorMode = BehaviorMode.Talk;
+    }
+
+    // お化け生成ステート開始：子オブジェクトFrameを紫発光させながらZ軸を左右に揺らす
+    public void StartSpawnGhost()
+    {
+        InitializeIfNeeded();
+        StopTeleportRoutine();
+        RestoreScaleIfTeleported();
+        SyncExternalTransformChanges();
+        PrepareFrameGlowMaterialsIfNeeded();
+        SetFrameGlowActive(true);
+
+        BeginMotionBlend();
+        m_behaviorTimer = 0.0f;
+        m_frameGlowPulseTimer = 0.0f;
+        m_behaviorMode = BehaviorMode.SpawnGhost;
+    }
+
+    // お化け生成ステート終了時などにFrameの紫発光をオフにする
+    public void StopFrameGlow()
+    {
+        SetFrameGlowActive(false);
     }
 
     // テレポートステート開始：土煙エフェクトを出しながらスケールを小さくしてその場で消える
@@ -244,12 +340,12 @@ public class RunAwayPortraitController : MonoBehaviour
         InitializeIfNeeded();
         StopTeleportRoutine();
         SyncExternalTransformChanges();
+        SetFrameGlowActive(false);
 
         m_isBlending = false;
         m_behaviorMode = BehaviorMode.Teleport;
         m_hasTeleported = false;
 
-        SetAnimatorTrigger(m_teleportAnimatorTrigger);
         SpawnTeleportDustEffect();
 
         if (gameObject.activeInHierarchy)
@@ -268,6 +364,7 @@ public class RunAwayPortraitController : MonoBehaviour
         InitializeIfNeeded();
         StopTeleportRoutine();
         SyncExternalTransformChanges();
+        ResetFrameGlowImmediate();
 
         m_behaviorMode = BehaviorMode.None;
         m_isBlending = false;
@@ -282,6 +379,7 @@ public class RunAwayPortraitController : MonoBehaviour
     {
         InitializeIfNeeded();
         StopTeleportRoutine();
+        ResetFrameGlowImmediate();
 
         m_hasTeleported = false;
         m_behaviorMode = BehaviorMode.None;
@@ -379,6 +477,261 @@ public class RunAwayPortraitController : MonoBehaviour
         {
             rotationOffset = Quaternion.identity;
         }
+    }
+
+    // 話してる：1秒ごとに首を縦に振ってうなずく挙動を計算する
+    private void CalculateTalkMotion(out Vector3 offset, out Quaternion rotationOffset)
+    {
+        float interval = Mathf.Max(0.1f, m_talkNodInterval);
+        float nodDuration = Mathf.Clamp(m_talkNodDuration, 0.05f, interval);
+        float cycleTime = Mathf.Repeat(m_behaviorTimer, interval);
+
+        // 1周期の先頭nodDuration秒だけ「素早く下げて滑らかに戻す」うなずき波形を作る
+        float nodAmount = 0.0f;
+        if (cycleTime < nodDuration)
+        {
+            float t = cycleTime / nodDuration;
+            const float downRatio = 0.4f;
+            if (t < downRatio)
+            {
+                nodAmount = Easing.EaseOutQuad(t / downRatio);
+            }
+            else
+            {
+                float upT = (t - downRatio) / (1.0f - downRatio);
+                nodAmount = 1.0f - Easing.EaseInOutSine(upT);
+            }
+        }
+
+        // うなずきに合わせた沈み込み＋合間の軽い上下浮遊を合成する
+        float idlePhase = m_behaviorTimer * m_talkIdleFrequency * Mathf.PI * 2.0f;
+        float bobY = Mathf.Sin(idlePhase) * m_talkIdleAmplitudeY - (nodAmount * m_talkNodDropY);
+
+        Vector3 localUp = GetLocalUpDirection();
+        offset = localUp * bobY;
+        rotationOffset = Quaternion.Euler(m_talkNodAngleX * nodAmount, 0.0f, 0.0f);
+    }
+
+    // お化け生成：Z軸を中心に左右へ揺らす挙動を計算する
+    private void CalculateSpawnGhostMotion(out Vector3 offset, out Quaternion rotationOffset)
+    {
+        float phase = m_behaviorTimer * m_spawnGhostShakeFrequency * Mathf.PI * 2.0f;
+        float swayZ = Mathf.Sin(phase) * m_spawnGhostShakeAngleZ;
+
+        offset = Vector3.zero;
+        rotationOffset = Quaternion.Euler(0.0f, 0.0f, swayZ);
+    }
+
+    // Frameの紫発光の目標ON/OFFフラグを設定する
+    private void SetFrameGlowActive(bool isActive)
+    {
+        m_isFrameGlowTargetActive = isActive;
+    }
+
+    // Frameの紫発光をフェードなしで即時リセットする
+    private void ResetFrameGlowImmediate()
+    {
+        m_isFrameGlowTargetActive = false;
+        m_frameGlowWeight = 0.0f;
+        ApplyFrameGlowWeight(0.0f);
+    }
+
+    // お化け生成ステート中のFrame紫発光ウェイトを毎フレーム滑らかにフェード更新する
+    private void UpdateFramePurpleGlow()
+    {
+        if (!m_isFrameGlowTargetActive && m_frameGlowWeight <= 0.0001f)
+        {
+            return;
+        }
+
+        PrepareFrameGlowMaterialsIfNeeded();
+
+        float targetWeight = m_isFrameGlowTargetActive ? 1.0f : 0.0f;
+        if (m_spawnGhostGlowFadeDuration <= 0.001f)
+        {
+            m_frameGlowWeight = targetWeight;
+        }
+        else
+        {
+            float step = Time.deltaTime / m_spawnGhostGlowFadeDuration;
+            m_frameGlowWeight = Mathf.MoveTowards(m_frameGlowWeight, targetWeight, step);
+        }
+
+        m_frameGlowPulseTimer += Time.deltaTime;
+        ApplyFrameGlowWeight(m_frameGlowWeight);
+    }
+
+    // 現在の発光ウェイトと脈動をFrameの各マテリアル（_EmissionColor）へ適用し、0になったら元へ戻す
+    private void ApplyFrameGlowWeight(float weight)
+    {
+        if (m_frameGlowEntries.Count == 0)
+        {
+            return;
+        }
+
+        float smoothWeight = Easing.Smooth01(Mathf.Clamp01(weight));
+        float pulseWave = Mathf.Sin(m_frameGlowPulseTimer * m_spawnGhostGlowPulseFrequency * Mathf.PI * 2.0f) * 0.5f + 0.5f;
+        float pulseMultiplier = 1.0f + (pulseWave - 0.5f) * 2.0f * m_spawnGhostGlowPulseAmount;
+        float effectiveIntensity = Mathf.Max(0.0f, m_spawnGhostGlowIntensity * pulseMultiplier);
+        Color targetEmission = m_spawnGhostGlowColor * effectiveIntensity;
+
+        for (int i = 0; i < m_frameGlowEntries.Count; i++)
+        {
+            FrameGlowMaterialEntry entry = m_frameGlowEntries[i];
+            if (entry.m_material == null)
+            {
+                continue;
+            }
+
+            if (entry.m_hasEmissionProperty)
+            {
+                if (smoothWeight > 0.001f)
+                {
+                    entry.m_material.EnableKeyword("_EMISSION");
+                    Color blendedEmission = Color.Lerp(entry.m_originalEmissionColor, targetEmission, smoothWeight);
+                    entry.m_material.SetColor(EmissionColorId, blendedEmission);
+                }
+                else
+                {
+                    entry.m_material.SetColor(EmissionColorId, entry.m_originalEmissionColor);
+                    if (!entry.m_hadEmissionKeyword)
+                    {
+                        entry.m_material.DisableKeyword("_EMISSION");
+                    }
+                }
+            }
+            else if (entry.m_baseColorPropertyId != 0)
+            {
+                Color blendedColor = Color.Lerp(entry.m_originalBaseColor, m_spawnGhostGlowColor, smoothWeight * 0.75f);
+                entry.m_material.SetColor(entry.m_baseColorPropertyId, blendedColor);
+            }
+        }
+    }
+
+    // 子オブジェクト「Frame」を探して紫発光用のマテリアルインスタンスを準備する
+    private void PrepareFrameGlowMaterialsIfNeeded()
+    {
+        if (m_isFrameGlowPrepared)
+        {
+            return;
+        }
+
+        m_isFrameGlowPrepared = true;
+        m_frameGlowEntries.Clear();
+
+        Transform frameRoot = ResolveFrameTarget(out bool isExactMatch);
+        if (frameRoot == null)
+        {
+            return;
+        }
+
+        Renderer[] renderers = frameRoot.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null)
+            {
+                continue;
+            }
+
+            if (!isExactMatch && r.gameObject.name.IndexOf("picture", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                continue;
+            }
+
+            Material[] sharedMats = r.sharedMaterials;
+            if (sharedMats == null || sharedMats.Length == 0)
+            {
+                continue;
+            }
+
+            Material[] instancedMats = new Material[sharedMats.Length];
+            for (int m = 0; m < sharedMats.Length; m++)
+            {
+                if (sharedMats[m] == null)
+                {
+                    continue;
+                }
+
+                Material clone = new Material(sharedMats[m]);
+                clone.name = sharedMats[m].name + "_FrameGlowInstance";
+                instancedMats[m] = clone;
+
+                FrameGlowMaterialEntry entry = new FrameGlowMaterialEntry();
+                entry.m_material = clone;
+                entry.m_hasEmissionProperty = clone.HasProperty(EmissionColorId);
+                entry.m_hadEmissionKeyword = clone.IsKeywordEnabled("_EMISSION");
+                entry.m_originalEmissionColor = entry.m_hasEmissionProperty ? clone.GetColor(EmissionColorId) : Color.black;
+
+                if (clone.HasProperty(BaseColorId))
+                {
+                    entry.m_baseColorPropertyId = BaseColorId;
+                    entry.m_originalBaseColor = clone.GetColor(BaseColorId);
+                }
+                else if (clone.HasProperty(ColorId))
+                {
+                    entry.m_baseColorPropertyId = ColorId;
+                    entry.m_originalBaseColor = clone.GetColor(ColorId);
+                }
+                else
+                {
+                    entry.m_baseColorPropertyId = 0;
+                    entry.m_originalBaseColor = Color.white;
+                }
+
+                m_frameGlowEntries.Add(entry);
+            }
+
+            r.sharedMaterials = instancedMats;
+        }
+    }
+
+    // 子階層から「Frame」オブジェクトを優先的に検索（見つからない場合は名前にframeを含む子へフォールバック）
+    private Transform ResolveFrameTarget(out bool isExactMatch)
+    {
+        if (m_frameTarget != null)
+        {
+            isExactMatch = true;
+            return m_frameTarget;
+        }
+
+        string targetName = string.IsNullOrEmpty(m_frameObjectName) ? "Frame" : m_frameObjectName;
+        Transform[] children = GetComponentsInChildren<Transform>(true);
+
+        for (int i = 0; i < children.Length; i++)
+        {
+            Transform child = children[i];
+            if (child == null || child == transform)
+            {
+                continue;
+            }
+
+            if (string.Equals(child.name, targetName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                m_frameTarget = child;
+                isExactMatch = true;
+                return m_frameTarget;
+            }
+        }
+
+        for (int i = 0; i < children.Length; i++)
+        {
+            Transform child = children[i];
+            if (child == null || child == transform)
+            {
+                continue;
+            }
+
+            if (child.name.IndexOf("frame", System.StringComparison.OrdinalIgnoreCase) >= 0 && child.GetComponentInChildren<Renderer>(true) != null)
+            {
+                m_frameTarget = child;
+                isExactMatch = false;
+                return m_frameTarget;
+            }
+        }
+
+        isExactMatch = false;
+        return null;
     }
 
     // テレポート：その場で見た目の中心に向かってスケールを0まで小さくして消える

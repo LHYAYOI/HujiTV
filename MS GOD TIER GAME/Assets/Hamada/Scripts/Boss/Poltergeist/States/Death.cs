@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using UnityEngine;
 
+//ポルターガイスト撃破時の演出（上を向く→一個ずつ自由落下）を制御するステート
 [CreateAssetMenu(fileName = "Death", menuName = "Scriptable Objects/Poltergeist/Death")]
 public class Death : StateBase
 {
@@ -43,6 +44,7 @@ public class Death : StateBase
         }
     }
 
+    //撃破ステート開始時：当たり判定を全て無効化し、撃破演出ルーチンを開始する
     public override void EnterState()
     {
         if (m_controller == null && m_stateOwner != null)
@@ -71,11 +73,13 @@ public class Death : StateBase
 
     }
 
+    //ステート終了時：実行中の撃破ルーチンが残っていれば安全に停止する
     public override void ExitState()
     {
         StopDeathRoutine();
     }
 
+    //実行中の撃破演出コルーチンを停止して参照をクリアする
     private void StopDeathRoutine()
     {
         if (m_deathRoutine == null)
