@@ -19121,6 +19121,7 @@ MonoBehaviour:
   inkSeconds: 5
   rideSpeed: 2.4
   secondPhase: {fileID: 2934193021}
+  m_bossHeight: 6
   onCleared:
     m_PersistentCalls:
       m_Calls: []
@@ -40446,7 +40447,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 417466452}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -48916,6 +48917,60 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 637ee166cddab9c44b3bbadc13ada361, type: 3}
+--- !u!1 &990884648
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 990884650}
+  - component: {fileID: 990884649}
+  m_Layer: 0
+  m_Name: Editor MP4 Replay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &990884649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990884648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 213bbb6f791d57f40aa907f12fd43266, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Laboratory.ReplayCapture.EditorDiskReplayRecorder
+  seconds: 900
+  framesPerSecond: 60
+  width: 1920
+  height: 1080
+  bitrateMegabits: 16
+  segmentSeconds: 5
+  cacheMegabytes: 4096
+  saveKey: 290
+  startOnEnable: 1
+  outputDirectory: 
+--- !u!4 &990884650
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990884648}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &991499697
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -94257,6 +94312,10 @@ PrefabInstance:
       propertyPath: m_target
       value: 
       objectReference: {fileID: 540407834}
+    - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_leadTimeMultiplier
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -98578,3 +98637,4 @@ SceneRoots:
   - {fileID: 1601200524}
   - {fileID: 694407540}
   - {fileID: 44000910}
+  - {fileID: 990884650}

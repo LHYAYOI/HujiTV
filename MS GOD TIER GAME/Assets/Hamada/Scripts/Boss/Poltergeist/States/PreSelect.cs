@@ -52,7 +52,7 @@ public class PreSelect : StateBase
         m_controller.ApplyQuizMaterialsToAllFrames();
 
         //３つの額縁を上に移動
-        yield return m_controller.MoveUpperBodyToOffsetRoutine(new Vector3(0, 0, -2.5f), 2);
+        yield return m_controller.MoveUpperBodyToOffsetRoutine(new Vector3(0, 0, 0), 2);
 
         m_preSelectRoutine = null;
 
