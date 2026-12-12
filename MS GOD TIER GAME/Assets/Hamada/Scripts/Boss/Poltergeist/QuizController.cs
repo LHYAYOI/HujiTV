@@ -50,12 +50,14 @@ public class QuizController : MonoBehaviour
     static readonly int SwirlAxisVId = Shader.PropertyToID("_SwirlAxisV");
     static readonly int SwirlHalfSizeId = Shader.PropertyToID("_SwirlHalfSize");
 
+    //初回起動時に絵のRendererを解決し、初期マテリアルを現在値として保持する
     private void Awake()
     {
         ResolveTargetRenderer();
         m_currentMaterial = m_defaultMaterial;
     }
 
+    //動的生成した渦切り替え用マテリアルを破棄してメモリリークを防ぐ
     private void OnDestroy()
     {
         if (m_runtimeSwirlMaterial != null)
@@ -65,26 +67,31 @@ public class QuizController : MonoBehaviour
         }
     }
 
+    //この額縁に割り当てるクイズデータを設定する
     public void SetQuizData(QuizData data)
     {
         m_quizData = data;
     }
 
+    //この額縁がすでに正解魔法で攻撃済みかどうかを返す
     public bool IsAttacked()
     {
         return m_isAttacked;
     }
 
+    //現在渦切り替えアニメーションを再生中かどうかを返す
     public bool IsSwirling()
     {
         return m_isSwirling;
     }
 
+    //Selectステート開始時に攻撃済みフラグをリセットする
     public void ResetAttackedState()
     {
         m_isAttacked = false;
     }
 
+    //攻撃時に弾を発射するワールド座標を返す
     public Vector3 GetShootPosition()
     {
         if (m_shootPoint != null)
@@ -248,6 +255,7 @@ public class QuizController : MonoBehaviour
         m_swirlCoroutine = null;
     }
 
+    //魔法が当たった時の正解判定と、コライダー無効化・全額縁撃破チェックを行う
     public void HitProcess(HitData data)
     {
         if (m_isAttacked || m_quizData == null || data == null)
@@ -279,6 +287,7 @@ public class QuizController : MonoBehaviour
         }
     }
 
+    //進行中の渦切り替えコルーチンを停止する
     private void StopSwirlCoroutine()
     {
         if (m_swirlCoroutine != null)
@@ -290,11 +299,13 @@ public class QuizController : MonoBehaviour
         m_isSwirling = false;
     }
 
+    //設定中のQuizDataからクイズ用の絵マテリアルを取得する
     private Material GetQuizMaterial()
     {
         return m_quizData != null ? m_quizData.GetSprite() : null;
     }
 
+    //切り替え元（Material A）として使う現在のマテリアルを解決する
     private Material ResolveCurrentMaterial()
     {
         if (m_currentMaterial != null)
@@ -311,6 +322,7 @@ public class QuizController : MonoBehaviour
         return m_defaultMaterial;
     }
 
+    //絵を表示するRendererが未指定なら、子階層から名前にpictureを含むメッシュを自動検索する
     private void ResolveTargetRenderer()
     {
         if (m_targetRenderer != null)
@@ -344,6 +356,7 @@ public class QuizController : MonoBehaviour
         }
     }
 
+    //この額縁専用の渦切り替えマテリアルインスタンスを1つ生成してキャッシュする
     private Material EnsureRuntimeSwirlMaterial()
     {
         if (m_runtimeSwirlMaterial != null)
@@ -369,6 +382,7 @@ public class QuizController : MonoBehaviour
         return null;
     }
 
+    //ターゲットRendererの指定スロットへマテリアルを差し替える
     private void ApplyMaterialToRenderer(Material mat)
     {
         ResolveTargetRenderer();

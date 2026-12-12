@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 public class BodyPartMover : MonoBehaviour
 {
@@ -66,6 +67,23 @@ public class BodyPartMover : MonoBehaviour
     [SerializeField] float m_legPedalAngleZ = 18.0f;
     [SerializeField] float m_hitToNoiseTransitionDuration = 0.4f;
 
+    [Header("波紋エフェクト設定")]
+    [SerializeField] GameObject m_rippleEffectPrefab;
+    [SerializeField] GameObject m_rippleEffectInstance;
+    [SerializeField] Transform m_rippleEffectPoint;
+    [SerializeField] Vector3 m_rippleLocalOffset = new Vector3(0.0f, 0.0f, -0.05f);
+    [SerializeField] Vector3 m_rippleLocalEuler = new Vector3(0.0f, 180.0f, 0.0f);
+    [SerializeField] float m_rippleLocalScale = 1.0f;
+    [SerializeField] bool m_clearRippleOnStop = false;
+
+    [Header("波紋の額縁マスク設定")]
+    [SerializeField] Shader m_rippleMaskShader;
+    [SerializeField] bool m_enableRippleFrameMask = true;
+    [SerializeField] Vector2 m_rippleFrameSizeScale = new Vector2(0.92f, 0.92f);
+    [SerializeField] float m_rippleFrameMaskSoftness = 0.15f;
+    [SerializeField] float m_rippleFrameCornerRadius = 0.05f;
+    [SerializeField] Vector2 m_rippleFrameManualHalfSize = Vector2.zero;
+
     Vector3 m_startAnchorPosition;
     Quaternion m_startLocalRotation;
     Vector3 m_localSpinPivot;
@@ -106,6 +124,19 @@ public class BodyPartMover : MonoBehaviour
     bool m_isDeathLookUpFinished = false;
     bool m_isDeathFallFinished = false;
 
+    ParticleSystem[] m_rippleParticleSystems;
+    List<Material> m_rippleMaskMaterials = new List<Material>();
+    Vector3 m_frameMaskLocalCenter = Vector3.zero;
+    Vector2 m_frameMaskHalfSize = new Vector2(0.8f, 1.0f);
+    bool m_isRippleInitialized = false;
+    bool m_lastBodyMeshActive = false;
+
+    static readonly int FrameMaskEnabledId = Shader.PropertyToID("_FrameMaskEnabled");
+    static readonly int FrameHalfSizeId = Shader.PropertyToID("_FrameHalfSize");
+    static readonly int FrameMaskSoftnessId = Shader.PropertyToID("_FrameMaskSoftness");
+    static readonly int FrameCornerRadiusId = Shader.PropertyToID("_FrameCornerRadius");
+    static readonly int WorldToFrameMatrixId = Shader.PropertyToID("_WorldToFrameMatrix");
+
     private void Awake()
     {
         if (m_anchor != null)
@@ -120,10 +151,42 @@ public class BodyPartMover : MonoBehaviour
     {
         m_seed = Random.Range(0f, 1000f);
         m_localSpinPivot = CalculateLocalVisualCenter();
+
+        //波紋エフェクトを準備し、開始時の体メッシュの表示状態に合わせて再生/停止を同期する
+        InitializeRippleEffectIfNeeded();
+        bool isBodyActive = m_bodyMesh != null && m_bodyMesh.activeSelf;
+        m_lastBodyMeshActive = isBodyActive;
+        SetRippleEffectActive(isBodyActive, !isBodyActive);
+    }
+
+    //動的複製した波紋マスク用マテリアルを破棄してメモリリークを防ぐ
+    private void OnDestroy()
+    {
+        for (int i = 0; i < m_rippleMaskMaterials.Count; i++)
+        {
+            if (m_rippleMaskMaterials[i] != null)
+            {
+                Destroy(m_rippleMaskMaterials[i]);
+            }
+        }
+        m_rippleMaskMaterials.Clear();
+    }
+
+    //Updateで確定した額縁の最新姿勢を波紋マスクシェーダーへ反映する
+    private void LateUpdate()
+    {
+        UpdateRippleFrameMaskUniforms();
     }
 
     void Update()
     {
+        //Inspectorや外部から体メッシュの表示が直接切り替わった場合も波紋を連動させる
+        if (m_bodyMesh != null && m_bodyMesh.activeSelf != m_lastBodyMeshActive)
+        {
+            m_lastBodyMeshActive = m_bodyMesh.activeSelf;
+            SetRippleEffectActive(m_lastBodyMeshActive, false);
+        }
+
         if (m_anchor == null)
         {
             return;
@@ -491,9 +554,291 @@ public class BodyPartMover : MonoBehaviour
         m_anchor.localPosition = position;
     }
 
+    //体の部位メッシュの表示切替と同時に波紋エフェクトの再生・停止も連動させる
     public void SetMeshActiveFlag(bool flag) 
     {
-        m_bodyMesh.SetActive(flag);
+        if (m_bodyMesh != null)
+        {
+            m_bodyMesh.SetActive(flag);
+        }
+
+        m_lastBodyMeshActive = flag;
+        SetRippleEffectActive(flag, false);
+    }
+
+    //体の部位が肖像画から出ている間だけ波紋エフェクトを再生し、引っ込めたら停止する
+    public void SetRippleEffectActive(bool isActive, bool forceClearOnStop = false)
+    {
+        InitializeRippleEffectIfNeeded();
+
+        if (m_rippleEffectInstance == null || m_rippleParticleSystems == null)
+        {
+            return;
+        }
+
+        if (isActive)
+        {
+            //再生開始：非アクティブなら起こしてから配下の全ParticleSystemを再生する
+            if (!m_rippleEffectInstance.activeSelf)
+            {
+                m_rippleEffectInstance.SetActive(true);
+            }
+
+            for (int i = 0; i < m_rippleParticleSystems.Length; i++)
+            {
+                if (m_rippleParticleSystems[i] != null)
+                {
+                    m_rippleParticleSystems[i].Play(false);
+                }
+            }
+        }
+        else
+        {
+            //停止処理：通常は発生だけ止めて自然に消えさせ、初期化時などは即時クリアする
+            ParticleSystemStopBehavior stopBehavior = (forceClearOnStop || m_clearRippleOnStop) ? ParticleSystemStopBehavior.StopEmittingAndClear : ParticleSystemStopBehavior.StopEmitting;
+            for (int i = 0; i < m_rippleParticleSystems.Length; i++)
+            {
+                if (m_rippleParticleSystems[i] != null)
+                {
+                    m_rippleParticleSystems[i].Stop(false, stopBehavior);
+                }
+            }
+        }
+    }
+
+    //波紋エフェクトの初回セットアップ（生成・額縁中央への配置・マスク用マテリアル差し替え）
+    private void InitializeRippleEffectIfNeeded()
+    {
+        if (m_isRippleInitialized)
+        {
+            return;
+        }
+
+        m_isRippleInitialized = true;
+        CalculateFrameMaskLocalBounds(out m_frameMaskLocalCenter, out m_frameMaskHalfSize);
+
+        if (m_rippleEffectInstance == null && m_rippleEffectPrefab != null)
+        {
+            //額縁パーツの子として生成し、浮遊・回転しても追従するようにする
+            Transform spawnParent = m_rippleEffectPoint != null ? m_rippleEffectPoint : transform;
+            m_rippleEffectInstance = Instantiate(m_rippleEffectPrefab, spawnParent);
+            m_rippleEffectInstance.name = m_rippleEffectPrefab.name;
+
+            if (m_rippleEffectPoint != null)
+            {
+                m_rippleEffectInstance.transform.localPosition = m_rippleLocalOffset;
+            }
+            else
+            {
+                m_rippleEffectInstance.transform.localPosition = m_frameMaskLocalCenter + m_rippleLocalOffset;
+            }
+
+            m_rippleEffectInstance.transform.localRotation = Quaternion.Euler(m_rippleLocalEuler);
+            m_rippleEffectInstance.transform.localScale = Vector3.one * Mathf.Max(0.01f, m_rippleLocalScale);
+        }
+
+        if (m_rippleEffectInstance != null)
+        {
+            m_rippleParticleSystems = m_rippleEffectInstance.GetComponentsInChildren<ParticleSystem>(true);
+            SetupRippleFrameMaskMaterials();
+            UpdateRippleFrameMaskUniforms();
+        }
+    }
+
+    //波紋パーティクルのマテリアルを個別インスタンス化し、額縁マスク対応シェーダーへ差し替える
+    private void SetupRippleFrameMaskMaterials()
+    {
+        m_rippleMaskMaterials.Clear();
+
+        if (m_rippleEffectInstance == null)
+        {
+            return;
+        }
+
+        Shader maskShader = m_rippleMaskShader != null ? m_rippleMaskShader : Shader.Find("Custom/Particles/DissolveEmissionFrameMask");
+        if (maskShader == null)
+        {
+            return;
+        }
+
+        ParticleSystemRenderer[] psRenderers = m_rippleEffectInstance.GetComponentsInChildren<ParticleSystemRenderer>(true);
+        for (int i = 0; i < psRenderers.Length; i++)
+        {
+            ParticleSystemRenderer psr = psRenderers[i];
+            if (psr == null)
+            {
+                continue;
+            }
+
+            Material[] sharedMats = psr.sharedMaterials;
+            if (sharedMats == null || sharedMats.Length == 0)
+            {
+                continue;
+            }
+
+            Material[] clonedMats = new Material[sharedMats.Length];
+            bool replacedAny = false;
+
+            for (int m = 0; m < sharedMats.Length; m++)
+            {
+                Material srcMat = sharedMats[m];
+                if (srcMat == null)
+                {
+                    continue;
+                }
+
+                //元のParticleDissolve系マテリアルだけ複製して額縁マスク付きシェーダーへ差し替える（共有アセットは汚さない）
+                if (srcMat.shader != null && (srcMat.shader.name == "Particles/Dissolve Emission" || srcMat.shader.name == "Custom/Particles/DissolveEmissionFrameMask"))
+                {
+                    Material clone = new Material(srcMat);
+                    clone.name = srcMat.name + "_FrameMasked";
+                    clone.shader = maskShader;
+                    clonedMats[m] = clone;
+                    m_rippleMaskMaterials.Add(clone);
+                    replacedAny = true;
+                }
+                else
+                {
+                    clonedMats[m] = srcMat;
+                }
+            }
+
+            if (replacedAny)
+            {
+                psr.sharedMaterials = clonedMats;
+            }
+        }
+    }
+
+    //額縁の現在姿勢（ワールド→額縁ローカル変換行列）と枠サイズを波紋マスクシェーダーへ毎フレーム転送する
+    private void UpdateRippleFrameMaskUniforms()
+    {
+        if (m_rippleMaskMaterials.Count == 0 || m_rippleEffectInstance == null || !m_rippleEffectInstance.activeInHierarchy)
+        {
+            return;
+        }
+
+        Vector3 maskCenter = m_rippleEffectPoint != null ? transform.InverseTransformPoint(m_rippleEffectPoint.position) : m_frameMaskLocalCenter;
+        Vector2 baseHalf = (m_rippleFrameManualHalfSize.x > 0.001f && m_rippleFrameManualHalfSize.y > 0.001f) ? m_rippleFrameManualHalfSize : m_frameMaskHalfSize;
+        Vector2 scaledHalf = new Vector2(Mathf.Max(0.01f, baseHalf.x * m_rippleFrameSizeScale.x), Mathf.Max(0.01f, baseHalf.y * m_rippleFrameSizeScale.y));
+
+        //ワールド座標を額縁の絵中心(0,0,0)基準のローカル座標へ移す行列を作成する
+        Matrix4x4 worldToFrame = Matrix4x4.Translate(-maskCenter) * transform.worldToLocalMatrix;
+        float enabledVal = m_enableRippleFrameMask ? 1.0f : 0.0f;
+
+        for (int i = 0; i < m_rippleMaskMaterials.Count; i++)
+        {
+            Material mat = m_rippleMaskMaterials[i];
+            if (mat == null)
+            {
+                continue;
+            }
+
+            mat.SetFloat(FrameMaskEnabledId, enabledVal);
+            mat.SetVector(FrameHalfSizeId, new Vector4(scaledHalf.x, scaledHalf.y, 0.0f, 0.0f));
+            mat.SetFloat(FrameMaskSoftnessId, Mathf.Max(0.001f, m_rippleFrameMaskSoftness));
+            mat.SetFloat(FrameCornerRadiusId, Mathf.Max(0.0f, m_rippleFrameCornerRadius));
+            mat.SetMatrix(WorldToFrameMatrixId, worldToFrame);
+        }
+    }
+
+    //肖像画の絵メッシュ（*_picture）のローカルBoundsから額縁内側の中心と縦横半サイズを正確に算出する
+    private void CalculateFrameMaskLocalBounds(out Vector3 localCenter, out Vector2 localHalfSize)
+    {
+        Renderer pictureRenderer = FindPictureRenderer();
+        if (pictureRenderer != null)
+        {
+            Bounds meshBounds = default;
+            Transform refTransform = pictureRenderer.transform;
+            bool hasBounds = false;
+
+            if (pictureRenderer is SkinnedMeshRenderer smr)
+            {
+                if (smr.rootBone != null)
+                {
+                    refTransform = smr.rootBone;
+                }
+
+                if (smr.localBounds.size.sqrMagnitude > 0.0001f)
+                {
+                    meshBounds = smr.localBounds;
+                    hasBounds = true;
+                }
+                else if (smr.sharedMesh != null)
+                {
+                    meshBounds = smr.sharedMesh.bounds;
+                    hasBounds = true;
+                }
+            }
+            else
+            {
+                MeshFilter mf = pictureRenderer.GetComponent<MeshFilter>();
+                if (mf != null && mf.sharedMesh != null)
+                {
+                    meshBounds = mf.sharedMesh.bounds;
+                    hasBounds = true;
+                }
+            }
+
+            if (hasBounds)
+            {
+                //メッシュBoundsの8頂点をこのパーツのローカル空間へ変換し、傾いた配置でも正確な縦横幅を求める
+                Vector3 c = meshBounds.center;
+                Vector3 e = meshBounds.extents;
+
+                Vector3 minP = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                Vector3 maxP = new Vector3(float.MinValue, float.MinValue, float.MinValue);
+
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    {
+                        for (int sz = -1; sz <= 1; sz += 2)
+                        {
+                            Vector3 cornerRef = new Vector3(c.x + e.x * sx, c.y + e.y * sy, c.z + e.z * sz);
+                            Vector3 cornerWorld = refTransform.TransformPoint(cornerRef);
+                            Vector3 cornerLocal = transform.InverseTransformPoint(cornerWorld);
+
+                            minP = Vector3.Min(minP, cornerLocal);
+                            maxP = Vector3.Max(maxP, cornerLocal);
+                        }
+                    }
+                }
+
+                localCenter = (minP + maxP) * 0.5f;
+                Vector3 halfExtents = (maxP - minP) * 0.5f;
+                localHalfSize = new Vector2(Mathf.Max(0.05f, halfExtents.x), Mathf.Max(0.05f, halfExtents.y));
+                return;
+            }
+
+            localCenter = transform.InverseTransformPoint(pictureRenderer.bounds.center);
+            localHalfSize = new Vector2(0.8f, 1.0f);
+            return;
+        }
+
+        localCenter = m_localSpinPivot;
+        localHalfSize = new Vector2(0.8f, 1.0f);
+    }
+
+    //子階層から肖像画の絵部分（名前にpictureを含むRenderer）を検索して返す
+    private Renderer FindPictureRenderer()
+    {
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer r = renderers[i];
+            if (r == null)
+            {
+                continue;
+            }
+
+            if (r.gameObject.name.IndexOf("picture", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return r;
+            }
+        }
+
+        return null;
     }
 
     public MoveMode GetMoveMode()
