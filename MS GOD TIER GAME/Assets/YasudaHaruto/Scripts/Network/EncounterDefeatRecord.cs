@@ -57,7 +57,7 @@ namespace YasudaHaruto
         private void OnSwarmDefeated(GroupLeader leader)
         {
             if (leader.gameObject.scene == gameObject.scene)
-                Record(ENCOUNTER_SPECIES.CHARGING_SWARM);
+                Record(ENCOUNTER_SPECIES.MINI_GHOST);
         }
 
         // Bound to SpiderController.m_onDeadFinished on the normal route.

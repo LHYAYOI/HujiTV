@@ -193,8 +193,9 @@ public class BookNetworkServer : MonoBehaviour
         BeginGame();
     }
 
-    private void ResetRideInput()
+    public void ResetRideInput()
     {
+        if (Owner != this) { Owner.ResetRideInput(); return; }
         m_isGameStarted = false;
         m_startNotified.Clear();
         m_cursorPosition = Vector2.zero;

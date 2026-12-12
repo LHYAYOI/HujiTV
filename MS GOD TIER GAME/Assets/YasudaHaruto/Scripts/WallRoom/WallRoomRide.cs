@@ -1,3 +1,4 @@
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Splines;
 
@@ -34,6 +35,7 @@ namespace YasudaHaruto.WallRoom
         private Quaternion m_otherClosedRotation;
         private int m_advancesSinceZoom;
         private float m_closeWallFov;
+        private CinemachineBasicMultiChannelPerlin m_wallNoise;
 
         private void Start()
         {
@@ -61,7 +63,29 @@ namespace YasudaHaruto.WallRoom
             m_camera.DollyCamera(m_dollySeconds, m_distantWallFov, .35f);
         }
 
-        public void StartWallRumble() => m_camera.SetRateOnTrolleyShake(1f);
+        public void StartWallRumble()
+        {
+            m_camera.SetRateOnTrolleyShake(1f);
+            // Happyou のワゴン内 BattleCamera は通常の揺れがゼロ。
+            // 壁戦だけ、倍率を掛ける前の Perlin の標準値を使う。
+            if (gameObject.scene.path != RideSceneFlow.Happyou) return;
+            var battle = m_camera.GetCameraByName("BattleCamera").GetCamera();
+            if (!battle || !battle.TryGetComponent(out CinemachineBasicMultiChannelPerlin noise)) return;
+            if (noise.AmplitudeGain != 0f || noise.FrequencyGain != 0f) return;
+            m_wallNoise = noise;
+            noise.AmplitudeGain = .1f;
+            noise.FrequencyGain = 1f;
+        }
+
+        private void StopWallRumble()
+        {
+            if (!m_wallNoise) return;
+            m_wallNoise.AmplitudeGain = 0f;
+            m_wallNoise.FrequencyGain = 0f;
+            m_wallNoise = null;
+        }
+
+        private void OnDisable() => StopWallRumble();
 
         public void OnWallAdvanced(float approachFraction)
         {
@@ -87,6 +111,7 @@ namespace YasudaHaruto.WallRoom
                 m_exitDistance = m_route.CalculateLength();
             }
             if (TargetSelector.Instance) TargetSelector.Instance.Resetrange();
+            StopWallRumble();
             m_camera.SetRateOnTrolleyShake(0f);
             // ブレンド元の戦闘カメラは壁を向いたままにする。
             // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。

@@ -24,6 +24,7 @@ public enum PAGE_INSERT_TYPE
 public class PageData : ScriptableObject
 {
     [SerializeField] private byte m_pageId;
+    [SerializeField] private byte m_displayOrder;
     [SerializeField] private PAGE_INSERT_TYPE m_insertType;
     [SerializeField] private string m_displayName;
     [SerializeField] private PAGE_TYPE m_pageType;
@@ -43,6 +44,7 @@ public class PageData : ScriptableObject
     public Sprite TabIllustration => m_tabIllustration;
 
     public byte PageId => m_pageId;
+    public byte DisplayOrder => m_displayOrder == 0 ? m_pageId : m_displayOrder;
 
     public PAGE_INSERT_TYPE InsertType => m_insertType;
 

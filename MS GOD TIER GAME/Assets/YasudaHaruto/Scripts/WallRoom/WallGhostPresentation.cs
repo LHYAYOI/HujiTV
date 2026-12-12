@@ -11,6 +11,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private Animator m_animator;
         [SerializeField] private Transform m_bodyPivot;
         [SerializeField] private TargetableObject m_target;
+        [SerializeField, Min(0f)] private float m_reticleDrop;
+        private TargetLockOnUIManager m_reticleCanvas;
+        private readonly System.Collections.Generic.List<LockOnTargetController> m_reticles = new();
         [SerializeField] private GameObject m_stepDust;
         [SerializeField, Min(0f)] private float m_ceilingDustPerSecond = 3f;
         private GameObject m_ceilingDust;
@@ -86,7 +89,7 @@ namespace YasudaHaruto.WallRoom
             if (m_to > m_from && previousElapsed < m_travelDuration && m_elapsed >= m_travelDuration)
             {
                 ShowStepDust();
-                if (m_shake) m_shake.ShakeCamera(.45f, .24f);
+                ShakeImpact(.45f, .24f);
             }
             if (m_to < m_from && IsMoving && Time.time >= m_nextRetreatShakeTime)
             {
@@ -103,14 +106,25 @@ namespace YasudaHaruto.WallRoom
             m_animator.SetBool("bMove", false);
         }
 
+        private void ShakeImpact(float intensity, float duration)
+        {
+            // カメラを差し替えても現在の乗車視点へ送る。単体シーンの直接指定も残す。
+            var manager = CameraManager.Instance;
+            var camera = manager ? manager.GetCurrentCamera().GetCamera() : null;
+            if (camera && camera.TryGetComponent(out CameraShake activeShake))
+                activeShake.ShakeCamera(intensity, duration);
+            else if (m_shake)
+                m_shake.ShakeCamera(intensity, duration);
+        }
+
         private void ShakeDuringRetreat()
         {
             var camera = Camera.main;
-            if (!camera || !CameraManager.Instance || m_retreatShake <= 0f) return;
+            if (!camera || m_retreatShake <= 0f) return;
             float distance = Vector3.Distance(m_wall.position, camera.transform.position);
             float rate = m_retreatFalloff.Evaluate(Mathf.InverseLerp(5f, 30f, distance));
             // 短い揺れを重ねる。再発進でカメラが切り替わっても現在の乗車視点に届く。
-            CameraManager.Instance.ShakeCamera(.4f, m_retreatShake * Mathf.Lerp(.05f, 1f, rate));
+            ShakeImpact(m_retreatShake * Mathf.Lerp(.05f, 1f, rate), .4f);
         }
 
         public void StartCeilingDust()
@@ -195,7 +209,22 @@ namespace YasudaHaruto.WallRoom
                 step / WallGhostEncounter.AttackStep);
         }
 
-        public void SetTarget(bool active) => m_target.SetTargetable(active);
+        public void SetTarget(bool active)
+        {
+            m_target.SetTargetable(active);
+            if (active && m_reticleDrop > 0f && !m_reticleCanvas)
+                m_reticleCanvas = FindFirstObjectByType<TargetLockOnUIManager>();
+        }
+
+        private void LateUpdate()
+        {
+            // 共通UIの追従後に表示だけを下げる。注視点と魔法の着弾点は動かさない。
+            if (!m_reticleCanvas || m_reticleDrop <= 0f || !m_target) return;
+            m_reticleCanvas.GetComponentsInChildren(false, m_reticles);
+            foreach (var reticle in m_reticles)
+                if (reticle.GetTarget() == m_target)
+                    reticle.transform.position = m_target.transform.position + Vector3.down * m_reticleDrop;
+        }
         public void Attack() => m_animator.SetTrigger("tAttack");
 
         // トリガーから実際のステート開始までは遷移待ちがあり得る。攻撃自身の再生位置で判定する。
@@ -212,12 +241,12 @@ namespace YasudaHaruto.WallRoom
             m_animator.PlayInFixedTime(DamageState, 0, FaceTurnStartSeconds);
             m_animator.Update(0f);
             m_recoilTime = .35f;
-            if (m_shake) m_shake.ShakeCamera(m_pushShake, .18f);
+            ShakeImpact(m_pushShake, .18f);
         }
 
         public void ShakeOnPlayerHit()
         {
-            if (m_shake) m_shake.ShakeCamera(m_playerHitShake, .4f);
+            ShakeImpact(m_playerHitShake, .4f);
         }
 
     }

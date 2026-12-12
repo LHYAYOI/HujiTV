@@ -14,11 +14,21 @@ namespace YasudaHaruto
         private SplineContainer m_bedroom;
         private float m_length;
         private float m_cruiseSpeed;
+        private float m_gateDistance = float.PositiveInfinity;
         private bool m_readyToPark;
         private bool m_leftStage;
         public bool HasArrived { get; private set; }
 
         public void BeginTerminalReturn(CartController cart) => Begin(cart, null);
+
+        public void BeginResultPreview(CartController cart)
+        {
+            // 7キーでは壁の出口や床を経由せず、他の部屋と重ならない水平な直線に入る。
+            BuildRoute(Vector3.down * 400f, Vector3.forward, null, true);
+            Begin(cart, null, true);
+            var camera = CameraManager.Instance?.GetCurrentCamera().GetCamera();
+            if (camera) camera.PreviousStateIsValid = false;
+        }
 
         // 扉が開く前に、出口レールの実際の終点・接線にトンネルを接続する。
         // 準備中はワゴンの速度やカメラに触れない。
@@ -27,7 +37,9 @@ namespace YasudaHaruto
             BuildRoute(exit.EvaluatePosition(1f), ((Vector3)exit.EvaluateTangent(1f)).normalized, null);
         }
 
-        public void Begin(CartController cart, SplineContainer bedroom)
+        public void Begin(CartController cart, SplineContainer bedroom) => Begin(cart, bedroom, false);
+
+        private void Begin(CartController cart, SplineContainer bedroom, bool preview)
         {
             m_cart = cart;
             m_bedroom = bedroom;
@@ -39,17 +51,18 @@ namespace YasudaHaruto
                 if (entry != null) defeated.Add(entry);
             }
 
-            bool enteringFromWall = m_route != null;
-            if (!enteringFromWall) BuildRoute(cart.transform.position, cart.transform.forward, bedroom);
+            bool enteringFromWall = !preview && m_route != null;
+            if (!m_route) BuildRoute(cart.transform.position, cart.transform.forward, bedroom);
             CameraManager.Instance?.SwitchCamera("FPSCamera");
-            float offset = enteringFromWall ? Mathf.Max(0f, cart.SplineOffset - cart.CurrentSpline.CalculateLength()) : 0f;
+            float offset = enteringFromWall ? Mathf.Max(0f, cart.SplineOffset - cart.CurrentSpline.CalculateLength())
+                : preview ? 11f : 0f;
             cart.SetSpline(m_route, offset, false, !enteringFromWall);
             m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
             if (!enteringFromWall) cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
             StartCoroutine(ShowResults(defeated));
         }
 
-        private void BuildRoute(Vector3 start, Vector3 forward, SplineContainer bedroom)
+        private void BuildRoute(Vector3 start, Vector3 forward, SplineContainer bedroom, bool preview = false)
         {
             var tunnel = new GameObject("帰還トンネル");
             tunnel.transform.SetParent(transform, true);
@@ -64,13 +77,20 @@ namespace YasudaHaruto
             var points = new[] { start, start + forward * 6f, first, middle, approach,
                 end - arrival * 6f };
             var spline = new Spline();
-            foreach (var point in points) spline.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (preview && i == 2)
+                    spline.Add(new BezierKnot((float3)(start + forward * 16f)), TangentMode.AutoSmooth);
+                spline.Add(new BezierKnot((float3)points[i]), TangentMode.AutoSmooth);
+            }
             int mouthIndex = spline.Count;
+            bool upperGate = !bedroom && gameObject.scene.path == RideSceneFlow.Happyou;
             if (bedroom)
                 spline.Add(new BezierKnot((float3)end), TangentMode.AutoSmooth);
             else
             {
                 var station = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
+                if (upperGate) station.UseUpperGate();
                 station.DockAt(end, arrival);
                 station.AppendTo(spline);
             }
@@ -78,7 +98,8 @@ namespace YasudaHaruto
             m_length = m_route.CalculateLength();
             // 円形の入口から先には駅モデルの内壁と線路がある。
             float tunnelEnd = spline.ConvertIndexUnit(mouthIndex, PathIndexUnit.Knot, PathIndexUnit.Normalized);
-            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length, tunnelEnd);
+            if (upperGate) m_gateDistance = tunnelEnd * m_length;
+            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length, tunnelEnd, upperGate);
         }
 
         private IEnumerator ShowResults(List<GuideResultCatalog.Entry> entries)
@@ -127,7 +148,8 @@ namespace YasudaHaruto
                 }
                 var camera = Camera.main;
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = new Color(.065f, .085f, .14f);
+                camera.backgroundColor = gameObject.scene.path == RideSceneFlow.Happyou
+                    ? Color.black : new Color(.065f, .085f, .14f);
             }
             float remaining = m_length - m_cart.SplineOffset;
             if (remaining <= .03f && m_readyToPark)
@@ -140,7 +162,10 @@ namespace YasudaHaruto
             }
             float dt = Mathf.Max(Time.deltaTime, .001f);
             float limit = Mathf.Max(0f, remaining - (m_readyToPark ? 0f : 4f));
-            float speed = Mathf.MoveTowards(m_cart.Speed, m_cruiseSpeed, 2.5f * dt);
+            float targetSpeed = m_cruiseSpeed;
+            if (m_cart.SplineOffset >= m_gateDistance - 10f)
+                targetSpeed = Mathf.Min(targetSpeed, 3.6f);
+            float speed = Mathf.MoveTowards(m_cart.Speed, targetSpeed, 2.5f * dt);
             m_cart.SetSpeed(Mathf.Min(speed, Mathf.Sqrt(5f * limit), limit / dt));
         }
 
@@ -148,7 +173,9 @@ namespace YasudaHaruto
         {
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
-            RideSceneFlow.Instance.Go(RideStop.Title);
+            if (gameObject.scene.path == RideSceneFlow.Happyou)
+                RideSceneFlow.Instance.ShowArrival();
+            else RideSceneFlow.Instance.Go(RideStop.Title);
         }
     }
 }

@@ -16,26 +16,75 @@ namespace YasudaHaruto
             new(.01f, -2.53f, -14.3f), new(.01f, -2.53f, -10f), new(.01f, -2.53f, -5f)
         };
         private Mesh m_trackMesh;
-        public Vector3 Berth => transform.TransformPoint(Stops[Stops.Length - 1]);
+        private Vector3[] m_approach = Stops;
+        public Vector3 Berth => transform.TransformPoint(m_approach[m_approach.Length - 1]);
+        public Vector3 Departure => -transform.forward;
+        private const float TunnelEntrance = 9f;
+        private const float TunnelLength = 21f;
+        public const float FadeStart = TunnelEntrance + 1f;
+
+        // 帰着時も次の出発時もホームの開放端から同じ内壁が見えるようにする。
+        private void BuildDepartureTunnel()
+        {
+            var tunnel = new GameObject("出発トンネル").AddComponent<SplineContainer>();
+            tunnel.transform.SetParent(transform, false);
+            var start = m_approach[m_approach.Length - 1] + Vector3.back * TunnelEntrance;
+            var spline = new Spline();
+            spline.Add(new BezierKnot((float3)start), TangentMode.Linear);
+            spline.Add(new BezierKnot((float3)(start + Vector3.back * TunnelLength)), TangentMode.Linear);
+            tunnel.Spline = spline;
+            tunnel.gameObject.AddComponent<GuideTunnelShell>().Build(tunnel, TunnelLength, closeEnd: true);
+        }
+
+        // FBXの円筒は奥端 z=12.06 から飾り枠 z=4.72 まで。枠の内側を水平に通り、
+        // 飾り枠を抜けてからホームに降り、切れている側へ向いて停車する。
+        public void UseUpperGate()
+        {
+            float offset = 0f;
+            foreach (var filter in GetComponentsInChildren<MeshFilter>())
+            {
+                if (!filter.sharedMesh) continue;
+                var bounds = filter.sharedMesh.bounds;
+                Vector3 span = filter.transform.TransformVector(Vector3.forward * bounds.size.z);
+                if (span.magnitude < 20f) continue;
+                var center = transform.InverseTransformPoint(filter.transform.TransformPoint(bounds.center));
+                offset = center.z + 1.14263f;
+                break;
+            }
+            m_approach = new Vector3[]
+            {
+                new(.01f, 1.35f, 12.06f), new(.01f, 1.35f, 7f),
+                new(.01f, 1.35f, 4.15f), new(.01f, 1.04f, 2.7f),
+                new(.01f, -2.22f, -2.45f), new(.01f, -2.53f, -4f),
+                new(.01f, -2.53f, -5f)
+            };
+            for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
+        }
 
         public void DockAt(Vector3 mouth, Vector3 heading)
         {
-            transform.rotation = Quaternion.LookRotation(heading, Vector3.up);
-            transform.position += mouth - transform.TransformPoint(Stops[0]);
+            transform.rotation = Quaternion.LookRotation(m_approach == Stops ? heading : -heading, Vector3.up);
+            transform.position += mouth - transform.TransformPoint(m_approach[0]);
         }
 
         public void AppendTo(Spline route)
         {
-            foreach (var point in Stops)
+            foreach (var point in m_approach)
                 route.Add(new BezierKnot((float3)transform.TransformPoint(point)), TangentMode.AutoSmooth);
         }
 
-        private void Awake()
+        private void Start()
         {
+            if (m_approach != Stops) BuildDepartureTunnel();
             var center = new Spline();
-            foreach (var point in Stops) center.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
+            // トンネル床のレールが円筒へ向かって下がる前に実体レールを重ねる。
+            if (m_approach != Stops)
+                center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)), TangentMode.Linear);
+            foreach (var point in m_approach) center.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
             // 停車したワゴンの前にも軌道が続いて見えるようにする。
-            center.Add(new BezierKnot(new float3(.01f, -2.53f, 3.6f)), TangentMode.Linear);
+            Vector3 extension = m_approach == Stops ? new Vector3(.01f, -2.53f, 3.6f)
+                : m_approach[m_approach.Length - 1] + Vector3.back * (TunnelEntrance + TunnelLength);
+            center.Add(new BezierKnot((float3)extension), TangentMode.Linear);
             var vertices = new List<Vector3>();
             var rails = new List<int>();
             var sleepers = new List<int>();
