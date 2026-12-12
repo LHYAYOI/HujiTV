@@ -38,9 +38,27 @@ public class TextEffectController : MonoBehaviour
 
     TEXT_EFFECT_STATE m_state;
 
+    // 個別再生用のストーリーテキスト速度設定（ScriptableObject自体は書き換えない）
+    float m_storyAppearSpeed = 1f;
+    bool m_overrideStoryCharTiming = false;
+    float m_overrideAppearDurationOfOneChar = 0.3f;
+    float m_overrideDelayPerCharacter = 0.15f;
+
     private void Start()
     {
         m_state = TEXT_EFFECT_STATE.Standby;
+    }
+
+    public void SetStoryTextSpeed(float speed)
+    {
+        m_storyAppearSpeed = Mathf.Max(0.01f, speed);
+    }
+
+    public void SetStoryTextTimingOverride(bool enable, float appearDurationOfOneChar, float delayPerCharacter)
+    {
+        m_overrideStoryCharTiming = enable;
+        m_overrideAppearDurationOfOneChar = Mathf.Max(0.001f, appearDurationOfOneChar);
+        m_overrideDelayPerCharacter = Mathf.Max(0f, delayPerCharacter);
     }
 
     public void Play() 
@@ -113,7 +131,7 @@ public class TextEffectController : MonoBehaviour
             {
                 for (int i = 0; i < textInfo.characterCount; i++) 
                 {
-                    setting.m_effect.Apply(textInfo, i, i, m_elapsedTime);
+                    ApplyEffect(setting.m_effect, textInfo, i, i, m_elapsedTime);
                 }
             }
             else if (setting.m_targetSpriteFlag)
@@ -157,7 +175,8 @@ public class TextEffectController : MonoBehaviour
             if (spriteCharacter.name != setting.m_targetSpriteName)
                 continue;
 
-            setting.m_effect.Apply(
+            ApplyEffect(
+                setting.m_effect,
                 textInfo,
                 i,
                 localIndex,
@@ -196,7 +215,7 @@ public class TextEffectController : MonoBehaviour
             // 一致した範囲の全ての文字に適用
             for (int j = 0; j < target.Length; j++)
             {
-                setting.m_effect.Apply(textInfo, i + j, j, m_elapsedTime);
+                ApplyEffect(setting.m_effect, textInfo, i + j, j, m_elapsedTime);
             }
 
             // 一致範囲の最後まで進める
@@ -258,7 +277,7 @@ public class TextEffectController : MonoBehaviour
 
             int characterCount = GetTargetCharacterCount(textInfo, setting);
 
-            float duration = setting.m_effect.GetDuration(characterCount);
+            float duration = GetEffectDuration(setting.m_effect, characterCount);
 
             if (m_elapsedTime >= duration)
             {
@@ -274,5 +293,43 @@ public class TextEffectController : MonoBehaviour
         {
             m_state = TEXT_EFFECT_STATE.Completed;
         }
+    }
+
+    private void ApplyEffect(TextEffect effect, TMP_TextInfo textInfo, int characterIndex, int localIndex, float elapsedTime)
+    {
+        if (effect is TextStoryTextEffect storyEffect)
+        {
+            GetStoryTextTiming(storyEffect, out float appearDuration, out float delayPerChar);
+            storyEffect.Apply(textInfo, characterIndex, localIndex, elapsedTime, appearDuration, delayPerChar);
+            return;
+        }
+
+        effect.Apply(textInfo, characterIndex, localIndex, elapsedTime);
+    }
+
+    private float GetEffectDuration(TextEffect effect, int characterCount)
+    {
+        if (effect is TextStoryTextEffect storyEffect)
+        {
+            GetStoryTextTiming(storyEffect, out float appearDuration, out float delayPerChar);
+            return storyEffect.GetDuration(characterCount, appearDuration, delayPerChar);
+        }
+
+        return effect.GetDuration(characterCount);
+    }
+
+    private void GetStoryTextTiming(TextStoryTextEffect storyEffect, out float appearDuration, out float delayPerChar)
+    {
+        float baseAppearDuration = m_overrideStoryCharTiming
+            ? m_overrideAppearDurationOfOneChar
+            : storyEffect.AppearDurationOfOneChar;
+
+        float baseDelayPerChar = m_overrideStoryCharTiming
+            ? m_overrideDelayPerCharacter
+            : storyEffect.DelayPerCharacter;
+
+        float speed = Mathf.Max(0.01f, m_storyAppearSpeed);
+        appearDuration = Mathf.Max(0.001f, baseAppearDuration / speed);
+        delayPerChar = baseDelayPerChar / speed;
     }
 }
