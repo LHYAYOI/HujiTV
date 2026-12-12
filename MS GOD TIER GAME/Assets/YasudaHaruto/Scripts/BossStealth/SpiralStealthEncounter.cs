@@ -33,6 +33,13 @@ namespace YasudaHaruto
         [SerializeField] float m_bossHeight;
         [SerializeField] private UnityEvent onCleared = new UnityEvent();
         [SerializeField] private ScreenEffectManager damageScreen;
+        [Header("デバッグ")]
+        [SerializeField, InspectorName("肖像画をスキップしてボス戦へ"),
+         Tooltip("オンにすると階段突入時に肖像画ステルスを飛ばして直接ポルターガイスト戦を開始する")]
+        private bool m_debugSkipPortrait;
+        [SerializeField, InspectorName("肖像画スキップキー"),
+         Tooltip("Play Mode中に押すと肖像画ステルスをスキップしてボス戦を開始する（Noneで無効）")]
+        private KeyCode m_debugSkipKey = KeyCode.F9;
         public bool IsRunning { get; private set; }
         public bool IsCleared { get; private set; }
         public float DistanceTravelled { get; private set; }
@@ -83,6 +90,11 @@ namespace YasudaHaruto
             if (m_battle)
             {
                 if (cart.CurrentSpline == descent) AdvanceBattle();
+                return;
+            }
+            if (m_debugSkipKey != KeyCode.None && Input.GetKeyDown(m_debugSkipKey))
+            {
+                SkipPortraitToBoss();
                 return;
             }
             if (server != BookNetworkServer.Instance)
@@ -169,18 +181,53 @@ namespace YasudaHaruto
         [ContextMenu("Play Mode / 階段上から開始")]
         public void Enter() => BeginDescent(0f);
 
+        [ContextMenu("Play Mode / 肖像画をスキップしてボス戦開始")]
+        public void SkipPortraitToBoss()
+        {
+            if (!Application.isPlaying || m_battle || IsCleared) return;
+            if (IsRunning)
+            {
+                if (cart.CurrentSpline != descent)
+                    cart.SetSpline(descent, ResolveLandingEnd(), false, true);
+                StartCoroutine(HandOff());
+                return;
+            }
+            float startOffset = cart.CurrentSpline == descent ? Mathf.Max(0f, cart.SplineOffset) : 0f;
+            BeginBossDirectly(startOffset);
+        }
+
+        private float ResolveLandingEnd()
+        {
+            // 平場の縁にある2番目のノットより少し手前で停車する。
+            float landingLength = Vector3.Distance(descent.transform.TransformPoint(descent.Spline[0].Position),
+                descent.transform.TransformPoint(descent.Spline[1].Position));
+            return Mathf.Max(0f, landingLength - .3f);
+        }
+
+        private void BeginBossDirectly(float startOffset)
+        {
+            if (!Application.isPlaying || m_battle || IsCleared) return;
+            if (m_route == null) m_route = new SpiralStairRoute(descent, stairWallSeam);
+            float battleOffset = Mathf.Max(startOffset, ResolveLandingEnd());
+            m_route.SetMiddleEnd(battleOffset + 8f);
+            cart.SetSpline(descent, battleOffset, false, true);
+            StartCoroutine(HandOff());
+        }
+
         private void BeginDescent(float startOffset)
         {
             if (!Application.isPlaying || IsRunning || m_battle || IsCleared) return;
+            if (m_debugSkipPortrait)
+            {
+                BeginBossDirectly(startOffset);
+                return;
+            }
             if (!portrait.TryGetComponent(out m_patrol))
                 m_patrol = portrait.gameObject.AddComponent<SpiralPortraitPatrol>();
             float routeLength = Mathf.Max(travelDistance, rideSpeed * m_patrol.MaximumRideSeconds);
             m_route = new SpiralStairRoute(descent, stairWallSeam);
             m_route.SetMiddleEnd(startOffset + routeLength + 18f);
-            // 平場の縁にある2番目のノットより少し手前で停車する。
-            float landingLength = Vector3.Distance(descent.transform.TransformPoint(descent.Spline[0].Position),
-                descent.transform.TransformPoint(descent.Spline[1].Position));
-            m_landingEnd = Mathf.Max(0f, landingLength - .3f);
+            m_landingEnd = ResolveLandingEnd();
             m_onLandingApproach = startOffset < m_landingEnd - .01f;
             cart.SetSpline(descent, startOffset, false, true);
             previousPosition = cart.transform.position;
@@ -202,21 +249,21 @@ namespace YasudaHaruto
             IsRunning = false;
             m_battle = true;
             cart.SetSpeed(rideSpeed);
-            lantern.enabled = false;
-            m_lighting.enabled = false;
-            portrait.gameObject.SetActive(false);
+            if (lantern) lantern.enabled = false;
+            if (m_lighting) m_lighting.enabled = false;
+            if (portrait) portrait.gameObject.SetActive(false);
             if (!RoutineRunner.instance) RoutineRunner.instance = gameObject.AddComponent<RoutineRunner>();
             var boss = secondPhase;
             m_bossStates = boss.GetComponent<StateMachine>();
             PositionBattleBoss();
             boss.gameObject.SetActive(true);
-            view.enabled = false;
+            if (view) view.enabled = false;
             if (CameraManager.Instance)
             {
                 CameraManager.Instance.SwitchCamera("BattleCamera");
                 CameraManager.Instance.DollyCamera(.8f, 65f, 0f);
                 var battleCamera = CameraManager.Instance.GetCurrentCamera().GetCamera();
-                if (battleCamera) m_battleLean = battleCamera.gameObject.AddComponent<CinemachineCameraOffset>();
+                if (battleCamera && !m_battleLean) m_battleLean = battleCamera.gameObject.AddComponent<CinemachineCameraOffset>();
                 CameraManager.Instance.RegisterLookTarget(boss.gameObject);
                 CameraManager.Instance.SetLookTarget(1f);
             }
