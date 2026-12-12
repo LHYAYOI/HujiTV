@@ -440,8 +440,13 @@ public class BookNetworkServer : MonoBehaviour
     private uint m_obstacleEvent;
 
     // Compatibility for previous callers: old Rub=1, old Ink=2.
-    public bool SendObstacle(PLAYER_SLOT playerSlot, byte obstacleId) =>
-        obstacleId == 1 || obstacleId == 2 ? SendDirt(playerSlot, obstacleId) : false;
+    public bool SendObstacle(PLAYER_SLOT playerSlot, byte obstacleId)
+    {
+        // 発表用の被弾は DamageTaken から一時的な墨だけを送る。常駐サーバーでも現在のシーンで判定する。
+        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == YasudaHaruto.RideSceneFlow.Happyou)
+            return false;
+        return (obstacleId == 1 || obstacleId == 2) && SendDirt(playerSlot, obstacleId);
+    }
 
 
     public bool SendDirt(PLAYER_SLOT playerSlot, byte slotCount = 1)

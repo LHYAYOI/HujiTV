@@ -1,5 +1,7 @@
 # Project Status
 
+- 2026-12-12　Happyou では BookNetworkServer.SendObstacle から旧拭き取り汚れを送らず、DamageTaken の一時墨を維持。検証コピーで両スロットのID1・2から SendDirt への呼び出しなし、TakeDamage 2回で各5秒の一時墨を確認（Logs/PortraitPlayback/DamageInk.log）。実機通信は未確認。
+
 - 2026-12-12　BookScene で Skip Fixed Spreads を有効化。先頭と末尾のサンプル見開き（Page_001・004）を表示対象外にし、本文の番号と既存の表紙を維持。検証コピーで呪文1〜13・大全1〜5の両端、開閉、再表示、切替を確認（Logs/PortraitEdgesFull/run.txt）。
 
 - 2026-12-12　編集対象は Main_Game_Scene_Happyou に復帰。共有の大全ID22・24を12/12納品画像に更新。未解放はNG、解放後は通常。ID22のみ右ページにCompを載せ、GuideResultPaperで発光後に押印。検証コピーで撃破記録2件を与えたHappyouのリザルト（Logs/PortraitStamp/Ride.mp4）と、BookSceneに解放を直接通知した右ページ（Logs/PortraitStampBookUI/Book.jpg）を確認。撮影用Canvas切替で栞位置は実機と異なる可能性あり。端末間通信は未検証。
