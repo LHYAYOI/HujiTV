@@ -9,16 +9,16 @@ namespace YasudaHaruto
         private Mesh m_mesh;
         private Material m_material;
 
-        internal void Build(SplineContainer route, float length)
+        internal void Build(SplineContainer route, float length, float endT = 1f)
         {
             var vertices = new List<Vector3>();
             var uv = new List<Vector2>();
             var triangles = new List<int>();
             const int sides = 20;
-            int rings = Mathf.CeilToInt(length / 1.2f);
+            int rings = Mathf.Max(1, Mathf.CeilToInt(length * endT / 1.2f));
             for (int i = 0; i <= rings; i++)
             {
-                float t = i / (float)rings;
+                float t = endT * i / rings;
                 Vector3 pos = route.EvaluatePosition(t);
                 Vector3 tangent = route.EvaluateTangent(t);
                 var rot = Quaternion.LookRotation(tangent, Vector3.up);

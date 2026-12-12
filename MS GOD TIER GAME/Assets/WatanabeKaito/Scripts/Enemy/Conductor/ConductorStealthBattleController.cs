@@ -1,0 +1,541 @@
+//-----------------------------------------------
+// ConductorStealthBattleController.cs
+// 制作日：2026/12/11
+// 概要：VSオバケマエストロ＆群れオバケのステルス戦闘（常時指揮＆湧き→停止・ビネット・照準→火＆右閉めクリア／時間切れ前進3分岐反撃→通過時湧き停止）を制御するクラス
+//-----------------------------------------------
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+using YasudaHaruto;
+
+public enum CONDUCTOR_STEALTH_STATE_TYPE // 指揮者オバケステルス戦闘の状態タイプ
+{
+    NONE,                 // 未開始
+    SPAWNED,              // 出現済み・常時指揮＆湧き出し中
+    STEALTH_BATTLE,       // 停止・黒ビネット＆ズーム・読み書きタイム中
+    CLEARING,             // 両方達成・群れオバケ四方退散中
+    MOVING_TO_DETECTED,   // 時間切れ後にバレ停止点へ前進中
+    DETECTED_RETALIATION, // バレ停止・3分岐反撃演出中
+    COMPLETED             // 完了済み
+}
+
+public class ConductorStealthBattleController : MonoBehaviour
+{
+    [Header("共通ステルス演出コントローラー（ビネット・ズーム・カメラ復帰）")]
+    [SerializeField] private StealthBattleController m_stealthBattleController;
+
+    [Header("参照マネージャー・データ")]
+    [SerializeField] private BattleData m_battleData;
+    [SerializeField] private EnemySpawnManager m_enemyManager;
+    [SerializeField] private ActiveEnemyManager m_activeEnemyManager;
+
+    [Tooltip("EnemySpawnManager 上の ConductorGhostManager スポーンID")]
+    [SerializeField] private int m_conductorSpawnId = 5;
+
+    [Header("停止ギミック")]
+    [Tooltip("図2：十字路手前の読み書きタイム停止用 GimmickSplineStop")]
+    [SerializeField] private GimmickSplineStop m_stealthStop;
+
+    [Tooltip("時間切れ後に少し前進して停止するバレ演出用 GimmickSplineStop")]
+    [SerializeField] private GimmickSplineStop m_detectedStop;
+
+    [Header("報酬ページ設定（任意）")]
+    [SerializeField] private RoutePageRewards m_rewards;
+    [SerializeField] private PageData m_rewardPage;
+
+    [Header("カメラ注視・照準設定")]
+    [Tooltip("停止時にカメラが注視する基準（未設定時は左右タンス中央を自動計算）")]
+    [SerializeField] private Transform m_stealthLookTarget;
+
+    [SerializeField] private Vector3 m_stealthLookTargetOffset = Vector3.zero;
+    [SerializeField, Min(0f)] private float m_stealthCameraLookDuration = 1.0f;
+
+    [Tooltip("停止してから照準を有効にするまでの待ち時間（秒）")]
+    [SerializeField, Min(0f)] private float m_targetAppearDelay = 0.6f;
+
+    [Header("時間切れ・びっくりマーク・左右廊下突撃設定")]
+    [Tooltip("マエストロ頭上に出すびっくりマーク演出（DetectedAlertEffect）")]
+    [SerializeField] private DetectedAlertEffect m_detectedAlertEffect;
+
+    [Tooltip("びっくりマーク用 World Space Canvas（未設定時は自動検索せずそのまま再生）")]
+    [SerializeField] private Transform m_alertCanvasTransform;
+
+    [Tooltip("マエストロのみ残存時に左廊下の暗く見えない奥から突撃してくる出現位置")]
+    [SerializeField] private Transform m_leftCorridorChargeAnchor;
+
+    [Tooltip("マエストロのみ残存時に右廊下の暗く見えない奥から突撃してくる出現位置")]
+    [SerializeField] private Transform m_rightCorridorChargeAnchor;
+
+    [Tooltip("廊下アンカー未設定時のマエストロ基準オフセット（左右距離m）")]
+    [SerializeField, Min(2f)] private float m_fallbackCorridorSideDistance = 10.0f;
+
+    [Header("カメラ正面復帰設定")]
+    [SerializeField] private bool m_returnToFpsCameraOnDefeatFlag = true;
+    [SerializeField] private bool m_returnToFpsCameraAfterTimeoutFlag = true;
+
+    [Header("イベントフック")]
+    [SerializeField] private UnityEvent m_onDetectedByMaestro;
+    [SerializeField] private UnityEvent m_onCleared;
+    [SerializeField] private UnityEvent m_onEncounterCompleted;
+
+    private CONDUCTOR_STEALTH_STATE_TYPE m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.NONE;
+    private ConductorGhostManager m_conductorManager;
+    private Coroutine m_activeCoroutine;
+    private GameObject m_runtimeLookTargetObject;
+    private bool m_hasPassedThroughFlag = false;
+
+    public CONDUCTOR_STEALTH_STATE_TYPE StateType => m_stateType;
+    public ConductorGhostManager ConductorManager => m_conductorManager;
+
+    private void Awake()
+    {
+        if (m_stealthBattleController == null)
+        {
+            m_stealthBattleController = GetComponent<StealthBattleController>();
+        }
+
+        if (m_detectedAlertEffect == null)
+        {
+            m_detectedAlertEffect = GetComponent<DetectedAlertEffect>();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+            m_activeCoroutine = null;
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (m_runtimeLookTargetObject != null)
+        {
+            Destroy(m_runtimeLookTargetObject);
+            m_runtimeLookTargetObject = null;
+        }
+    }
+
+    // 出現トリガー到達時（HitReceiverController.m_onHit 向け）
+    public void OnSpawnTriggerHit(HitData hitData)
+    {
+        SpawnConductorEncounter();
+    }
+
+    // オバケマエストロ＆群れオバケを十字路へ出現させ、常時指揮＆湧き出しを開始する
+    public void SpawnConductorEncounter()
+    {
+        if (m_stateType != CONDUCTOR_STEALTH_STATE_TYPE.NONE)
+        {
+            return;
+        }
+
+        if (m_enemyManager == null || m_activeEnemyManager == null)
+        {
+            Debug.LogWarning("[ConductorStealthBattleController] EnemySpawnManager / ActiveEnemyManager が未設定です。", this);
+            return;
+        }
+
+        List<EnemyBase> activeList = m_activeEnemyManager.GetActiveEnemies();
+        int previousCount = activeList != null ? activeList.Count : 0;
+
+        m_enemyManager.SpawnEnemy(m_conductorSpawnId);
+
+        if (activeList != null)
+        {
+            for (int i = activeList.Count - 1; i >= previousCount; i--)
+            {
+                if (activeList[i] is ConductorGhostManager spawnedManager)
+                {
+                    m_conductorManager = spawnedManager;
+                    break;
+                }
+            }
+        }
+
+        if (m_conductorManager == null)
+        {
+            m_conductorManager = FindFirstObjectByType<ConductorGhostManager>();
+        }
+
+        if (m_conductorManager == null)
+        {
+            Debug.LogWarning("[ConductorStealthBattleController] ConductorGhostManager の取得に失敗しました。", this);
+            return;
+        }
+
+        m_conductorManager.SetStealthControlMode(true);
+        m_conductorManager.SetStealthTargetsEnabled(false);
+
+        SyncAlertCanvasPosition();
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.SPAWNED;
+    }
+
+    // 図2：ステルス停止点到達時（HitReceiverController.m_onHit 向け）
+    public void OnStealthStopReached(HitData hitData)
+    {
+        if (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.NONE)
+        {
+            SpawnConductorEncounter();
+        }
+
+        if (m_stateType != CONDUCTOR_STEALTH_STATE_TYPE.SPAWNED)
+        {
+            return;
+        }
+
+        if (m_conductorManager == null)
+        {
+            m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
+            m_stealthStop?.Move();
+            m_onEncounterCompleted?.Invoke();
+            return;
+        }
+
+        if (m_conductorManager.IsBothClearedFlag())
+        {
+            BeginClearSequence();
+            return;
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE;
+
+        LookAtConductorEncounter();
+
+        if (m_stealthBattleController != null)
+        {
+            m_stealthBattleController.BeginStealthPresentation();
+        }
+
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+        }
+
+        m_activeCoroutine = StartCoroutine(StealthBattleRoutine());
+    }
+
+    // 時間切れ前進後のバレ停止点到達時（HitReceiverController.m_onHit 向け）
+    public void OnDetectedStopReached(HitData hitData)
+    {
+        // 時間内にクリアしていればバレ停止点は素通りする
+        if (m_stateType != CONDUCTOR_STEALTH_STATE_TYPE.MOVING_TO_DETECTED)
+        {
+            return;
+        }
+
+        if (m_conductorManager == null)
+        {
+            m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
+            m_onEncounterCompleted?.Invoke();
+            return;
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.DETECTED_RETALIATION;
+
+        if (m_detectedStop != null && hitData != null)
+        {
+            m_detectedStop.StopHit(hitData);
+        }
+
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+        }
+
+        m_activeCoroutine = StartCoroutine(DetectedRetaliationRoutine());
+    }
+
+    // VSオバケマエストロ＆群れオバケ通過トリガー到達時（HitReceiverController.m_onHit 向け）
+    public void OnPassThroughCrossroadsHit(HitData hitData)
+    {
+        if (m_hasPassedThroughFlag)
+        {
+            return;
+        }
+
+        m_hasPassedThroughFlag = true;
+
+        // どの分岐でも、右タンスの引き出しが開いていれば通り過ぎた時点で湧きを止める
+        if (m_conductorManager != null)
+        {
+            m_conductorManager.StopRightEmergeOnPassThrough();
+        }
+    }
+
+    private IEnumerator StealthBattleRoutine()
+    {
+        float delayElapsed = 0f;
+        while (delayElapsed < m_targetAppearDelay)
+        {
+            delayElapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        if (m_conductorManager == null)
+        {
+            CompleteWithoutEnemy();
+            yield break;
+        }
+
+        // マエストロ本体（火）と右タンス上段（閉める）の照準を有効化
+        m_conductorManager.SetStealthTargetsEnabled(true);
+
+        float battleElapsed = 0f;
+        while (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE)
+        {
+            yield return null;
+            battleElapsed += Time.deltaTime;
+
+            if (m_conductorManager == null)
+            {
+                CompleteWithoutEnemy();
+                yield break;
+            }
+
+            if (m_conductorManager.IsBothClearedFlag())
+            {
+                BeginClearSequence();
+                yield break;
+            }
+
+            bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+            if (hasTimeLimitFlag
+                && battleElapsed >= m_battleData.BattleTime
+                && !m_conductorManager.IsBothResolvedOrClosingFlag())
+            {
+                BeginMoveToDetectedPosition();
+                yield break;
+            }
+        }
+    }
+
+    private void BeginClearSequence()
+    {
+        if (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.CLEARING ||
+            m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED)
+        {
+            return;
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.CLEARING;
+
+        if (m_conductorManager != null)
+        {
+            m_conductorManager.SetStealthTargetsEnabled(false);
+        }
+
+        if (m_stealthBattleController != null)
+        {
+            m_stealthBattleController.EndStealthPresentation();
+        }
+
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+        }
+
+        m_activeCoroutine = StartCoroutine(ClearSequenceRoutine());
+    }
+
+    private IEnumerator ClearSequenceRoutine()
+    {
+        if (m_rewards != null && m_rewardPage != null && m_conductorManager != null)
+        {
+            Vector3 dropPos = m_conductorManager.ConductorGhost != null
+                ? m_conductorManager.ConductorGhost.GetEncounterLookCenterWorldPosition()
+                : m_conductorManager.transform.position;
+            m_rewards.Drop(m_rewardPage, dropPos);
+        }
+
+        bool pathClearedFlag = false;
+        if (m_conductorManager != null)
+        {
+            yield return StartCoroutine(m_conductorManager.ClearAndDisperseCoroutine(() => pathClearedFlag = true));
+        }
+        else
+        {
+            pathClearedFlag = true;
+        }
+
+        if (!pathClearedFlag)
+        {
+            yield return null;
+        }
+
+        if (m_stealthBattleController != null && m_returnToFpsCameraOnDefeatFlag)
+        {
+            m_stealthBattleController.ReturnCameraToFrontSmoothly();
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
+        m_activeCoroutine = null;
+
+        m_stealthStop?.Move();
+        m_onCleared?.Invoke();
+        m_onEncounterCompleted?.Invoke();
+    }
+
+    private void BeginMoveToDetectedPosition()
+    {
+        // 時間切れ：照準とビネット・ズームを消し、右引き出しの湧き出し停止＋移動中オバケの退散を行ってバレ停止点へ前進する
+        if (m_conductorManager != null)
+        {
+            m_conductorManager.SetStealthTargetsEnabled(false);
+            m_conductorManager.StopRightEmergeAndDisperseEmergingOnTimeout();
+        }
+
+        if (m_stealthBattleController != null)
+        {
+            m_stealthBattleController.EndStealthPresentation();
+        }
+
+        LookAtConductorEncounter();
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.MOVING_TO_DETECTED;
+        m_activeCoroutine = null;
+
+        m_stealthStop?.Move();
+    }
+
+    private IEnumerator DetectedRetaliationRoutine()
+    {
+        SyncAlertCanvasPosition();
+
+        Transform playerTransform = Camera.main != null ? Camera.main.transform : null;
+        ResolveCorridorChargeOrigins(out Vector3 leftCorridorOrigin, out Vector3 rightCorridorOrigin);
+
+        if (m_conductorManager != null)
+        {
+            yield return StartCoroutine(m_conductorManager.ExecuteTimeoutSequenceCoroutine(
+                playerTransform,
+                leftCorridorOrigin,
+                rightCorridorOrigin,
+                PlayMaestroDetectedAlert,
+                null));
+        }
+
+        if (m_stealthBattleController != null && m_returnToFpsCameraAfterTimeoutFlag)
+        {
+            m_stealthBattleController.ReturnCameraToFrontSmoothly();
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
+        m_activeCoroutine = null;
+
+        m_detectedStop?.Move();
+        m_onEncounterCompleted?.Invoke();
+    }
+
+    private void CompleteWithoutEnemy()
+    {
+        if (m_stealthBattleController != null)
+        {
+            m_stealthBattleController.EndStealthPresentation();
+            if (m_returnToFpsCameraOnDefeatFlag)
+            {
+                m_stealthBattleController.ReturnCameraToFrontSmoothly();
+            }
+        }
+
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
+        m_activeCoroutine = null;
+        m_stealthStop?.Move();
+        m_onEncounterCompleted?.Invoke();
+    }
+
+    private void PlayMaestroDetectedAlert()
+    {
+        // Prefab 内蔵のびっくりマークが存在する場合は二重再生せずイベント通知のみ行う
+        bool hasPrefabAlertFlag = m_conductorManager != null
+            && m_conductorManager.ConductorGhost != null
+            && m_conductorManager.ConductorGhost.HasBuiltInAlertEffectFlag();
+
+        if (!hasPrefabAlertFlag)
+        {
+            SyncAlertCanvasPosition();
+
+            if (m_detectedAlertEffect != null)
+            {
+                m_detectedAlertEffect.PlayDetectedAlerts();
+            }
+        }
+
+        m_onDetectedByMaestro?.Invoke();
+    }
+
+    private void SyncAlertCanvasPosition()
+    {
+        if (m_alertCanvasTransform == null || m_conductorManager == null || m_conductorManager.ConductorGhost == null)
+        {
+            return;
+        }
+
+        m_alertCanvasTransform.position = m_conductorManager.ConductorGhost.GetMaestroAlertWorldPosition();
+    }
+
+    private void ResolveCorridorChargeOrigins(out Vector3 leftOrigin, out Vector3 rightOrigin)
+    {
+        Vector3 center = m_conductorManager != null
+            ? (m_conductorManager.ConductorGhost != null
+                ? m_conductorManager.ConductorGhost.GetEncounterLookCenterWorldPosition()
+                : m_conductorManager.transform.position)
+            : transform.position;
+
+        Vector3 rightAxis = m_conductorManager != null ? -m_conductorManager.transform.right : Vector3.left;
+
+        leftOrigin = m_leftCorridorChargeAnchor != null
+            ? m_leftCorridorChargeAnchor.position
+            : center - rightAxis * m_fallbackCorridorSideDistance;
+
+        rightOrigin = m_rightCorridorChargeAnchor != null
+            ? m_rightCorridorChargeAnchor.position
+            : center + rightAxis * m_fallbackCorridorSideDistance;
+    }
+
+    private void LookAtConductorEncounter()
+    {
+        if (CameraManager.Instance == null)
+        {
+            return;
+        }
+
+        Vector3 lookPos;
+        if (m_stealthLookTarget != null)
+        {
+            lookPos = m_stealthLookTarget.position + m_stealthLookTargetOffset;
+        }
+        else if (m_conductorManager != null && m_conductorManager.ConductorGhost != null)
+        {
+            lookPos = m_conductorManager.ConductorGhost.GetEncounterLookCenterWorldPosition() + m_stealthLookTargetOffset;
+        }
+        else
+        {
+            lookPos = transform.position + m_stealthLookTargetOffset;
+        }
+
+        if (m_runtimeLookTargetObject == null)
+        {
+            m_runtimeLookTargetObject = new GameObject($"{gameObject.name}_LookTarget");
+        }
+
+        m_runtimeLookTargetObject.transform.position = lookPos;
+
+        bool alreadyBattleCameraFlag = CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera";
+        if (!alreadyBattleCameraFlag)
+        {
+            CameraManager.Instance.ResetCameraOrientation();
+        }
+
+        CameraManager.Instance.RegisterLookTarget(m_runtimeLookTargetObject);
+        CameraManager.Instance.SetLookTarget(m_stealthCameraLookDuration);
+
+        if (!alreadyBattleCameraFlag)
+        {
+            CameraManager.Instance.SwitchCamera("BattleCamera");
+        }
+    }
+}

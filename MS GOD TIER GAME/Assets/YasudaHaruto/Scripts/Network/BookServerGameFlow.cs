@@ -34,6 +34,11 @@ public sealed class BookServerGameFlow : MonoBehaviour
     {
         if (!CanStart)
             return;
+        if (m_gameScenePath == YasudaHaruto.RideSceneFlow.Title && YasudaHaruto.RideSceneFlow.Instance)
+        {
+            YasudaHaruto.RideSceneFlow.Instance.Go(YasudaHaruto.RideStop.Title);
+            return;
+        }
         if (!CanLoadGameScene())
         {
             Status = "Add BookServerGame to the PC Build Profile scene list.";
@@ -79,7 +84,8 @@ public sealed class BookServerGameFlow : MonoBehaviour
         yield return operation;
         // Allow scene Start methods to finish before enabling tablet gameplay.
         yield return null;
-        m_server.BeginGame();
+        if (m_gameScenePath != YasudaHaruto.RideSceneFlow.Title)
+            m_server.BeginGame();
         IsStarting = false;
         Status = "Game running";
     }

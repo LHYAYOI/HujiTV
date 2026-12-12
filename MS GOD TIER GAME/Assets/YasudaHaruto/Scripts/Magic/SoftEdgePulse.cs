@@ -8,8 +8,8 @@ namespace YasudaHaruto
     public sealed class SoftEdgePulse : MonoBehaviour
     {
         [SerializeField] private Shader m_shader;
-        [SerializeField, Range(0f, 1f)] private float m_opacity = 1f;
-        [SerializeField, Range(.1f, .85f)] private float m_reach = .492f;
+        [SerializeField, Range(0f, 1f)] private float m_opacity = .65f;
+        [SerializeField, Range(.1f, .85f)] private float m_reach = .36f;
         [SerializeField, Min(.05f)] private float m_riseSeconds = .85f;
 
         private Material m_material;

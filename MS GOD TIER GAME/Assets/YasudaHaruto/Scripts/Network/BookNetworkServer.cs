@@ -186,6 +186,22 @@ public class BookNetworkServer : MonoBehaviour
 
 
     // Called by the game flow only after the PC game scene has loaded.
+    public void BeginNewRide()
+    {
+        if (Owner != this) { Owner.BeginNewRide(); return; }
+        ResetRideInput();
+        BeginGame();
+    }
+
+    private void ResetRideInput()
+    {
+        m_isGameStarted = false;
+        m_startNotified.Clear();
+        m_cursorPosition = Vector2.zero;
+        SetCastSelection(PLAYER_SLOT.PLAYER1, false);
+        SetCastSelection(PLAYER_SLOT.PLAYER2, false);
+    }
+
     public void BeginGame()
     {
         if (Owner != this)
@@ -230,11 +246,7 @@ public class BookNetworkServer : MonoBehaviour
             return false;
 
         m_isRestartingGame = true;
-        m_isGameStarted = false;
-        m_startNotified.Clear();
-        m_cursorPosition = Vector2.zero;
-        SetCastSelection(PLAYER_SLOT.PLAYER1, false);
-        SetCastSelection(PLAYER_SLOT.PLAYER2, false);
+        ResetRideInput();
         StartCoroutine(FinishGameRestart(operation));
         return true;
     }

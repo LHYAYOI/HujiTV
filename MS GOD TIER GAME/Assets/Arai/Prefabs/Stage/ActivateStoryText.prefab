@@ -280,12 +280,24 @@ PrefabInstance:
       value: StoryText
       objectReference: {fileID: 0}
     - target: {fileID: 3611808892726977622, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
+      propertyPath: m_fontAsset
+      value: 
+      objectReference: {fileID: 11400000, guid: 51fb504a83b2f71498d2ba030bb51281, type: 2}
+    - target: {fileID: 3611808892726977622, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
       propertyPath: m_fontColor.a
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3611808892726977622, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
+      propertyPath: m_sharedMaterial
+      value: 
+      objectReference: {fileID: -7620758955441790178, guid: 51fb504a83b2f71498d2ba030bb51281, type: 2}
+    - target: {fileID: 3611808892726977622, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 16777215
+      objectReference: {fileID: 0}
+    - target: {fileID: 3611808892726977622, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
+      propertyPath: m_hasFontAssetChanged
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5170163059186520655, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
       propertyPath: m_Pivot.x
