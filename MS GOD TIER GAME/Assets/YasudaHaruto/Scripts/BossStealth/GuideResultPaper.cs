@@ -60,6 +60,9 @@ namespace YasudaHaruto
 
         private void Draw(int layerIndex, BookPageData data)
         {
+            var paper = m_sheet.GetChild(layerIndex).gameObject.AddComponent<Image>();
+            paper.color = data.BackgroundColor;
+            paper.raycastTarget = false;
             var images = m_layers[layerIndex];
             int old = images.Length;
             if (old < data.Images.Count)

@@ -43,7 +43,7 @@ namespace YasudaHaruto.BookValidation
                 if (!pages.Exists(page => page.Data.PageId == data.PageId))
                     pages.Add(m_factory.Create(data));
             }
-            pages.Sort((left, right) => left.Data.PageId.CompareTo(right.Data.PageId));
+            pages.Sort((left, right) => left.Data.DisplayOrder.CompareTo(right.Data.DisplayOrder));
             Commit(pages);
         }
 
@@ -73,7 +73,7 @@ namespace YasudaHaruto.BookValidation
         {
             added = m_factory.Create(data);
             var candidate = new List<PageInstance>(m_pages);
-            int index = candidate.FindIndex(page => page.Data.PageId > data.PageId);
+            int index = candidate.FindIndex(page => page.Data.DisplayOrder > data.DisplayOrder);
             candidate.Insert(index < 0 ? candidate.Count : index, added);
             return candidate;
         }
