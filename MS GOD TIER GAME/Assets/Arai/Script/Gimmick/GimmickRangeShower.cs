@@ -17,6 +17,11 @@ public class GimmickRangeShower : MonoBehaviour
     {
 
 
+        if (m_splineController == null) 
+        {
+            return;
+        }
+
         SplineContainer mySpline = m_splineController.Spline;
         if (mySpline == null)
         {
