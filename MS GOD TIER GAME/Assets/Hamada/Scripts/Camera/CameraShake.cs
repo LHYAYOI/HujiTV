@@ -15,6 +15,20 @@ public class CameraShake : MonoBehaviour
     [SerializeField] float m_amplitudeGain;
     [SerializeField] float m_frequencyGain;
 
+    [Header("トロッコ速度連動の揺れ")]
+    [Tooltip("ONにするとCartControllerの速度に応じてトロッコの揺れを自動調整します")]
+    [SerializeField] bool m_syncTrolleyShakeWithSpeed = false;
+    [Tooltip("未指定の場合は親オブジェクトからCartControllerを自動取得します")]
+    [SerializeField] CartController m_cartController;
+    [Tooltip("この速度以下では揺れを0にします")]
+    [SerializeField, Min(0f)] float m_minShakeSpeed = 0f;
+    [Tooltip("この速度以上で揺れが最大(1.0)になります")]
+    [SerializeField, Min(0.01f)] float m_maxShakeSpeed = 3f;
+    [Tooltip("正規化した速度(0〜1)に対する揺れの強さ(0〜1)のカーブ")]
+    [SerializeField] AnimationCurve m_speedShakeCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+    [Tooltip("揺れの強弱が変化する滑らかさ（0で即反映）")]
+    [SerializeField, Min(0f)] float m_speedShakeSmoothSpeed = 5f;
+
     [Header("キック揺れ周り")]
     [SerializeField]
     private AnimationCurve m_kickCurve =
@@ -27,12 +41,63 @@ public class CameraShake : MonoBehaviour
     private Vector3 m_totalShakeOffset;
     private Vector3 m_kickRotationOffset;
 
+    private float m_externalTrolleyShakeRate = 1f;
+    private float m_currentSpeedShakeRate = 1f;
+
     Coroutine m_kickRoutine;
+
+    public float CurrentTrolleyShakeRate => m_syncTrolleyShakeWithSpeed && CanSyncWithCartSpeed()
+        ? m_currentSpeedShakeRate * m_externalTrolleyShakeRate
+        : m_externalTrolleyShakeRate;
 
     private void Start()
     {
-        m_multiChannelPerlin.AmplitudeGain = m_amplitudeGain;
-        m_multiChannelPerlin.FrequencyGain = m_frequencyGain;
+        if (m_syncTrolleyShakeWithSpeed)
+        {
+            ResolveCartController();
+
+            if (CanSyncWithCartSpeed())
+            {
+                m_currentSpeedShakeRate = CalculateSpeedShakeRate();
+            }
+        }
+
+        ApplyTrolleyShake();
+    }
+
+    private void Update()
+    {
+        if (!m_syncTrolleyShakeWithSpeed)
+        {
+            return;
+        }
+
+        if (m_cartController == null)
+        {
+            ResolveCartController();
+        }
+
+        if (!CanSyncWithCartSpeed())
+        {
+            return;
+        }
+
+        float targetRate = CalculateSpeedShakeRate();
+
+        if (m_speedShakeSmoothSpeed <= 0f)
+        {
+            m_currentSpeedShakeRate = targetRate;
+        }
+        else
+        {
+            m_currentSpeedShakeRate = Mathf.MoveTowards(
+                m_currentSpeedShakeRate,
+                targetRate,
+                m_speedShakeSmoothSpeed * Time.deltaTime
+            );
+        }
+
+        ApplyTrolleyShake();
     }
 
     public void KickRotation(Vector3 targetAngle,float rotateDuration)
@@ -57,7 +122,71 @@ public class CameraShake : MonoBehaviour
 
     public void SetRateOnTrolleyShake(float rate)
     {
-        rate = Mathf.Clamp01(rate);
+        m_externalTrolleyShakeRate = Mathf.Clamp01(rate);
+        ApplyTrolleyShake();
+    }
+
+    public void SetSyncTrolleyShakeWithSpeed(bool enabled)
+    {
+        m_syncTrolleyShakeWithSpeed = enabled;
+
+        if (m_syncTrolleyShakeWithSpeed)
+        {
+            ResolveCartController();
+
+            if (CanSyncWithCartSpeed())
+            {
+                m_currentSpeedShakeRate = CalculateSpeedShakeRate();
+            }
+        }
+        else
+        {
+            m_currentSpeedShakeRate = 1f;
+        }
+
+        ApplyTrolleyShake();
+    }
+
+    private void ResolveCartController()
+    {
+        if (m_cartController == null)
+        {
+            m_cartController = GetComponentInParent<CartController>();
+        }
+    }
+
+    private bool CanSyncWithCartSpeed()
+    {
+        return m_cartController != null && m_cartController.isActiveAndEnabled;
+    }
+
+    private float CalculateSpeedShakeRate()
+    {
+        if (m_cartController == null || !m_cartController.IsMoving)
+        {
+            return 0f;
+        }
+
+        float absSpeed = Mathf.Abs(m_cartController.Speed);
+        if (absSpeed <= 0.0001f || absSpeed <= m_minShakeSpeed)
+        {
+            return 0f;
+        }
+
+        float range = Mathf.Max(0.0001f, m_maxShakeSpeed - m_minShakeSpeed);
+        float normalizedSpeed = Mathf.Clamp01((absSpeed - m_minShakeSpeed) / range);
+        float curveRate = m_speedShakeCurve != null ? m_speedShakeCurve.Evaluate(normalizedSpeed) : normalizedSpeed;
+        return Mathf.Clamp01(curveRate);
+    }
+
+    private void ApplyTrolleyShake()
+    {
+        if (m_multiChannelPerlin == null)
+        {
+            return;
+        }
+
+        float rate = CurrentTrolleyShakeRate;
         m_multiChannelPerlin.AmplitudeGain = m_amplitudeGain * rate;
         m_multiChannelPerlin.FrequencyGain = m_frequencyGain * rate;
     }
