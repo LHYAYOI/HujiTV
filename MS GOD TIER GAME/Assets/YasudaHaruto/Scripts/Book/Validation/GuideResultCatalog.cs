@@ -11,6 +11,8 @@ namespace YasudaHaruto
             public ENCOUNTER_SPECIES species;
             public PageData hidden;
             public PageData complete;
+            [Tooltip("解放済み右ページ内で、発光後に押す画像")]
+            public Sprite stamp;
             public int Bit => 1 << (complete.PageId - 20);
         }
 

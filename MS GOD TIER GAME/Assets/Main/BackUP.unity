@@ -1201,7 +1201,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6441386359141413193, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 42.38
+      value: 43.3
       objectReference: {fileID: 0}
     - target: {fileID: 6646241836523440905, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1217,7 +1217,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7797711129439574761, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 44.08
+      value: 45
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_normalSpeed
@@ -1229,7 +1229,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 42.73
+      value: 43.65
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_useBaseSpeed
@@ -11349,7 +11349,7 @@ MonoBehaviour:
     - Position:
         x: -3.9096808
         y: 0
-        z: 10.08
+        z: 8.621
       TangentIn:
         x: -0
         y: -0
@@ -11361,13 +11361,13 @@ MonoBehaviour:
       Rotation:
         value:
           x: 0
-          y: 0.7071068
+          y: 0.7206042
           z: 0
-          w: 0.7071068
+          w: 0.6933467
     - Position:
         x: -2.829681
         y: 0
-        z: 10.08
+        z: 8.771
       TangentIn:
         x: -0
         y: -0
@@ -11379,13 +11379,13 @@ MonoBehaviour:
       Rotation:
         value:
           x: 0
-          y: 0.6964194
+          y: 0.46117333
           z: 0
-          w: 0.717635
+          w: 0.8873101
     - Position:
         x: -2.229681
         y: 0
-        z: 10.04
+        z: 9.911
       TangentIn:
         x: -0
         y: -0
@@ -11397,9 +11397,9 @@ MonoBehaviour:
       Rotation:
         value:
           x: 0
-          y: 0.6964194
+          y: 0.5086028
           z: 0
-          w: 0.717635
+          w: 0.8610013
     - Position:
         x: 0.5503235
         y: 0
@@ -14955,7 +14955,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5692494937923047787, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_gimmickPoint
-      value: 41.78
+      value: 42.7
       objectReference: {fileID: 0}
     - target: {fileID: 7410926984067148932, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
       propertyPath: m_Name
@@ -15254,7 +15254,6 @@ MonoBehaviour:
     m_roomDoorAnimator: {fileID: 1574132868}
     m_frame: {fileID: 1565428697984331906}
   m_openMagic: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
-  m_idlePulseStrength: 0.38
 --- !u!4 &349777640 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -19129,6 +19128,7 @@ MonoBehaviour:
   inkSeconds: 5
   rideSpeed: 2.4
   secondPhase: {fileID: 2934193021}
+  m_bossHeight: 6
   onCleared:
     m_PersistentCalls:
       m_Calls: []
@@ -36521,7 +36521,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1164df22d164b9b489b64804f67e7f8e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GimmickSplineRange
-  m_gimmickPoint: 39.98
+  m_gimmickPoint: 40.9
   m_pair: {fileID: 864762931}
   m_rangeColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!135 &744985584
@@ -39653,7 +39653,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1164df22d164b9b489b64804f67e7f8e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GimmickSplineRange
-  m_gimmickPoint: 45.78
+  m_gimmickPoint: 46.7
   m_pair: {fileID: 744985583}
   m_rangeColor: {r: 0, g: 1, b: 0, a: 1}
 --- !u!1 &865291129
@@ -40463,7 +40463,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 417466452}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -48933,6 +48933,60 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 637ee166cddab9c44b3bbadc13ada361, type: 3}
+--- !u!1 &990884648
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 990884650}
+  - component: {fileID: 990884649}
+  m_Layer: 0
+  m_Name: Editor MP4 Replay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &990884649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990884648}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 213bbb6f791d57f40aa907f12fd43266, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Laboratory.ReplayCapture.EditorDiskReplayRecorder
+  seconds: 900
+  framesPerSecond: 60
+  width: 1920
+  height: 1080
+  bitrateMegabits: 16
+  segmentSeconds: 5
+  cacheMegabytes: 4096
+  saveKey: 290
+  startOnEnable: 1
+  outputDirectory: 
+--- !u!4 &990884650
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990884648}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &991499697
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -54782,11 +54836,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6362957621724478253, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6441386359141413193, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 39.85
+      value: 40.77
       objectReference: {fileID: 0}
     - target: {fileID: 6646241836523440905, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_LocalPosition.x
@@ -54802,23 +54856,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7797711129439574761, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 41.28
+      value: 42.57
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_normalSpeed
-      value: 2.5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_targetSpeed
-      value: 0.4
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_gimmickPoint
-      value: 40.55
+      value: 42.07
       objectReference: {fileID: 0}
     - target: {fileID: 9057724321848526287, guid: c3380b62e0d92924f8bbae1e4e95a7b9, type: 3}
       propertyPath: m_useBaseSpeed
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -68740,7 +68794,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1030526880556732680, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
       propertyPath: m_gimmickPoint
-      value: 48.18867
+      value: 49.108208
       objectReference: {fileID: 0}
     - target: {fileID: 1030526880556732680, guid: 74cfd959c722250429ce7c83b28b1a48, type: 3}
       propertyPath: m_targetSplineController
@@ -83015,7 +83069,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f01073d3cd0ae044895586104bc5cd7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GimmickSplineStop
-  m_gimmickPoint: 42.18
+  m_gimmickPoint: 43.1
 --- !u!1 &1809973382
 GameObject:
   m_ObjectHideFlags: 0
@@ -83063,7 +83117,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8f108e0b0780c0e40a2a7017da6d9345, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BedRoomCameraLookZone
-  m_gimmickPoint: 40.08
+  m_gimmickPoint: 41
   m_range: {fileID: 744985583}
   m_lookTarget: {fileID: 1528901649}
   m_lookDuration: 1
@@ -94148,6 +94202,10 @@ PrefabInstance:
       propertyPath: m_target
       value: 
       objectReference: {fileID: 540407834}
+    - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_leadTimeMultiplier
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
       propertyPath: m_IsActive
       value: 0
@@ -94300,10 +94358,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BedroomLiftAura
   m_subject: {fileID: 419851745}
   m_shader: {fileID: 4800000, guid: cf2cf5ba754546a9b60f4ceaa64aa22b, type: 3}
-  m_psyPower: {fileID: 2100000, guid: 206cdcf7c16ba744d9ea05f4b135c99f, type: 2}
-  m_fitSurface: 1
-  m_pulseRate: 1.85
-  m_peakVale: 1
   m_wrapSeconds: 0.65
 --- !u!114 &6220000103
 MonoBehaviour:
@@ -94319,10 +94373,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BedroomLiftAura
   m_subject: {fileID: 1513809633}
   m_shader: {fileID: 4800000, guid: cf2cf5ba754546a9b60f4ceaa64aa22b, type: 3}
-  m_psyPower: {fileID: 2100000, guid: 206cdcf7c16ba744d9ea05f4b135c99f, type: 2}
-  m_fitSurface: 0
-  m_pulseRate: 1.45
-  m_peakVale: 1
   m_wrapSeconds: 0.65
 --- !u!114 &6220000104
 MonoBehaviour:
@@ -98505,3 +98555,4 @@ SceneRoots:
   - {fileID: 1601200524}
   - {fileID: 694407540}
   - {fileID: 44000910}
+  - {fileID: 990884650}
