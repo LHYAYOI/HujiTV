@@ -55,11 +55,6 @@ public class StoryTextController : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(KeyCode.J))
-        {
-            Appear();
-        }
-
         if (m_lookAtCamera) 
         {
             transform.LookAt(Camera.main.transform, Vector3.up);
