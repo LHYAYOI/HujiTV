@@ -1,5 +1,11 @@
 # Project Status
 
+- 2026-12-13　ステルスの揺れで砂粒を減らし、RideSiltを使った煙が減速・拡大して消えるように変更。検証コピーでのみ壁出口を階段に接続し、乗車視点で額縁の左右に煙が広がることを確認（Logs/PortraitSmokeRide、StealthSoftCloud.mp4、30fps）。壁の土煙・本番ルートは変更なし。実機での負荷は未計測。
+
+- 2026-12-13　Happyou／BookScene。壁は防衛中の火5発で撃破。現在位置と残弾数で押し戻し先を算出し、後退中の連射は予定位置を基準にする。栞は1枚ずつ0.38秒から0.105秒まで加速、めくり途中は次の1枚から最新指定へ変更。始点の許容半径上限0.04→0.06。大全のゴースト・壁に薄紫の紙を追加し栞の画像を指定、ポルターガイストに左右の枠を追加。壁と階段の砂埃は粒度・時間差・ノイズを調整。階段終了時の破棄済みライト参照も防止。
+- 複製元は作業開始時のHEAD 0b328920、対象は未変更。Assets/Hamada/Prefabs/MagicBullets/MagicBulletSmell.prefab と Assets/Hamada/Prefabs/Particles/Mat/EM_Ball_Smell.mat・EM_BallTrail_Smell.mat から YasudaHaruto/Prefabs/MagicBullets に Take・ThrowMakura・Tooth 用の別GUIDを作成。弾のデータと色を変更しHappyouに登録。着弾は既存の共通演出を流用。Assets/WatanabeKaito/Materials/Enemy/Wall/WallGhostDust.mat から Resources/RideSilt.mat を複製し、濃淡のある粒子テクスチャと色を設定。元の共有資産には変更なし。
+- 検証コピーのPlay Mode（Logs/PortraitTabCheck、PortraitGameCheck）で栞の13→途中で2へ変更→13、火ルーン始点のずれ0.05で描画開始・0.09で拒否、大全5見開きの解放前後、弾3色の並列表示、壁への重複通知・前進・連射を含む5発撃破と土煙を確認。階段の土煙は検証中だけ壁出口のm_exitToResultをfalseにして撮影。本番の出口設定は維持。実機タッチ、端末通信、新規弾の魔法ごとのゲーム効果は未検証。
+
 - 2026-12-12　Happyou では BookNetworkServer.SendObstacle から旧拭き取り汚れを送らず、DamageTaken の一時墨を維持。検証コピーで両スロットのID1・2から SendDirt への呼び出しなし、TakeDamage 2回で各5秒の一時墨を確認（Logs/PortraitPlayback/DamageInk.log）。実機通信は未確認。
 
 - 2026-12-12　BookScene で Skip Fixed Spreads を有効化。先頭と末尾のサンプル見開き（Page_001・004）を表示対象外にし、本文の番号と既存の表紙を維持。検証コピーで呪文1〜13・大全1〜5の両端、開閉、再表示、切替を確認（Logs/PortraitEdgesFull/run.txt）。

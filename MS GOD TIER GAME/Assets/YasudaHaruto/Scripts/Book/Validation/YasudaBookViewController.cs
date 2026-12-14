@@ -68,7 +68,7 @@ namespace YasudaHaruto.BookValidation
 
         // 栞・ルーン・リザルトが使う本文の見開き番号は1始まりのまま保つ。
         private int EdgeOffset(int count) => m_skipFixedSpreads && count > 2 ? 1 : 0;
-        private int FirstSpread => EdgeOffset(SpreadCount);
+        internal int FirstSpread => EdgeOffset(SpreadCount);
         private int LastSpread => SpreadCount - 1 - FirstSpread;
 
         private void UpdateReadingProgress(int spread)
@@ -940,7 +940,7 @@ namespace YasudaHaruto.BookValidation
                 if (progress >= 1f) continue;
 
                 // Even at low FPS, present the intermediate folds instead of skipping to the end.
-                progress = Mathf.Min(1f, progress + Mathf.Min(Time.unscaledDeltaTime / seconds, 1f / 6f));
+                progress = Mathf.Min(1f, progress + Mathf.Min(Time.unscaledDeltaTime / seconds, 1f / 3f));
                 float angle = Mathf.PI * progress;
                 m_flipView.UpdateDrag(new Vector2(side * Mathf.Cos(angle), top - .22f * Mathf.Sin(angle)));
                 if (progress >= 1f) m_flipView.EndDrag();

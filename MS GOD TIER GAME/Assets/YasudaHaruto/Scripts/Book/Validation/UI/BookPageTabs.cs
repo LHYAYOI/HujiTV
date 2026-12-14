@@ -84,7 +84,7 @@ namespace YasudaHaruto.BookValidation
             var view = m_book.BookView;
             var flip = view.FlipView;
             // 描画側はめくりの確定フレームで更新される。コントローラーの見開き番号はその後で変わる。
-            int spread = s_progressIndex?.GetValue(flip) is int progress ? progress : view.CurrentSpread;
+            int spread = s_progressIndex?.GetValue(flip) is int progress ? progress + view.FirstSpread : view.CurrentSpread;
             // The current spread's left page belongs to the stack of pages already turned.
             int leftCount = view.IsClosed
                 ? (view.CoverState == BookCoverState.BackCover ? m_tabs.Count : 0)
@@ -190,7 +190,7 @@ namespace YasudaHaruto.BookValidation
                 // explicitly while the cover conceals the tab body.
                 m_icons[i].gameObject.SetActive(coverAmount < 0.15f);
                 bool current = !view.IsClosed && view.CurrentSpread == i + 1;
-                button.interactable = canSelect && !current;
+                button.interactable = canSelect && (!current || m_book.TurningToTab);
             }
         }
 

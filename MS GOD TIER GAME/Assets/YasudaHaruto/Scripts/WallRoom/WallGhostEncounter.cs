@@ -6,8 +6,8 @@ namespace YasudaHaruto.WallRoom
     public sealed class WallGhostEncounter : MonoBehaviour
     {
         public const int AttackStep = 6;
-        // 従来の段を3分割する。前進は1目盛り、火による押し戻しは従来どおり1段。
-        private const int MarksPerStep = 3;
+        private const float AdvanceStep = 1f / 3f;
+        private const int RequiredFireHits = 5;
         private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Done }
 
         [SerializeField] private WallRoomRide m_ride;
@@ -21,8 +21,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private BookDrippingInk m_screenInk;
         [SerializeField] private Color32 m_waxColor = new Color32(250, 226, 179, 255);
         private Phase m_phase;
-        private int m_mark = 2 * MarksPerStep - 1;
-        private float Step => (float)m_mark / MarksPerStep;
+        private int m_fireHits;
+        private float Step { get; set; } = 2f - AdvanceStep;
         private float m_timer;
         private bool m_resumed;
         private readonly System.Collections.Generic.HashSet<int> m_countedShots = new();
@@ -54,11 +54,11 @@ namespace YasudaHaruto.WallRoom
                     m_phase = Phase.Defend;
                     break;
                 case Phase.Defend:
-                    if (m_timer > 0f) return;
-                    m_timer += m_advanceInterval;
+                    if (m_timer > 0f || m_wall.IsMoving) return;
+                    m_timer = m_advanceInterval;
                     Advance();
                     m_ride.OnWallAdvanced(Mathf.InverseLerp(2f, AttackStep, Step));
-                    if (m_mark == AttackStep * MarksPerStep)
+                    if (Step >= AttackStep)
                     {
                         m_wall.SetTarget(false);
                         m_phase = Phase.Contact;
@@ -103,7 +103,7 @@ namespace YasudaHaruto.WallRoom
         public void ReceiveHit(HitData hit)
         {
             if (hit?.GetMagicData == null) return;
-            // 同じ弾が動いているコライダーに再進入しても、一発につき一段だけ戻す。
+            // 同じ弾が動いているコライダーに再進入しても、一発につき一度だけ数える。
             if (hit.GetHitObject && !m_countedShots.Add(hit.GetHitObject.GetInstanceID())) return;
 
             // 壁の判定は受信専用なので、弾側にも着弾を返してルーン表示・破棄まで完了させる。
@@ -121,8 +121,10 @@ namespace YasudaHaruto.WallRoom
             if (m_phase != Phase.Defend || hit.GetMagicData.MagicType != MAGIC_TYPE.FIRE) return;
 
             m_wall.Flinch();
-            m_mark = Mathf.Max(0, m_mark - MarksPerStep);
-            if (m_mark == 0)
+            // 前進中は現在位置、後退中の連射は直前の押し戻し先から残り回数で等分する。
+            int remaining = RequiredFireHits - m_fireHits;
+            Step = Mathf.Min(Step, m_wall.Position) * (remaining - 1) / remaining;
+            if (++m_fireHits == RequiredFireHits)
             {
                 m_wall.MoveTo(0);
                 m_wall.SetTarget(false);
@@ -136,7 +138,7 @@ namespace YasudaHaruto.WallRoom
 
         private void Advance()
         {
-            m_mark++;
+            Step = Mathf.Min(AttackStep, Step + AdvanceStep);
             m_wall.MoveTo(Step);
         }
 

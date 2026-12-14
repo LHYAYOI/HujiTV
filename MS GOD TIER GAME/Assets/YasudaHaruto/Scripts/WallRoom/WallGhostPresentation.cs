@@ -141,7 +141,7 @@ namespace YasudaHaruto.WallRoom
                 main.loop = true;
                 main.startSpeed = 0f;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 3.2f);
-                main.startSize = new ParticleSystem.MinMaxCurve(.12f, .34f);
+                main.startSize = new ParticleSystem.MinMaxCurve(.06f, .23f);
                 main.gravityModifier = .07f;
                 var limit = particles.limitVelocityOverLifetime;
                 limit.enabled = false;
@@ -154,7 +154,8 @@ namespace YasudaHaruto.WallRoom
                 shape.scale = new Vector3(3.8f, .08f, 1.2f);
                 var emission = particles.emission;
                 emission.SetBursts(System.Array.Empty<ParticleSystem.Burst>());
-                emission.rateOverTime = m_ceilingDustPerSecond;
+                emission.rateOverTime = m_ceilingDustPerSecond * 2.5f;
+                AddDrift(particles);
                 particles.Play(false);
             }
         }
@@ -173,7 +174,13 @@ namespace YasudaHaruto.WallRoom
         private void ShowStepDust()
         {
             if (!m_stepDust) return;
-            Destroy(Instantiate(m_stepDust, m_wall.position + m_wall.forward, m_wall.rotation), 4f);
+            var floor = Instantiate(m_stepDust, m_wall.position + m_wall.forward, m_wall.rotation);
+            foreach (var particles in floor.GetComponentsInChildren<ParticleSystem>())
+            {
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                PlayDust(particles, 70, 1f);
+            }
+            Destroy(floor, 4f);
             // 下辺は従来の床煙と両端の小煙を維持し、残り3辺は細い帯に少量ずつ出す。
             ShowDustStrip(0f, 4.85f, 180f, 4.65f, 8);
             for (int side = -1; side <= 1; side += 2)
@@ -193,13 +200,44 @@ namespace YasudaHaruto.WallRoom
                 particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var shape = particles.shape;
                 shape.scale = new Vector3(width, .22f, .35f);
-                var main = particles.main;
-                main.startSizeMultiplier *= .55f;
-                var emission = particles.emission;
-                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, count) });
-                particles.Play(false);
+                PlayDust(particles, count, .55f);
             }
             Destroy(cloud, 4f);
+        }
+
+        private static void AddDrift(ParticleSystem particles)
+        {
+            particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Resources.Load<Material>("RideSilt");
+            var noise = particles.noise;
+            noise.enabled = true;
+            noise.quality = ParticleSystemNoiseQuality.Medium;
+            noise.strength = .24f;
+            noise.frequency = 1.35f;
+            noise.scrollSpeed = .38f;
+        }
+
+        private static void PlayDust(ParticleSystem particles, short count, float scale)
+        {
+            // 衝撃の細粒と、少し遅れて広がる煙を同じ発生器から出す。
+            var main = particles.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(.18f * scale, 1.25f * scale);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.65f, 1.65f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            AddDrift(particles);
+            var emission = particles.emission;
+            emission.SetBursts(new[] {
+                new ParticleSystem.Burst(0f, count),
+                new ParticleSystem.Burst(.12f, (short)(count / 2))
+            });
+            particles.Play(false);
+            var grit = new ParticleSystem.EmitParams
+            {
+                startSize = .12f * scale,
+                startLifetime = .55f,
+                startColor = new Color(.86f, .73f, .56f, .9f),
+                applyShapeToPosition = true
+            };
+            particles.Emit(grit, count / 2);
         }
 
         private void SetPosition(float step)

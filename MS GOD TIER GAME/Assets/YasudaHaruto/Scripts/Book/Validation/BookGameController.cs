@@ -30,7 +30,7 @@ namespace YasudaHaruto.BookValidation
         private BookInventory m_inventory;
         private BookInventory m_otherCatalog;
         internal bool HasOtherCatalog => m_otherCatalog != null;
-        internal bool CanSwitchCatalog => HasOtherCatalog && CanSelectTab && !BookView.IsClosed;
+        internal bool CanSwitchCatalog => HasOtherCatalog && !m_turningToTab && CanSelectTab && !BookView.IsClosed;
 
         // Both inventories stay on the same client. Switching only replaces the rendered spreads,
         // retaining page instances (and their state) while the other catalog is open.
@@ -69,6 +69,8 @@ namespace YasudaHaruto.BookValidation
         private bool m_editing;
         private Coroutine m_tabNavigation;
         private bool m_turningToTab;
+        private int m_tabTarget;
+        internal bool TurningToTab => m_turningToTab;
         private Func<bool> m_canEdit;
         private int m_maxPageCount;
 
@@ -86,20 +88,25 @@ namespace YasudaHaruto.BookValidation
         private bool CanContinueTabNavigation => m_initialized && isActiveAndEnabled && !IsInputBlocked &&
             m_bookController != null && m_bookController.IsReady && !(m_currentPage?.Obstacles.BlocksActions ?? false);
 
-        internal bool CanSelectTab => CanNavigate && !m_bookController.FlipView.TurnLocked &&
+        internal bool CanSelectTab => m_turningToTab
+            ? isActiveAndEnabled && !IsInputBlocked
+            : CanNavigate && !m_bookController.FlipView.TurnLocked &&
             (m_canEdit == null || m_canEdit());
 
         internal void NavigateToTab(int targetSpread)
         {
             if (!CanSelectTab || targetSpread < 1 || targetSpread > Pages.Count ||
-                (!m_bookController.IsClosed && targetSpread == m_bookController.CurrentSpread))
+                (!m_turningToTab && !m_bookController.IsClosed && targetSpread == m_bookController.CurrentSpread))
                 return;
 
+            // めくり中は現在の一枚が確定したところで最新の行き先へ向き直る。
+            m_tabTarget = targetSpread;
+            if (m_turningToTab) return;
             m_turningToTab = true;
-            m_tabNavigation = StartCoroutine(TurnToTab(targetSpread));
+            m_tabNavigation = StartCoroutine(TurnToTab());
         }
 
-        private IEnumerator TurnToTab(int targetSpread)
+        private IEnumerator TurnToTab()
         {
             // Start on the next frame so the initiating pointer release can finish.
             yield return null;
@@ -110,16 +117,16 @@ namespace YasudaHaruto.BookValidation
 
             float turnSeconds = .38f;
             while (CanContinueTabNavigation && !m_bookController.FlipView.TurnLocked && !m_bookController.IsClosed &&
-                m_bookController.CurrentSpread != targetSpread)
+                m_bookController.CurrentSpread != m_tabTarget)
             {
                 int current = m_bookController.CurrentSpread;
-                int next = current + (targetSpread > current ? 1 : -1);
+                int next = current + (m_tabTarget > current ? 1 : -1);
                 m_bookController.ShowTabStep(next, turnSeconds);
                 while (m_bookController.IsBusy)
                     yield return null;
                 if (m_bookController.CurrentSpread != next)
                     break;
-                turnSeconds = Mathf.Max(.24f, turnSeconds - .035f);
+                turnSeconds = Mathf.Max(.105f, turnSeconds * .78f);
             }
             m_turningToTab = false;
             m_tabNavigation = null;

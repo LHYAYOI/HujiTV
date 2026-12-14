@@ -10529,12 +10529,24 @@ PrefabInstance:
       objectReference: {fileID: 114954664}
     - target: {fileID: 2723047527836766935, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
       propertyPath: m_magicBulletPrefabList.Array.size
-      value: 8
+      value: 11
       objectReference: {fileID: 0}
     - target: {fileID: 2723047527836766935, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
       propertyPath: 'm_magicBulletPrefabList.Array.data[7]'
       value: 
       objectReference: {fileID: 7678089287139935553, guid: f4f64cbd514a1b348b20f9c5a60ca37c, type: 3}
+    - target: {fileID: 2723047527836766935, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
+      propertyPath: 'm_magicBulletPrefabList.Array.data[8]'
+      value:
+      objectReference: {fileID: 7678089287139935553, guid: 02f9ad688a9e4851aa616714faebf934, type: 3}
+    - target: {fileID: 2723047527836766935, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
+      propertyPath: 'm_magicBulletPrefabList.Array.data[9]'
+      value:
+      objectReference: {fileID: 7678089287139935553, guid: c042d4ff10104b3eb6dacd2c48886cc9, type: 3}
+    - target: {fileID: 2723047527836766935, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
+      propertyPath: 'm_magicBulletPrefabList.Array.data[10]'
+      value:
+      objectReference: {fileID: 7678089287139935553, guid: e2a19b20141e496ba8092c0002be4a42, type: 3}
     - target: {fileID: 7078241854969815186, guid: df565cc6cd2b9bd418c243d7e6109229, type: 3}
       propertyPath: m_Name
       value: MagicBulletManager
