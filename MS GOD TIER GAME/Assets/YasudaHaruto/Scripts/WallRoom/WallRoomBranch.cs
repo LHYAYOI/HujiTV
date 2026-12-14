@@ -110,6 +110,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private GimmickSplineSwitchPoint m_switchPoint;
         [SerializeField] private Route[] m_routes;
         [SerializeField] private MagicData m_openMagic;
+        [SerializeField, Range(0f, 1f), Tooltip("入力待ちの全扉の発光強度。0で従来の順送り")]
+        private float m_idlePulseStrength;
         private BookNetworkServer m_server;
         private float m_visitStart;
         private bool m_castThisFrame;
@@ -196,7 +198,9 @@ namespace YasudaHaruto.WallRoom
             bool first = m_server && m_openMagic && m_server.IsAimingMagic(PLAYER_SLOT.PLAYER1, m_openMagic.MagicId);
             bool second = m_server && m_openMagic && m_server.IsAimingMagic(PLAYER_SLOT.PLAYER2, m_openMagic.MagicId);
             var selector = TargetSelector.Instance;
-            float beat = (Time.time - m_visitStart) / .55f;
+            float elapsed = Time.time - m_visitStart;
+            float beat = elapsed / .55f;
+            float idleGlow = m_idlePulseStrength > 0f ? IdlePulse(elapsed) : 0f;
             // The route array runs from screen right to screen left.
             int sweep = m_routes.Length - 1 - Mathf.FloorToInt(beat) % m_routes.Length;
             for (int i = 0; i < m_routes.Length; i++)
@@ -216,11 +220,21 @@ namespace YasudaHaruto.WallRoom
                         if (selector && ((first && selector.GetSelectedTarget(PLAYER_SLOT.PLAYER1) == target) ||
                             (second && selector.GetSelectedTarget(PLAYER_SLOT.PLAYER2) == target))) amount = 1f;
                     }
+                    else if (m_idlePulseStrength > 0f) amount = idleGlow;
                     else if (i == sweep) amount = Mathf.Sin(Mathf.PI * Mathf.Repeat(beat, 1f));
                 }
                 m_routes[i].Rattle(!flying && (first || second) && amount > 0f, Time.deltaTime);
                 m_routes[i].SetGlow(amount);
             }
+        }
+
+        private float IdlePulse(float seconds)
+        {
+            // 3枚で同じ波を使い、周期と明るさを少しずつ変える。谷では発光を完全に止める。
+            float phase = seconds * 3f + .65f * Mathf.Sin(seconds * 1.34f);
+            float wave = Mathf.Clamp01((.55f - Mathf.Cos(phase)) / 1.55f);
+            float peak = m_idlePulseStrength * (.85f + .15f * Mathf.Sin(seconds * 1.82f));
+            return peak * Mathf.SmoothStep(0f, 1f, wave);
         }
 
         private static bool IsOpenProjectile(MagicBulletController bullet)

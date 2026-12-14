@@ -325,6 +325,13 @@ public class MiniGhostEnemy : SplineMoveEnemy
             return;
         }
 
+        EnemyDeathTextManager manager = FindFirstObjectByType<EnemyDeathTextManager>();
+
+        if (manager != null) 
+        {
+            manager.PlayText(transform.position + new Vector3(0, 1.5f, 0), m_enemyData.m_deathText.GetScaleReversed(), m_enemyData.m_deathText);
+        }
+
         m_isDying = true;
         m_timeLimitStarted = false;
 
