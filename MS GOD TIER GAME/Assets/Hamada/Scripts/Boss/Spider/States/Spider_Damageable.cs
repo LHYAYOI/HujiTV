@@ -20,7 +20,7 @@ public class Spider_Damageable : StateBase
     public override void EnterState()
     {
         m_damageableTime = 0;
-        m_controller.GetAnimator().SetTrigger("Idle");
+        m_controller.GetAnimator().SetTrigger("Stun");
         m_controller.SetCollidersTargetableFlag(true);
     }
 

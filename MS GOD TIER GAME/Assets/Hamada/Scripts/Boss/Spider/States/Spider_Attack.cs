@@ -27,7 +27,7 @@ public class Spider_Attack : StateBase
         {
             Debug.Log("攻撃終わり");
 
-            m_controller.ChangeState("Idle_State");
+            //m_controller.ChangeState("Idle_State");
         }
     }
 

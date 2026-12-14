@@ -50,7 +50,7 @@ public class SpiderController : EnemyBase
             collider.SetTargetable(false);
         }
 
-        ChangeState("Encount_State");
+        ChangeState("Sleep");
     }
 
     private void Update()
@@ -77,13 +77,13 @@ public class SpiderController : EnemyBase
         }
 
         //死亡ステートへ
-        ChangeState("Dead_State");
+        ChangeState("Dead");
     }
 
     //狙える状態にする
     public void EnableDamageableState() 
     {
-        ChangeState("Damageable_State");
+        ChangeState("Stun");
     }
 
     public void SetCollidersTargetableFlag(bool flag) 
