@@ -29,6 +29,7 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private BookInventorySettings m_inventorySettings;
         private BookInventory m_inventory;
         private BookInventory m_otherCatalog;
+        private int m_otherSpread = 1;
         internal bool HasOtherCatalog => m_otherCatalog != null;
         internal bool CanSwitchCatalog => HasOtherCatalog && !m_turningToTab && CanSelectTab && !BookView.IsClosed;
 
@@ -39,19 +40,22 @@ namespace YasudaHaruto.BookValidation
             if (!CanSwitchCatalog)
                 return;
             var next = m_otherCatalog;
+            int leaving = BookView.CurrentSpread;
+            int destination = Mathf.Clamp(m_otherSpread, 1, next.Pages.Count);
             m_editing = true;
             EndCurrentInteraction();
             m_captureCandidate = next.Pages;
-            if (!BookView.TryApplyInventory(next.BuildVisualPages(next.Pages), 1, false, success =>
+            if (!BookView.TryApplyInventory(next.BuildVisualPages(next.Pages), destination, false, success =>
             {
                 if (success)
                 {
                     m_otherCatalog = m_inventory;
                     m_inventory = next;
+                    m_otherSpread = leaving;
                 }
                 m_captureCandidate = null;
                 m_editing = false;
-            }))
+            }, catalogGlow: true))
             {
                 m_captureCandidate = null;
                 m_editing = false;
@@ -173,6 +177,7 @@ namespace YasudaHaruto.BookValidation
             try
             {
                 m_otherCatalog = null;
+                m_otherSpread = 1;
                 if (separateCatalogs)
                 {
                     var spells = Array.FindAll(initialPages, page => page != null && page.PageType == PAGE_TYPE.MAGIC);
@@ -294,6 +299,7 @@ namespace YasudaHaruto.BookValidation
                 while (index < guides.Pages.Count && guides.Pages[index].Data != entry.hidden) index++;
                 if (index == guides.Pages.Count) return;
                 var candidate = guides.Replace(index, entry.complete);
+                int leaving = BookView.CurrentSpread;
                 EndCurrentInteraction();
                 m_editing = true;
                 m_captureCandidate = candidate;
@@ -302,7 +308,12 @@ namespace YasudaHaruto.BookValidation
                     if (success)
                     {
                         guides.Commit(candidate);
-                        if (guides != m_inventory) { m_otherCatalog = m_inventory; m_inventory = guides; }
+                        if (guides != m_inventory)
+                        {
+                            m_otherSpread = leaving;
+                            m_otherCatalog = m_inventory;
+                            m_inventory = guides;
+                        }
                         m_presentedGuideMask |= entry.Bit;
                     }
                     m_captureCandidate = null;

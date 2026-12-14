@@ -160,9 +160,10 @@ namespace YasudaHaruto.BookValidation
                 number.transform.SetParent(page.transform, false);
                 label = number.GetComponent<Text>();
                 label.font = m_pageNumberFont;
-                label.fontSize = 16;
+                label.fontSize = 13;
                 label.color = Color.white;
-                label.alignment = left ? TextAnchor.LowerLeft : TextAnchor.LowerRight;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.alignByGeometry = true;
                 label.raycastTarget = false;
                 var shadow = number.GetComponent<Shadow>();
                 shadow.effectColor = new Color32(151, 75, 18, 110);
@@ -172,9 +173,10 @@ namespace YasudaHaruto.BookValidation
                 Vector2 corner = new Vector2(left ? 0f : 1f, 0f);
                 rect.anchorMin = corner;
                 rect.anchorMax = corner;
-                rect.pivot = corner;
-                rect.anchoredPosition = new Vector2(left ? 9f : -9f, 7f);
-                rect.sizeDelta = new Vector2(52f, 24f);
+                // Center one- and two-digit labels in the printed corner on a 310 x 360 page.
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(left ? 13f : -13f, 12f);
+                rect.sizeDelta = new Vector2(26f, 24f);
             }
 
             label.transform.SetAsLastSibling();
@@ -212,7 +214,7 @@ namespace YasudaHaruto.BookValidation
 
         // The inventory owner supplies a complete candidate; no partial pair edits escape.
         internal bool TryApplyInventory(IReadOnlyList<BookPageData> pages, int targetSpread, bool present, Action<bool> completed,
-            bool openAtTarget = false)
+            bool openAtTarget = false, bool catalogGlow = false)
         {
             if (!Application.isPlaying || !isActiveAndEnabled || IsBusy || (present && IsClosed) ||
                 m_currentTexture == null || m_flipView == null || m_flipView.IsTurning ||
@@ -231,14 +233,16 @@ namespace YasudaHaruto.BookValidation
             int count = (candidate.Count + 1) / 2;
             int edge = EdgeOffset(count);
             targetSpread = Mathf.Clamp(targetSpread, edge, count - 1 - edge);
-            StartCoroutine(ApplyInventory(candidate, targetSpread, present, openAtTarget));
+            StartCoroutine(ApplyInventory(candidate, targetSpread, present, openAtTarget, catalogGlow));
             return true;
         }
 
 
-        private IEnumerator ApplyInventory(List<BookPageData> candidate, int targetSpread, bool present, bool openAtTarget)
+        private IEnumerator ApplyInventory(List<BookPageData> candidate, int targetSpread, bool present, bool openAtTarget, bool catalogGlow)
         {
             m_captureFlag = true;
+            if (catalogGlow)
+                yield return FadeCatalogLight(true);
             RenderTexture target = m_currentTexture == m_textureA ? m_textureB : m_textureA;
             int left = targetSpread * 2;
             var leftPage = candidate[left];
@@ -277,7 +281,7 @@ namespace YasudaHaruto.BookValidation
             if (openAtTarget)
             {
                 SetCoverState(BookCoverState.Open);
-                StartCoroutine(DrawGuideImmediately());
+                StartCoroutine(DrawSpreadImmediately());
             }
             if (!IsClosed)
                 m_flipView.ShowSpread(target);
@@ -288,12 +292,18 @@ namespace YasudaHaruto.BookValidation
             m_inventoryCompletion = null;
             // Keep IsBusy true while the owner commits; prevent reentrant edits.
             completion?.Invoke(true);
+            if (catalogGlow)
+            {
+                // Switch both tabs and paper at peak brightness. Keep input locked until the light fades.
+                yield return DrawSpreadImmediately();
+                yield return FadeCatalogLight(false);
+            }
             m_captureFlag = false;
             SpreadShown?.Invoke(targetSpread);
             ResumePendingSpread();
         }
         // The shared renderer exposes its mobile strip count as a serialized setting.
-        // Save the authored value and draw this result spread in a single LateUpdate.
+        // Save the authored value and draw this spread in a single LateUpdate.
         [Serializable]
         private sealed class GuideRenderSettings
         {
@@ -302,7 +312,7 @@ namespace YasudaHaruto.BookValidation
 
         private string m_savedGuideRenderSettings;
 
-        private IEnumerator DrawGuideImmediately()
+        private IEnumerator DrawSpreadImmediately()
         {
             if (!m_flipView.UsesMobileSettings || m_savedGuideRenderSettings != null) yield break;
             var authored = JsonUtility.FromJson<GuideRenderSettings>(JsonUtility.ToJson(m_flipView));
@@ -826,6 +836,8 @@ namespace YasudaHaruto.BookValidation
 
         private void OnDestroy()
         {
+            if (m_catalogLight) Destroy(m_catalogLight.gameObject);
+            if (m_lightTexture) Destroy(m_lightTexture);
             if (m_liveCanvas != null)
                 Destroy(m_liveCanvas);
             if (m_liveCamera != null && m_liveCamera.gameObject != m_liveCanvas)
@@ -961,8 +973,52 @@ namespace YasudaHaruto.BookValidation
         }
 
 
+        internal float CatalogLightAmount => m_catalogLight && m_catalogLight.enabled
+            ? m_catalogLight.canvasRenderer.GetAlpha() : 0f;
+        private RawImage m_catalogLight;
+        private Texture2D m_lightTexture;
+
+        private IEnumerator FadeCatalogLight(bool brighten)
+        {
+            if (!m_catalogLight)
+            {
+                var go = new GameObject("Catalog Light", typeof(RectTransform), typeof(RawImage));
+                go.layer = m_displayImage.gameObject.layer;
+                go.transform.SetParent(m_displayImage.transform, false);
+                m_catalogLight = go.GetComponent<RawImage>();
+                m_catalogLight.raycastTarget = false;
+                // Small reusable gradient. Only UI opacity changes during the transition.
+                m_lightTexture = new Texture2D(64, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < 32; y++)
+                    for (int x = 0; x < 64; x++)
+                    {
+                        float radius = new Vector2(x / 31.5f - 1f, y / 15.5f - 1f).sqrMagnitude;
+                        m_lightTexture.SetPixel(x, y, Color.Lerp(Color.white, new Color(1f, .86f, .55f), radius * .65f));
+                    }
+                m_lightTexture.Apply(false, true);
+                m_catalogLight.texture = m_lightTexture;
+            }
+            var rect = m_catalogLight.rectTransform;
+            Vector2 lo = m_flipView.UvToBook(Vector2.zero);
+            Vector2 hi = m_flipView.UvToBook(Vector2.one);
+            rect.anchorMin = new Vector2(Mathf.InverseLerp(lo.x, hi.x, -1f), Mathf.InverseLerp(lo.y, hi.y, 0f));
+            rect.anchorMax = new Vector2(Mathf.InverseLerp(lo.x, hi.x, 1f), Mathf.InverseLerp(lo.y, hi.y, m_flipView.PageAspect));
+
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            m_catalogLight.enabled = true;
+            float duration = brighten ? .30f : .38f;
+            for (float t = 0f; t < 1f; t += Mathf.Min(Time.unscaledDeltaTime / duration, .125f))
+            {
+                m_catalogLight.canvasRenderer.SetAlpha(Mathf.SmoothStep(0f, 1f, brighten ? t : 1f - t));
+                yield return null;
+            }
+            m_catalogLight.canvasRenderer.SetAlpha(brighten ? 1f : 0f);
+            m_catalogLight.enabled = brighten;
+        }
+
         private void OnDisable()
         {
+            if (m_catalogLight) m_catalogLight.enabled = false;
             RestoreGuideRenderSettings();
             FinishAcquisition();
             StopAllCoroutines();

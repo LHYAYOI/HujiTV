@@ -9,6 +9,9 @@ namespace YasudaHaruto.BookValidation
     internal sealed class BookPageTabs : MonoBehaviour
     {
         private Button m_catalogTab;
+        private Material m_tabLight;
+        private bool m_lightingTabs;
+        private static readonly int s_lightAmount = Shader.PropertyToID("_LightAmount");
         private BookTabPaperClip m_catalogClip;
         // The shared renderer exposes turn progress, but keeps the fold geometry private.
         // Read the same fold state its shader uses so manual drags and automatic turns agree.
@@ -54,6 +57,8 @@ namespace YasudaHaruto.BookValidation
             m_catalogTab.image.rectTransform.anchorMin = m_catalogTab.image.rectTransform.anchorMax = Vector2.zero;
             m_catalogTab.image.rectTransform.pivot = new Vector2(0f, 0f);
             m_catalogTab.onClick.AddListener(m_book.SwitchCatalog);
+            var shader = Resources.Load<Shader>("BookTabs/TabLight");
+            if (shader) m_tabLight = new Material(shader);
         }
 
         private void LateUpdate()
@@ -112,6 +117,14 @@ namespace YasudaHaruto.BookValidation
             m_catalogTab.image.rectTransform.anchoredPosition = new Vector2(left - spine, Mathf.Min(catalogY + catalogOffset, Screen.height - bottom - catalogWidth));
             m_catalogTab.image.rectTransform.sizeDelta = new Vector2(catalogWidth, catalogWidth);
 
+            // Use the same envelope as the page, keeping the transparent gaps between bookmarks.
+            float light = view.CatalogLightAmount;
+            var material = light > 0f ? m_tabLight : null;
+            if (material) material.SetFloat(s_lightAmount, light);
+            bool updateLight = light > 0f || m_lightingTabs;
+            m_lightingTabs = light > 0f;
+            if (updateLight) m_catalogTab.image.material = material;
+
             int turningIndex = -1;
             float turnSide = 0f;
             Vector2 foldMiddle = default, foldNormal = default;
@@ -138,6 +151,11 @@ namespace YasudaHaruto.BookValidation
             for (int i = 0; i < m_tabs.Count; i++)
             {
                 var button = m_tabs[i];
+                if (updateLight)
+                {
+                    button.image.material = material;
+                    m_icons[i].canvasRenderer.SetAlpha(1f - light);
+                }
                 var tab = (RectTransform)button.transform;
                 bool onLeft = i < leftCount;
                 float distance = spineGap + (i + 0.5f) * width;
@@ -193,6 +211,11 @@ namespace YasudaHaruto.BookValidation
                 bool current = !view.IsClosed && view.CurrentSpread == i + 1;
                 button.interactable = canSelect && (!current || m_book.TurningToTab);
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (m_tabLight) Destroy(m_tabLight);
         }
 
         private void Rebuild(IReadOnlyList<PageInstance> pages)
