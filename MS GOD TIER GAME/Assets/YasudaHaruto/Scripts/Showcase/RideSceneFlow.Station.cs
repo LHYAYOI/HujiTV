@@ -29,7 +29,7 @@ namespace YasudaHaruto
             m_cart = cart;
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
-            BookNetworkServer.Instance?.ResetRideInput();
+            if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
             m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
                 Vector3.down * 400f, Quaternion.identity);
             m_platform.UseUpperGate();
@@ -77,8 +77,9 @@ namespace YasudaHaruto
             // 到着した乗車視点を保持している間に、一度限りのトリガーと戦闘を初期化する。
             m_logoAlpha = 0;
             yield return new WaitForEndOfFrame();
-            m_view = ScreenCapture.CaptureScreenshotAsTexture();
+            m_view = CaptureStation();
             m_viewAlpha = 1;
+            BookNetworkServer.Instance?.OpenBookAtTitle();
             m_atTitle = true;
             // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
             while (m_logoAlpha < 1f) yield return null;
@@ -92,6 +93,20 @@ namespace YasudaHaruto
                 yield return BlendView(.65f);
             }
             m_loading = false;
+        }
+
+        private static Texture2D CaptureStation()
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            // 画面の画素は既にsRGB。Linear扱いのままGUIへ戻すと再度明るくなる。
+            if (!shot || QualitySettings.activeColorSpace != ColorSpace.Linear || shot.isDataSRGB)
+                return shot;
+
+            var image = new Texture2D(shot.width, shot.height, shot.format, false, false);
+            image.LoadRawTextureData(shot.GetRawTextureData<byte>());
+            image.Apply(false, true);
+            Destroy(shot);
+            return image;
         }
 
         private void Depart()
@@ -136,7 +151,7 @@ namespace YasudaHaruto
             }
             m_cart.SetSpeed(1f);
             m_cart.enabled = true;
-            BookNetworkServer.Instance?.BeginNewRide();
+            BookNetworkServer.Instance?.BeginGame();
             m_wakeUp.BeginDeparture();
             m_loading = false;
         }

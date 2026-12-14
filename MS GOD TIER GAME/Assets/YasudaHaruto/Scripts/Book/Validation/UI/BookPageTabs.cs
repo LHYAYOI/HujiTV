@@ -75,7 +75,8 @@ namespace YasudaHaruto.BookValidation
             float left = Mathf.Clamp(rect.xMin, 6f, Screen.width - 6f);
             float right = Mathf.Clamp(rect.xMax, left, Screen.width - 6f);
             float spine = Mathf.Clamp(rect.center.x, left, right);
-            float size = Mathf.Clamp(Screen.height * 0.062f, 32f, 76f);
+            // 11インチ端末でも見開きと同じ比率で拡大し、横幅は下で栞の枚数に合わせる。
+            float size = Mathf.Max(32f, (right - left) * .036f);
             float spineGap = Mathf.Min(size * 0.15f, (right - left) * 0.05f);
             float inserted = (size - 2f) * .5f;
             float bottom = rect.yMax - inserted;

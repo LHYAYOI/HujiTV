@@ -46,6 +46,7 @@ public class BookNetworkServer : MonoBehaviour
     }
 
     private bool m_isListening;
+    private bool m_bookReady;
     private bool m_isGameStarted;
     private bool m_isRestartingGame;
     private ulong m_gameSessionId;
@@ -166,6 +167,9 @@ public class BookNetworkServer : MonoBehaviour
         if (s_instance != null && s_instance != this)
             return;
         s_instance = this;
+        // Happyou 単独起動では BookSystem が子階層にある。通信本体だけを帰還後も維持する。
+        if (transform.parent && gameObject.scene.path == YasudaHaruto.RideSceneFlow.Happyou)
+            transform.SetParent(null, true);
         DontDestroyOnLoad(gameObject);
     }
 
@@ -197,6 +201,7 @@ public class BookNetworkServer : MonoBehaviour
     {
         if (Owner != this) { Owner.ResetRideInput(); return; }
         m_isGameStarted = false;
+        m_bookReady = false;
         m_startNotified.Clear();
         m_cursorPosition = Vector2.zero;
         SetCastSelection(PLAYER_SLOT.PLAYER1, false);
@@ -212,10 +217,24 @@ public class BookNetworkServer : MonoBehaviour
         }
         if (!m_isListening || m_isGameStarted || m_isRestartingGame)
             return;
+        if (!m_bookReady) PrepareBookSession();
+        m_isGameStarted = true;
+    }
+
+    // タイトルで本だけ先に開く。魔法の受信は寝室で BeginGame するまで無効。
+    public void OpenBookAtTitle()
+    {
+        if (Owner != this) { Owner.OpenBookAtTitle(); return; }
+        ResetRideInput();
+        PrepareBookSession();
+    }
+
+    private void PrepareBookSession()
+    {
         m_gameSessionId = System.BitConverter.ToUInt64(System.Guid.NewGuid().ToByteArray(), 0);
         m_guideSnapshots.Clear();
         m_sentGuides.Clear();
-        m_isGameStarted = true;
+        m_bookReady = true;
     }
 
 #if UNITY_EDITOR
@@ -334,7 +353,8 @@ public class BookNetworkServer : MonoBehaviour
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.Space))
+        // タイトルの出発キーではテスト用の汚れを送らない。
+        if (m_isGameStarted && Input.GetKeyDown(KeyCode.Space))
         {
             SendDirt(PLAYER_SLOT.PLAYER1, 1);
         }
@@ -735,7 +755,7 @@ public class BookNetworkServer : MonoBehaviour
                 m_replyBuffer.Add(pair.Key);
         foreach (var connection in m_replyBuffer)
             m_registrationReplies.Remove(connection);
-        if (!m_isGameStarted)
+        if (!m_bookReady)
             return;
         foreach (var pair in m_playerSlots)
         {
