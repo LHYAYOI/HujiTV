@@ -24,7 +24,8 @@ namespace YasudaHaruto
         private Color m_restEyeColor;
         private static readonly int EyeColor = Shader.PropertyToID("_BaseColor");
         private Vector3 shaftLocalCenter;
-        public Vector3 ShaftCenter => transform.parent.TransformPoint(shaftLocalCenter);
+        private bool m_hasShaftCenter;
+        public Vector3 ShaftCenter => m_hasShaftCenter ? transform.parent.TransformPoint(shaftLocalCenter) : transform.position;
         private float angryUntil;
         public const float RampageSeconds = 1.3f;
         private AudioSource voice;
@@ -33,6 +34,7 @@ namespace YasudaHaruto
         private void Awake()
         {
             shaftLocalCenter = transform.localPosition;
+            m_hasShaftCenter = true;
             if (m_ojisan)
             {
                 m_gazeLeft = m_ojisan.sharedMesh.GetBlendShapeIndex("GazeLeft");

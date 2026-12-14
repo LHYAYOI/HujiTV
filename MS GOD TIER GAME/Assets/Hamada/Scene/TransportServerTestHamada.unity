@@ -2608,6 +2608,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1295614723884316831, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
       propertyPath: m_target
       value: 
@@ -2615,6 +2619,10 @@ PrefabInstance:
     - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
       propertyPath: m_Name
       value: Poltergeist
+      objectReference: {fileID: 0}
+    - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
       propertyPath: m_LocalPosition.x
@@ -2840,7 +2848,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2891612462245475655, guid: 05af61a048cab92428b26362eafbfb76, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3409238803618466392, guid: 05af61a048cab92428b26362eafbfb76, type: 3}
       propertyPath: m_onHit.m_PersistentCalls.m_Calls.Array.size

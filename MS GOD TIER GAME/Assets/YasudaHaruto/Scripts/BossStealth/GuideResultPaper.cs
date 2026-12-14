@@ -9,6 +9,7 @@ namespace YasudaHaruto
         private Camera m_camera;
         private Transform m_cart;
         private RectTransform m_sheet;
+        private Image m_stamp;
         private readonly CanvasGroup[] m_completed = new CanvasGroup[2];
         private readonly Image[][] m_layers = new Image[4][];
 
@@ -47,6 +48,17 @@ namespace YasudaHaruto
             Draw(1, entry.hidden.RightVisualData);
             Draw(2, entry.complete.LeftVisualData);
             Draw(3, entry.complete.RightVisualData);
+            if (entry.stamp)
+            {
+                m_stamp = System.Array.Find(m_layers[3], image => image.sprite == entry.stamp);
+                if (m_stamp)
+                {
+                    var rect = m_stamp.rectTransform;
+                    rect.pivot = new Vector2(.5f, .5f);
+                    rect.anchoredPosition += Vector2.Scale(rect.sizeDelta, new Vector2(.5f, -.5f));
+                    m_stamp.enabled = false;
+                }
+            }
             foreach (var layer in m_completed) layer.alpha = 0;
             Position(0);
         }
@@ -91,6 +103,17 @@ namespace YasudaHaruto
         internal const float RevealSeconds = 1.65f;
         internal const float FlightSeconds = .72f;
 
+        private void PressStamp(float time)
+        {
+            if (!m_stamp || time < 1.17f) return;
+            m_stamp.enabled = true;
+            float t = Mathf.Clamp01((time - 1.17f) / .26f);
+            float scale = t < .65f ? Mathf.Lerp(1.48f, .91f, t / .65f)
+                : Mathf.SmoothStep(.91f, 1f, (t - .65f) / .35f);
+            m_stamp.color = new Color(1, 1, 1, Mathf.Clamp01(t * 3f));
+            m_stamp.rectTransform.localScale = Vector3.one * scale;
+        }
+
         internal IEnumerator Reveal()
         {
             m_sheet.SetAsLastSibling();
@@ -119,6 +142,7 @@ namespace YasudaHaruto
                 float fill = Mathf.Clamp01((t - .16f) / .48f);
                 float fade = Mathf.SmoothStep(0, 1, (t - .76f) / .55f);
                 if (t >= .64f) foreach (var layer in m_completed) layer.alpha = 1;
+                PressStamp(t);
                 foreach (var light in lights)
                 {
                     var material = light.material;
@@ -130,6 +154,7 @@ namespace YasudaHaruto
                 yield return null;
             }
             m_focus = 0f;
+            PressStamp(RevealSeconds);
             foreach (var layer in m_completed) layer.alpha = 1;
             foreach (var light in lights)
             {

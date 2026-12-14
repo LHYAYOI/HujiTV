@@ -67,7 +67,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "<sprite name=\"WaterDamage_00\">\u306F\u5ACC\u3060"
+  m_text: 
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 51fb504a83b2f71498d2ba030bb51281, type: 2}
   m_sharedMaterial: {fileID: 2100000, guid: e9a4c2b8f5d1473a9b6e2d4c8a1f5032, type: 2}
@@ -156,7 +156,7 @@ MonoBehaviour:
   - m_applyToAllTextFlag: 0
     m_targetSpriteFlag: 1
     m_targetText: 
-    m_targetSpriteName: WaterDamage_00
+    m_targetSpriteName: 
     m_effect: {fileID: 11400000, guid: 09dd99ab482c8a245b30f0beeaeca819, type: 2}
   - m_applyToAllTextFlag: 1
     m_targetSpriteFlag: 0
@@ -184,3 +184,7 @@ MonoBehaviour:
   m_textEffectController: {fileID: 5257863476222568355}
   m_showTime: 3
   m_disappearTime: 0.5
+  m_overrideCharTiming: 1
+  m_appearSpeed: 2
+  m_appearDurationOfOneChar: 0.3
+  m_delayPerCharacter: 0.15
