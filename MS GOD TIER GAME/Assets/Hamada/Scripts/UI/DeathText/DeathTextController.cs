@@ -10,7 +10,18 @@ public class DeathTextController : MonoBehaviour
     [SerializeField] float m_showTime = 1f;
     [SerializeField] float m_disappearTime;
 
+    [Tooltip("ONにするとScriptableObjectの値を上書きして1文字の時間・文字間隔を個別に指定します")]
+    [SerializeField] bool m_overrideCharTiming = false;
+    [SerializeField, Min(0.01f)] float m_appearSpeed = 1f;
+    [SerializeField, Min(0.001f)] float m_appearDurationOfOneChar = 0.3f;
+    [SerializeField, Min(0f)] float m_delayPerCharacter = 0.15f;
+
     bool m_isUsing = false;
+
+    private void Awake()
+    {
+        ApplySpeedSettings();
+    }
 
     private void Update()
     {
@@ -43,6 +54,8 @@ public class DeathTextController : MonoBehaviour
         Color color = m_text.color;
         m_text.color = new Color(color.r, color.g, color.b, 1);
 
+        ApplySpeedSettings();
+
         m_textEffectController.Play();
 
         StartCoroutine(ShowRoutine());
@@ -73,5 +86,34 @@ public class DeathTextController : MonoBehaviour
         }
 
         SetUsingFlag(false);
+    }
+
+    public void SetCharTimingOverride(float appearDurationOfOneChar, float delayPerCharacter)
+    {
+        m_overrideCharTiming = true;
+        m_appearDurationOfOneChar = Mathf.Max(0.001f, appearDurationOfOneChar);
+        m_delayPerCharacter = Mathf.Max(0f, delayPerCharacter);
+        ApplySpeedSettings();
+    }
+
+    public void ResetCharTimingOverride()
+    {
+        m_overrideCharTiming = false;
+        ApplySpeedSettings();
+    }
+
+    private void ApplySpeedSettings()
+    {
+        if (m_textEffectController == null)
+        {
+            return;
+        }
+
+        m_textEffectController.SetStoryTextSpeed(m_appearSpeed);
+        m_textEffectController.SetStoryTextTimingOverride(
+            m_overrideCharTiming,
+            m_appearDurationOfOneChar,
+            m_delayPerCharacter
+        );
     }
 }

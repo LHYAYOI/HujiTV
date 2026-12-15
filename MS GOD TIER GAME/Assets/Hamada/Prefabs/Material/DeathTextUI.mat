@@ -33,8 +33,8 @@ Material:
     m_Floats:
     - _ColorMask: 15
     - _CullMode: 0
-    - _FaceDilate: -0.08
-    - _FaceSoftness: 0.447
+    - _FaceDilate: 0.05
+    - _FaceSoftness: 0
     - _GlowBlendMode: 0
     - _GlowBlurRadius: 2.5
     - _GlowInner: 0
@@ -50,8 +50,8 @@ Material:
     - _OutlineWidth: 0.12
     - _PerspectiveFilter: 0.875
     - _ScaleRatioA: 0.8333333
-    - _ScaleRatioB: 0.74375004
-    - _ScaleRatioC: 0.74375004
+    - _ScaleRatioB: 0.6354167
+    - _ScaleRatioC: 0.6354167
     - _ScaleX: 1
     - _ScaleY: 1
     - _ShaderFlags: 0
@@ -77,8 +77,8 @@ Material:
     m_Colors:
     - _ClipRect: {r: -32767, g: -32767, b: 32767, a: 32767}
     - _FaceColor: {r: 1, g: 1, b: 1, a: 1}
-    - _GlowColor: {r: 1, g: 0.24, b: 0.04, a: 0.95}
-    - _OutlineColor: {r: 0.16, g: 0.05, b: 0.02, a: 0.9}
-    - _UnderlayColor: {r: 0.079999946, g: 0.02, b: 0.01, a: 1}
+    - _GlowColor: {r: 0.92117834, g: 0, b: 1, a: 0.95}
+    - _OutlineColor: {r: 0, g: 0, b: 0, a: 1}
+    - _UnderlayColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
