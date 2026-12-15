@@ -104,14 +104,7 @@ namespace YasudaHaruto
             shakeUntil = Time.time + ShakeSeconds;
             if (!dustPrefab) return;
             var dust = Instantiate(dustPrefab, DustSourcePosition(), Quaternion.identity);
-            // 共用の煙素材は水色に発光する。階段で発生した粒子だけを薄い土色にする。
-            var tint = new MaterialPropertyBlock();
-            tint.SetColor("_EmissionColor", new Color(.48f, .36f, .24f, .8f));
-            tint.SetColor("_EdgeColor", new Color(.30f, .22f, .15f));
-            // 煙の輪郭を時間とともに不均一に崩す。模様は既存シェーダーのノイズを使う。
-            tint.SetVector("_NoiseScroll", new Vector4(.32f, -.18f, 0f, 0f));
-            tint.SetFloat("_NoiseInfluence", .62f);
-            tint.SetFloat("_DissolveSoftness", .19f);
+            var silt = Resources.Load<Material>("RideSilt");
             foreach (var emitter in dust.GetComponentsInChildren<ParticleSystem>())
             {
                 // この素材は子の Smoke だけが砂埃を放出する。
@@ -119,49 +112,81 @@ namespace YasudaHaruto
                 emitter.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = emitter.main;
                 main.duration = DustEmissionSeconds;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(2.9f, DustMaxLifetime);
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                // 最初のひと塊に続いて細く降らせ、揺れが収まった後にも余韻を残す。
-                var emission = emitter.emission;
-                emission.rateOverTime = 7f;
-                main.startSpeed = new ParticleSystem.MinMaxCurve(1.1f, 1.6f);
-                main.gravityModifier = .45f;
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+                main.startSize3D = true;
                 var shape = emitter.shape;
-                // 水平な円から真下へ放出し、重力で画面上部から自然に垂れ落とす。
                 shape.shapeType = ParticleSystemShapeType.Cone;
-                shape.angle = 4f;
+                shape.angle = 16f;
                 var localDown = emitter.transform.InverseTransformDirection(Vector3.down);
                 shape.rotation = Quaternion.FromToRotation(Vector3.forward, localDown).eulerAngles;
                 shape.radius = 1.25f;
                 shape.randomDirectionAmount = 0f;
-                main.startColor = new ParticleSystem.MinMaxGradient(
-                    new Color(.66f, .57f, .50f, .76f), new Color(1f, .94f, .82f, .98f));
-                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-                main.startSize3D = true;
-                main.startSizeX = new ParticleSystem.MinMaxCurve(.65f, 1.35f);
-                main.startSizeY = new ParticleSystem.MinMaxCurve(.55f, 1.05f);
-                var noise = emitter.noise;
-                noise.enabled = true;
-                noise.strength = .18f;
-                noise.frequency = .65f;
-                noise.scrollSpeed = .3f;
-                emitter.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(tint);
-                AddFallingGrains(emitter, tint);
+                emitter.GetComponent<ParticleSystemRenderer>().sharedMaterial = silt;
+                var velocity = emitter.velocityOverLifetime;
+                velocity.enabled = false;
+                AddFallingGrains(emitter);
+                ConfigureCloud(emitter);
                 emitter.Play(false);
             }
             StartCoroutine(FollowDustSource(dust.transform));
             Destroy(dust, DustEmissionSeconds + DustMaxLifetime + .1f);
         }
 
-        private static void AddFallingGrains(ParticleSystem smoke, MaterialPropertyBlock tint)
+        private static void ConfigureCloud(ParticleSystem smoke)
+        {
+            // 砂粒の後から空気を巻き込み、落下が緩むにつれて薄く横に広がる。
+            var main = smoke.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, DustMaxLifetime);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(2.1f, 3.1f);
+            main.gravityModifier = 0f;
+            main.startSizeX = new ParticleSystem.MinMaxCurve(1.8f, 3.1f);
+            main.startSizeY = new ParticleSystem.MinMaxCurve(1.3f, 2.2f);
+            main.startColor = new ParticleSystem.MinMaxGradient(
+                new Color(.61f, .54f, .49f, .22f), new Color(.84f, .76f, .67f, .35f));
+            var velocity = smoke.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = velocity.y = velocity.z = 0f;
+            velocity.speedModifier = new ParticleSystem.MinMaxCurve(1f,
+                new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(.45f, .38f), new Keyframe(1f, .09f)));
+            var growth = smoke.sizeOverLifetime;
+            growth.enabled = true;
+            growth.separateAxes = false;
+            growth.size = new ParticleSystem.MinMaxCurve(1f,
+                new AnimationCurve(new Keyframe(0f, .16f), new Keyframe(.5f, .87f), new Keyframe(1f, 1.35f)));
+            var fade = smoke.colorOverLifetime;
+            fade.enabled = true;
+            var gradient = new Gradient();
+            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, .29f),
+                    new GradientAlphaKey(.62f, .55f), new GradientAlphaKey(0f, 1f) });
+            fade.color = gradient;
+            var noise = smoke.noise;
+            noise.enabled = true;
+            noise.strength = .36f;
+            noise.frequency = .85f;
+            noise.scrollSpeed = .4f;
+            var spin = smoke.rotationOverLifetime;
+            spin.enabled = true;
+            spin.z = new ParticleSystem.MinMaxCurve(-.55f, .55f);
+            var emission = smoke.emission;
+            emission.rateOverTime = 7f;
+            emission.SetBursts(new[] {
+                new ParticleSystem.Burst(.08f, (short)12),
+                new ParticleSystem.Burst(.46f, (short)6)
+            });
+        }
+
+        private static void AddFallingGrains(ParticleSystem smoke)
         {
             // 同じ頭上の範囲から小さい砂粒が先に落ち、その後ろに土煙が広がる。
             var grains = Instantiate(smoke, smoke.transform.parent, false);
             grains.name = "Falling sand grains";
             grains.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = grains.main;
-            main.startSizeX = new ParticleSystem.MinMaxCurve(.035f, .095f);
-            main.startSizeY = new ParticleSystem.MinMaxCurve(.055f, .13f);
+            main.startSizeX = new ParticleSystem.MinMaxCurve(.023f, .084f);
+            main.startSizeY = new ParticleSystem.MinMaxCurve(.035f, .12f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 2.6f);
             main.gravityModifier = .8f;
             main.startColor = new ParticleSystem.MinMaxGradient(
@@ -171,8 +196,9 @@ namespace YasudaHaruto
             var noise = grains.noise;
             noise.enabled = false;
             var emission = grains.emission;
-            emission.rateOverTime = 15f;
-            grains.GetComponent<ParticleSystemRenderer>().SetPropertyBlock(tint);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.85f, 1.55f);
+            emission.rateOverTime = 9f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)8) });
             grains.Play(false);
         }
 

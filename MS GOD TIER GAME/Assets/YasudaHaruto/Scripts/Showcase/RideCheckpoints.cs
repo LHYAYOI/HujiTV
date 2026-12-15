@@ -1,3 +1,4 @@
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Splines;
 using YasudaHaruto.WallRoom;
@@ -30,6 +31,18 @@ namespace YasudaHaruto
 
         private void Start()
         {
+            // 発表シーンの通常乗車カメラだけ目線を上げる。車体・当たり判定と専用カメラは動かさない。
+            // 正面の本まで約37cm、縦画角60度で画面下の占有率が約32%から16%になる。
+            if (m_titleLogo && CameraManager.Instance)
+            {
+                var view = CameraManager.Instance.GetCameraByName("FPSCamera").GetCamera();
+                if (view)
+                {
+                    var seat = view.gameObject.AddComponent<CinemachineCameraOffset>();
+                    seat.Offset = Vector3.up * .069f;
+                }
+            }
+
             var flow = RideSceneFlow.Instance;
             if (flow && m_titleLogo)
             {

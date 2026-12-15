@@ -1,5 +1,64 @@
 # Project Status
 
+- 2026-12-15　廊下の HallWindowLightning に Flash Pulse カーブを追加。額縁と左壁で同じカーブを使い、短い予光（78%）→減光（2%）→約0.31秒で本発光（100%）→0.94秒で消灯。照射範囲と最大輝度は維持。Main_Game_Scene_Happyou の無音・通常速度の検証コピーで廊下入口から確認。Logs/HallDoubleFlash/finalHall/Hall.mp4 の約4秒、pulse.jpg に記録。
+
+- 2026-12-15　HallWindowLightning の左壁用ライトを額縁と同じ投影軸に合わせ、広角用Cookieで額縁左端まで光量を補正。絵の照射と窓桟の影は従来のまま。Main_Game_Scene_Happyou の無音検証コピーで廊下始点から通常速度で再生し、左壁と絵の間の暗い帯の解消、右への光漏れがないことを確認。Logs/HallBlend/finalHall/compare.jpg、Hall.mp4（約4秒で発光）。
+
+- 2026-12-15　Main_Game_Scene_Happyou の検証コピーで寝室開始から指揮者戦まで通常速度・無音で通し確認。PC上の本を自動操作。1戦目は時間切れ、2戦目はボールと水で撃退。Logs/SeatJourney/take/SeatJourney.mp4（159秒）、view.csv。1:18～1:20のベッド通過で貫通なし、抜けた直後は着地シェイクあり。1:42「開ける」命中後に視点復帰、1:55額縁と左壁への稲光、2:35指揮者戦開始。2:32付近にBattleCameraの速い振り向きあり。ゲーム本体は変更なし。
+
+- 2026-12-15　壁オバケの顔と指先4か所に WallWaxFlow / WallWaxMesh を追加。WallGhostPresentation の Wax で Use Mesh をオフにすると従来素材に切替。色は wall_ghost_base.png の暖色に合わせ、成長2.3秒前後・重力落下・床に1.7秒残って縮小。水平な直線床（実測Y=-0.9701）基準で枕木への個別衝突なし。天井や被弾時の汚れは変更なし。
+- HallWindowLightning は窓から左壁・床への補助光を同じタイミングで点滅。絵の照射設定は維持し、1m手前で低光量で準備。RideCheckpoints は発表版の FPSCamera に CinemachineCameraOffset を実行時追加。目線+6.9cmで廊下正面のワゴンの高さ約32%→約16%。車体や専用カメラは変更なし。
+- Main_Game_Scene_Happyou の無音・通常速度の検証コピーで廊下入口からの映像と壁戦を個別確認。Logs/WaxMeshFilm/rideHall/Hall.mp4、hall2/test.jpg（通常視点の比較）、wax/Hall.mp4（壁戦、途中で切替テスト）、wax/WaxStages.jpg（指先拡大）。全区間の通し確認は未実施。
+
+- 2026-12-15　Main_Game_Scene_Happyou の無音検証コピーで6番から通常速度・発射なしで時間切れを確認。Logs/WallTimeoutFilm/take/WallRide.mp4（約67秒）。24秒台に壁X=16.69でDecale無効、最接近・攻撃時も指先の緑の光は再発せず。約44秒でロウ色の汚れ、48秒から後退、66秒で右折完了。63～65秒の緑色は画面下のワゴン上の本。ゲーム本体の変更なし。
+
+- 2026-12-15　WallGhostPresentation.ShineFromCorner の散乱上限を1.5から0.95に調整。右奥の照明位置・向き・強度と減衰距離は維持。Main_Game_Scene_Happyou の無音検証コピーでPCの本から火を5発当て、撃退から右折まで通常速度で確認。Logs/WallSoftFilm/take/WallRide.mp4（約18秒）、compare.jpg（左が前回55秒、右が今回12秒）。右からの光が残り、奥の顔と手が見えやすくなった。
+
+- 2026-12-15　Main_Game_Scene_Happyou を無音の検証コピー2つで通常速度再生。6番から壁のX=16.69まで待ち、PCのPlayer 1の本でルーン描画・中央発射を自動操作。火5発の受信・命中、撃退、同じワゴンの右折を確認。左手の緑の投影は再発せず、天井ロウなし（天井の子オブジェクト578回確認）。右奥から暖色が差し、曲がる直前は霞がやや明るい。乗車動画 Logs/WallTurnFilm/take/WallRide.mp4（約61秒）、入力画像 book-input.jpg。実機未使用。
+
+- 2026-12-15　WallCeilingDust の天井ロウを撤去。細粒・薄煙と壁オバケ本体のロウは維持。右折案内の光源を角から右へ3.6m→8.3mの通路奥に移し、角の壁で光源を隠して柔らかく照射。Main_Game_Scene_Happyou の Decale が接近時に画面左の指を緑に染めていたので、WallRoomRide の Overlapping Decal に指定。対面時に一時停止し再発進・無効化時に復元。
+- 無音・通常速度の検証コピーで、時間切れまで接近させて緑の投影を再現後、修正版で同じ位置を通過させて消失を確認。火の着弾を直接5回入力し、押し戻しから右折まで確認。本からの入力は今回未実施。Logs/WaxCorner/compare.jpg（左が旧、右が修正後）、corner-final.jpg。URPの影解像度自動調整の警告は継続。
+
+- 2026-12-15　WallCeilingDust の土の塊を廃止し、天井から EFF_wall_L01/L02 が交互に1.5～2.6秒間隔で落ちるよう変更。天井分のみ少し暖色を足し、サイズ1.25倍。細粒・薄煙・壁の移動時の煙・顔と指のロウは従来通り。WallGhostEncounter の再発進時に WallGhostPresentation.RevealCorner を呼び、右の曲がり角から斜めに照射。Corner Light Intensity で調整可能。ワゴン接近時は霧の散乱を減らし通過後に消灯。
+- Main_Game_Scene_Happyou の無音・通常速度の検証コピーで6番から火の着弾処理を5回直接入力し、ロウ2種の落下と右折前後の光を確認。Logs/WaxCorner/wax-fall.jpg、guide.jpg。今回は本からの発射・時間切れ経路は未確認。URPの追加ライトの影解像度自動低下の警告あり。
+
+- 2026-12-15　Main_Game_Scene_Happyou の壁戦を無音・通常速度の画面あり Play Mode で再確認。6番の開始処理から PC 上の BookScene を Player 1 で接続し、本のページ選択・なぞり・中央矢印でのリリースを自動化。火を7回送信、5回命中で撃退。最後の送信は撃退直後で対象なし。出口の開扉、リザルト、ターミナル帰着とタイトルまで録画。ロウは接近時に見え、遠くでは暗く小さい。実機未使用。Logs/WallBookFilm/take2/WallRide.mp4（79.75秒・1080p・24fps）、ride.txt、tablet.txt。今回ゲーム本体の変更なし。
+
+- 2026-12-15　Main_Game_Scene_Happyou の壁戦後に扉を塞いでいたのは Hallway/a4 の背景スプライト。WallRoomRide の Exit Backdrop に指定し、リザルトへ向かう再発進時にだけ非表示にする。既存の鍵付き片開き扉は 5.45m で自動開扉し、手前から照らす。WallBranchRoom の顔と人差し指の計4ボーンに Resources/WallWax の EFF_wall_L01・L02 を追従。元のプレハブとメッシュは親階層から複製し、材質は既存の壁オバケと同じ URP 設定とテクスチャを使用。
+- ターミナル帰着時は GuideReturnRide から RideSceneFlow へ駅の位置・向きを渡す。再読込直後は背景が明るくなるため到着画像を3秒保持してから0.65秒で実景に戻す。保持中も出発可。初回タイトルは従来の配置。
+- 無音の検証コピーで6番から通常速度の Play Mode。火の着弾を直接5回入力して撃退し、両素材の生成と追従、扉が90度開きトンネルへ通過、帰着からタイトルへの光の連続性、再出発後の寝室を確認。Logs/WallWaxReturn の wall-exit.jpg、terminal-return.jpg、depart.jpg、results.txt、pass.log 参照。本からの発射、時間切れ、7番からの直接帰還は今回未確認。無音設定のため既存の録音機能で音声初期化エラーあり。
+
+- 2026-12-15　Main_Game_Scene_Happyou の寝室1台・廊下2台の時計に map/object02 の clock.fbx と clock.mat を組み合わせた StationRideClock.prefab を使用。踊り場での非表示参照を維持。寝室の BedroomDoorSpellGate は停車時に扉中央の48cm上を注視し、開ける着弾で前方へ復帰。TerminalTrack の上部ゲート経路ではレール上面を待機列の床（駅ローカルY=-0.19m）に合わせ、帰還の最後2mからタイトルまで車体を4～17cm浮かせる。周期3.6秒、出発時に減衰。
+- 無音・通常速度の検証コピーで3台の配置と材質、初回タイトルの上下幅、7番の帰着とタイトル再読込を確認。3番から2戦目にボールと水、扉に開けるの着弾処理を直接入力し、照準位置と廊下への通過を確認（本からの発射は未実施）。画像と記録は Logs/StationClock。廊下2台は位置・向き・有効状態の確認まで。
+
+- 2026-12-15　ユーザー指定により検証用Unityは無音で起動する。検証コピーでのみ AudioManager の Disable Audio を有効、音量を0にし、起動時に `-noaudio` を付ける。
+- 2026-12-15　Main_Game_Scene_Happyou の指揮者戦で旧 ScreenEdgeFx 参照を解除し、StealthAimVignette に指揮者戦を任意指定。指揮者本体か右上段を狙える間に SoftEdgePulse を表示。検証コピーで4番の移動処理から通常速度で再生し、停車約0.64秒後の表示と30秒経過後の解除、旧版の強さ0を確認。Logs/HappyouVignette/maestro.jpg、silent.log。寝室とシャンデリア戦は設定比較のみ。
+
+- 2026-12-15　天井から落ちる塊と薄煙は Silt のアルファを使い、粒ごとの固定乱数で縦横比・輪郭・透ける位置を変える。細粒は従来の描画を使用。WallCeilingDust.cs と同名シェーダーで UV の後に SizeX、StableRandomX を渡す。専用シーンの通常速度 Play Mode で輪郭と濃淡、停止後の破棄を確認。乗車画像は Logs/WallDustShapes/dust5.35.jpg。本編分岐は未走行。
+
+- 2026-12-15　壁オバケの天井の埃を、ワゴン前から壁までの全幅と左右の縁に分けて放出。Ceiling Dust Per Second は毎秒の薄煙数で、細粒はその36倍。塊は初回1.5～3秒後、以後2.2～4.5秒間隔で落ちる。専用シーンの検証コピーを通常速度で再生し、細粒・塊・壁前進時の煙と、停止後の発生器破棄を確認。乗車画像は Logs/WallFineDust/dust9.58.jpg。本編分岐は未走行。
+
+- 2026-12-15　壁オバケの天井用に WallCeilingDust と専用マテリアル・シェーダーを追加。WallGhostPresentation の Ceiling Dust Per Second が毎秒の発生数（既定3）に直接対応する。移動時の四辺と床は既存の RideSilt を使用。専用シーンの検証コピーを通常速度で再生し、乗車視点で両方の煙を確認。停止を呼んで4.1秒後に発生器の破棄も確認。画像は Logs/WallCeilingCheck/dust9.5.jpg。本編の第2分岐からの再走は未実施。
+
+- 2026-12-14　大全切替の光は紙の範囲に戻し、栞はTabLight.shaderの共有マテリアルで各スプライトの輪郭に沿って発光。枚数の違いを隠すためピークで栞を一度消す。検証コピーLogs/PortraitTabShapeで両方向の切替と栞間の表示を確認（復路モバイル設定、RenderCount 188→189→190）。実機は未確認。
+
+- 2026-12-14　大全切替の光を栞Canvasの手前に移し、切替栞とページ栞の上端まで同じ1枚で覆う。検証コピーLogs/PortraitTabGlowで往復を確認（復路はモバイル設定、RenderCount 104→105→106）。実機負荷は未確認。
+
+- 2026-12-14　BookScene のページ番号は角飾りに中央揃えし、Bloom 強度0.12・閾値1.15に調整。手動の大全切替は直前の見開きを保持。リザルト自動遷移でも離れる側を記憶。手動切替だけ64×32の暖色グラデーションを重ね、光の頂点で本文と栞を変更。検証コピーのPlay Modeで「くらやみのクモ」6・7→「においをかぐ」18・19→6・7を確認、往復時のBookFlipView.RenderCountは147→148→149（復路はモバイル設定）。Logs/PortraitCatalogFinal。端末上の負荷・リザルト経由の再確認は未実施。
+
+- 2026-12-14　納品ZIP（20261214T013903Z）の4枚を既存のJumon_Smell1、Jumon_Smell（着弾）、Jumon_Light2、Jumon_Open2に反映。灯りの右ページは旧StealthLight2を残してLight2へ参照変更。SmellRuneは赤点を結ぶ1画に更新。検証コピーのBookSceneで2880×1800の3見開きを撮影、正逆の1画成功・直線の近道失敗を確認（Logs/PortraitJumonCheck）。端末実機と上画面の着弾表示は未確認。
+
+- 2026-12-14　栞は見開き幅の3.6%を基準にし、枚数と左右の余白で上限を調整。TransportClientTest は横持ち1280×800基準で拡縮し、振動テストボタン・専用ハンドラを削除。Happyou はタイトルで本のセッションを開始し、寝室で同じセッションの魔法受付を開始。直接起動時も BookSystem をルートへ移して再読込で失われないようにした。帰還時は保持画像をsRGBとして描画。
+- 検証コピーのPlay Modeで、2880×1800の表示、ローカル接続からタイトル通知でBookSceneへ入る動作、帰還後タイトルと寝室のセッションID一致、左端の輝度変化（修正前27→83、修正後27→27）を確認。Logs/PortraitReturnAfterFinal。既存の GimmickRangeShower.OnDrawGizmos で編集時の例外あり。出発時のSpaceによる汚れ送信の抑止は静的確認のみ。端末実機・無線通信は未確認。
+
+- 2026-12-13　ステルスの揺れで砂粒を減らし、RideSiltを使った煙が減速・拡大して消えるように変更。検証コピーでのみ壁出口を階段に接続し、乗車視点で額縁の左右に煙が広がることを確認（Logs/PortraitSmokeRide、StealthSoftCloud.mp4、30fps）。壁の土煙・本番ルートは変更なし。実機での負荷は未計測。
+
+- 2026-12-13　Happyou／BookScene。壁は防衛中の火5発で撃破。現在位置と残弾数で押し戻し先を算出し、後退中の連射は予定位置を基準にする。栞は1枚ずつ0.38秒から0.105秒まで加速、めくり途中は次の1枚から最新指定へ変更。始点の許容半径上限0.04→0.06。大全のゴースト・壁に薄紫の紙を追加し栞の画像を指定、ポルターガイストに左右の枠を追加。壁と階段の砂埃は粒度・時間差・ノイズを調整。階段終了時の破棄済みライト参照も防止。
+- 複製元は作業開始時のHEAD 0b328920、対象は未変更。Assets/Hamada/Prefabs/MagicBullets/MagicBulletSmell.prefab と Assets/Hamada/Prefabs/Particles/Mat/EM_Ball_Smell.mat・EM_BallTrail_Smell.mat から YasudaHaruto/Prefabs/MagicBullets に Take・ThrowMakura・Tooth 用の別GUIDを作成。弾のデータと色を変更しHappyouに登録。着弾は既存の共通演出を流用。Assets/WatanabeKaito/Materials/Enemy/Wall/WallGhostDust.mat から Resources/RideSilt.mat を複製し、濃淡のある粒子テクスチャと色を設定。元の共有資産には変更なし。
+- 検証コピーのPlay Mode（Logs/PortraitTabCheck、PortraitGameCheck）で栞の13→途中で2へ変更→13、火ルーン始点のずれ0.05で描画開始・0.09で拒否、大全5見開きの解放前後、弾3色の並列表示、壁への重複通知・前進・連射を含む5発撃破と土煙を確認。階段の土煙は検証中だけ壁出口のm_exitToResultをfalseにして撮影。本番の出口設定は維持。実機タッチ、端末通信、新規弾の魔法ごとのゲーム効果は未検証。
+
+- 2026-12-12　Happyou では BookNetworkServer.SendObstacle から旧拭き取り汚れを送らず、DamageTaken の一時墨を維持。検証コピーで両スロットのID1・2から SendDirt への呼び出しなし、TakeDamage 2回で各5秒の一時墨を確認（Logs/PortraitPlayback/DamageInk.log）。実機通信は未確認。
+
 - 2026-12-12　BookScene で Skip Fixed Spreads を有効化。先頭と末尾のサンプル見開き（Page_001・004）を表示対象外にし、本文の番号と既存の表紙を維持。検証コピーで呪文1〜13・大全1〜5の両端、開閉、再表示、切替を確認（Logs/PortraitEdgesFull/run.txt）。
 
 - 2026-12-12　編集対象は Main_Game_Scene_Happyou に復帰。共有の大全ID22・24を12/12納品画像に更新。未解放はNG、解放後は通常。ID22のみ右ページにCompを載せ、GuideResultPaperで発光後に押印。検証コピーで撃破記録2件を与えたHappyouのリザルト（Logs/PortraitStamp/Ride.mp4）と、BookSceneに解放を直接通知した右ページ（Logs/PortraitStampBookUI/Book.jpg）を確認。撮影用Canvas切替で栞位置は実機と異なる可能性あり。端末間通信は未検証。

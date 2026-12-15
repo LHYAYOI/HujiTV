@@ -15,6 +15,7 @@ namespace YasudaHaruto
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
         private TerminalTrack m_platform;
+        private Pose? m_arrivalPose;
         private CartController m_cart;
         private SplineContainer m_bedroom;
         private BedroomWakeUpEntry m_wakeUp;
@@ -29,9 +30,12 @@ namespace YasudaHaruto
             m_cart = cart;
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
-            BookNetworkServer.Instance?.ResetRideInput();
+            if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
+            var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
+            m_arrivalPose = null;
             m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
-                Vector3.down * 400f, Quaternion.identity);
+                pose.position, pose.rotation);
             m_platform.UseUpperGate();
             var rail = new GameObject("出発線").AddComponent<SplineContainer>();
             rail.transform.SetParent(m_platform.transform, true);
@@ -41,6 +45,7 @@ namespace YasudaHaruto
             cart.SetSpline(rail, rail.CalculateLength(), false, true);
             cart.SetSpeed(0);
             cart.enabled = false;
+            cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             var camera = Camera.main;
             m_background = camera.backgroundColor;
             m_clearFlags = camera.clearFlags;
@@ -60,15 +65,19 @@ namespace YasudaHaruto
         private void Update()
         {
             if (!m_atTitle) return;
+            if (m_platform && m_cart)
+                m_cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
             var keys = Keyboard.current;
             if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame))
                 Depart();
         }
 
-        public void ShowArrival()
+        public void ShowArrival(TerminalTrack station = null)
         {
-            if (!m_loading) StartCoroutine(ResetAtStation());
+            if (m_loading) return;
+            if (station) m_arrivalPose = new Pose(station.transform.position, station.transform.rotation);
+            StartCoroutine(ResetAtStation());
         }
 
         private IEnumerator ResetAtStation()
@@ -77,8 +86,9 @@ namespace YasudaHaruto
             // 到着した乗車視点を保持している間に、一度限りのトリガーと戦闘を初期化する。
             m_logoAlpha = 0;
             yield return new WaitForEndOfFrame();
-            m_view = ScreenCapture.CaptureScreenshotAsTexture();
+            m_view = CaptureStation();
             m_viewAlpha = 1;
+            BookNetworkServer.Instance?.OpenBookAtTitle();
             m_atTitle = true;
             // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
             while (m_logoAlpha < 1f) yield return null;
@@ -89,9 +99,26 @@ namespace YasudaHaruto
                 yield return load;
                 yield return null;
                 yield return new WaitForEndOfFrame();
+                // 再読込直後の一時的に明るい背景を見せず、出発操作は先に受け付ける。
+                m_loading = false;
                 yield return BlendView(.65f);
+                yield break;
             }
             m_loading = false;
+        }
+
+        private static Texture2D CaptureStation()
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            // 画面の画素は既にsRGB。Linear扱いのままGUIへ戻すと再度明るくなる。
+            if (!shot || QualitySettings.activeColorSpace != ColorSpace.Linear || shot.isDataSRGB)
+                return shot;
+
+            var image = new Texture2D(shot.width, shot.height, shot.format, false, false);
+            image.LoadRawTextureData(shot.GetRawTextureData<byte>());
+            image.Apply(false, true);
+            Destroy(shot);
+            return image;
         }
 
         private void Depart()
@@ -136,7 +163,7 @@ namespace YasudaHaruto
             }
             m_cart.SetSpeed(1f);
             m_cart.enabled = true;
-            BookNetworkServer.Instance?.BeginNewRide();
+            BookNetworkServer.Instance?.BeginGame();
             m_wakeUp.BeginDeparture();
             m_loading = false;
         }
@@ -152,7 +179,9 @@ namespace YasudaHaruto
                 setSway(Mathf.SmoothStep(0, 1, t / .65f));
                 m_logoAlpha = initialAlpha * (1f - Mathf.SmoothStep(0, 1, t / .7f));
                 // ホームで 4m/s まで加速し、トンネルに入るまでは等速で進む。
-                m_cart.transform.position = start + m_platform.Departure * (2f * t * t / seconds);
+                float hover = 1f - Mathf.SmoothStep(0f, 1f, t / seconds);
+                m_cart.transform.position = start + m_platform.Departure * (2f * t * t / seconds)
+                    + m_platform.HoverOffset * hover;
                 yield return null;
             }
             m_logoAlpha = 0;
@@ -252,18 +281,27 @@ namespace YasudaHaruto
 
         private IEnumerator BlendView(float seconds)
         {
-            while (m_viewAlpha > 0)
+            var arrival = m_view;
+            float settleUntil = Time.unscaledTime + 3f;
+            while (m_view == arrival && m_viewAlpha > 0)
             {
+                if (!m_atTitle) break;
+                if (Time.unscaledTime < settleUntil)
+                {
+                    yield return null;
+                    continue;
+                }
                 m_viewAlpha = Mathf.MoveTowards(m_viewAlpha, 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / seconds);
                 yield return null;
             }
-            ReleaseView();
+            if (m_view == arrival) ReleaseView();
         }
 
         private void ReleaseView()
         {
             if (m_view) Destroy(m_view);
             m_view = null;
+            m_viewAlpha = 0;
         }
 
         private void DrawStation()

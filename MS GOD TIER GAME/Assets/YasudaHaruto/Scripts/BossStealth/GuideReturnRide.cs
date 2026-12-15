@@ -15,6 +15,7 @@ namespace YasudaHaruto
         private float m_length;
         private float m_cruiseSpeed;
         private float m_gateDistance = float.PositiveInfinity;
+        private TerminalTrack m_platform;
         private bool m_readyToPark;
         private bool m_leftStage;
         public bool HasArrived { get; private set; }
@@ -90,7 +91,11 @@ namespace YasudaHaruto
             else
             {
                 var station = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
-                if (upperGate) station.UseUpperGate();
+                if (upperGate)
+                {
+                    station.UseUpperGate();
+                    m_platform = station;
+                }
                 station.DockAt(end, arrival);
                 station.AppendTo(spline);
             }
@@ -133,7 +138,16 @@ namespace YasudaHaruto
 
         private void LateUpdate()
         {
-            if (!m_cart || HasArrived) return;
+            if (!m_cart) return;
+            float remaining = m_length - m_cart.SplineOffset;
+            // 最後の水平区間で浮き始め、停車後もタイトルと同じ高さに保つ。
+            if (m_platform && remaining < 2f)
+            {
+                Vector3 position = m_cart.transform.position;
+                position.y = m_platform.Berth.y + m_platform.HoverOffset.y * Mathf.SmoothStep(0f, 1f, 1f - remaining / 2f);
+                m_cart.transform.position = position;
+            }
+            if (HasArrived) return;
             if (!m_bedroom && !m_leftStage && m_cart.SplineOffset > 9f)
             {
                 // 出口がトンネルの背後に隠れた時点で元の舞台を片づける。
@@ -151,7 +165,6 @@ namespace YasudaHaruto
                 camera.backgroundColor = gameObject.scene.path == RideSceneFlow.Happyou
                     ? Color.black : new Color(.065f, .085f, .14f);
             }
-            float remaining = m_length - m_cart.SplineOffset;
             if (remaining <= .03f && m_readyToPark)
             {
                 m_cart.SetSpeed(0f);
@@ -174,7 +187,7 @@ namespace YasudaHaruto
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
             if (gameObject.scene.path == RideSceneFlow.Happyou)
-                RideSceneFlow.Instance.ShowArrival();
+                RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
         }
     }
