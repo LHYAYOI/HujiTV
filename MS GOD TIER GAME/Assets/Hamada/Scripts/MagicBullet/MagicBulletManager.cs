@@ -1,5 +1,5 @@
-﻿using UnityEngine;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 public class MagicBulletManager : MonoBehaviour
 {
@@ -22,7 +22,7 @@ public class MagicBulletManager : MonoBehaviour
 
     private void Fire(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction, TargetableObject target)
     {
-        if (magicData == null || m_bulletSpawnPoint == null || target == null)
+        if (magicData == null || target == null)
         {
             return;
         }
@@ -34,33 +34,37 @@ public class MagicBulletManager : MonoBehaviour
                 continue;
             }
 
+            //魔法データの表示名で比較して、該当する弾のプレハブを見つける
             if (prefab.GetMagicData().DisplayName == magicData.DisplayName)
             {
-                //CameraManager.Instance.ChangeCameraFOV010(1.5f, 65);
-                //CameraManager.Instance.KickCameraRotation(new Vector3(-5, 0, 0), 0.8f);
-
-                if (CameraManager.Instance != null)
-                {
-                    CameraManager.Instance.ShakeCameraInVHF(0.8f, 1.0f, 0.0f, 0.2f);
-                }
-
-                MagicBulletController bullet = Instantiate(prefab, m_bulletSpawnPoint.position, Quaternion.identity);
-                bullet.SetHitUIManager(m_targetHitUIManager);
-                bullet.FireBullet(target, direction);
-
-                GameObject kiranEffect = bullet.GetKiranEffect();
-                if (kiranEffect != null)
-                {
-                    Instantiate(kiranEffect, m_bulletSpawnPoint.position, Quaternion.identity);
-                }
-
-                if (m_lockOnUIManager != null)
-                {
-                    m_lockOnUIManager.PlaySelectedEffect(target, bullet, slot);
-                }
-
+                ProjectileMagicProcess(slot, prefab, target, direction);
                 break;
             }
+        }
+    }
+
+    // 弾の発射処理
+    private void ProjectileMagicProcess(PLAYER_SLOT slot, MagicBulletController prefab, TargetableObject target, MAGIC_CAST_DIRECTION direction) 
+    {
+        if (CameraManager.Instance != null)
+        {
+            CameraManager.Instance.ShakeCameraInVHF(0.8f, 1.0f, 0.0f, 0.2f);
+        }
+
+        //球の生成
+        MagicBulletController bullet = Instantiate(prefab, m_bulletSpawnPoint.position, Quaternion.identity);
+        bullet.SetHitUIManager(m_targetHitUIManager);
+        bullet.FireBullet(target, direction);
+
+        GameObject kiranEffect = bullet.GetKiranEffect();
+        if (kiranEffect != null)
+        {
+            Instantiate(kiranEffect, m_bulletSpawnPoint.position, Quaternion.identity);
+        }
+
+        if (m_lockOnUIManager != null)
+        {
+            m_lockOnUIManager.PlaySelectedEffect(target, bullet, slot);
         }
     }
 }

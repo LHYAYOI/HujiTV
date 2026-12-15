@@ -46,12 +46,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: '::'
   m_bulletManager: {fileID: 0}
+  m_instantMagicManager: {fileID: 0}
   m_magicDatabase: {fileID: 11400000, guid: 8ab0e86e510f7be4ea46c0342f735645, type: 2}
   m_targetSelector: {fileID: 1715315696896216547}
   m_screenEffectManager: {fileID: 0}
   magicDataLeft: {fileID: 11400000, guid: 5ff605f81a8f6af449fc06d505dc1d87, type: 2}
-  magicDataCenter: {fileID: 11400000, guid: fd84468c9ad10ad489611b6288bb8c24, type: 2}
+  magicDataCenter: {fileID: 11400000, guid: 38cb0a8d56613874a99e28dc7e7bb5e4, type: 2}
   magicDataRight: {fileID: 11400000, guid: 1fc6fe6d07825934aa2aa07117f42783, type: 2}
+  m_usePlayer2DebugKey: 1
+  m_player2FireLeftKey: 49
+  m_player2FireCenterKey: 50
+  m_player2FireRightKey: 51
 --- !u!114 &1715315696896216547
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -66,10 +71,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AimScript
   m_targetRange: 30
   m_reticlePositionX: 0.5
+  m_player2ReticlePositionX: 0.5
   m_switchHysteresis: 0.03
   m_sameXThreshold: 0.03
   m_drawDebugReticle: 0
   m_debugReticleColor: {r: 1, g: 0, b: 0, a: 1}
+  m_player2DebugReticleColor: {r: 0, g: 1, b: 1, a: 1}
   m_useMouseDebug: 1
   m_useKeyDebug: 0
   m_debugKeyMoveSpeed: 0.8
+  m_forceEnablePlayer2ForDebug: 0
+  m_player2DebugLeftKey: 44
+  m_player2DebugRightKey: 46

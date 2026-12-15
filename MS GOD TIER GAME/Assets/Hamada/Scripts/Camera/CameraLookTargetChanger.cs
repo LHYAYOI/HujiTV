@@ -28,6 +28,11 @@ public class CameraLookTargetChanger : MonoBehaviour
         }
     }
 
+    public bool HasLookTarget()
+    {
+        return m_cinemachineCamera != null && m_cinemachineCamera.LookAt != null;
+    }
+
     public void ResetOrientation() 
     {
         m_cinemachineCamera.LookAt = null;

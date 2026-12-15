@@ -22,6 +22,7 @@ public class Spider_Damageable : StateBase
         m_damageableTime = 0;
         m_controller.GetAnimator().SetTrigger("Stun");
         m_controller.SetCollidersTargetableFlag(true);
+        m_controller.SetStunEffectActive(true);
     }
 
     public override void UpdateState()
@@ -39,5 +40,7 @@ public class Spider_Damageable : StateBase
 
     public override void ExitState()
     {
+        m_controller.SetCollidersTargetableFlag(false);
+        m_controller.SetStunEffectActive(false);
     }
 }

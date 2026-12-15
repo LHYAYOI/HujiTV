@@ -1,4 +1,4 @@
-//
+﻿//
 //ステートマシン
 //濱田ルイス
 //
@@ -193,6 +193,16 @@ public class StateMachine : MonoBehaviour
     }
 
     public StateBase GetCurrentState() { return m_currentState; }
+
+    public bool IsCurrentState(string stateName) 
+    {
+        if (m_currentState == null)
+        {
+            return false;
+        }
+
+        return m_currentState.GetStateName() == stateName;
+    }
 
     //ステートを切り替える
     private void SwapState(StateBase state) 

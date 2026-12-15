@@ -6,6 +6,7 @@ public class PlayerController : MonoBehaviour
     public event System.Action DamageTaken;
 
     [SerializeField] private MagicBulletManager m_bulletManager;
+    [SerializeField] private InstantMagicManager m_instantMagicManager;
     [SerializeField] private MagicDatabase m_magicDatabase;
     [SerializeField] private TargetSelector m_targetSelector;
     [SerializeField] private ScreenEffectManager m_screenEffectManager;
@@ -170,7 +171,7 @@ public class PlayerController : MonoBehaviour
     //プレイヤー指定での弾の発射
     public void FireBullet(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction)
     {
-        if (magicData == null || m_targetSelector == null || m_bulletManager == null)
+        if (magicData == null || m_bulletManager == null)
         {
             return;
         }
@@ -179,6 +180,13 @@ public class PlayerController : MonoBehaviour
 
         if (shooterSlot == PLAYER_SLOT.PLAYER2 && !IsPlayer2Active())
         {
+            return;
+        }
+
+        // その場で発動する魔法はターゲット未選択でも発動する
+        if (magicData.CastType == MAGIC_CAST_TYPE.INSTANT)
+        {
+            m_instantMagicManager.Execute(shooterSlot, magicData);
             return;
         }
 

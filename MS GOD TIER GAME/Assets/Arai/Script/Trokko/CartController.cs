@@ -140,10 +140,17 @@ public class CartController : MonoBehaviour
         // スプラインに沿った回転（坂やバンクの傾きはここから取る）
         Quaternion splineRot = Quaternion.LookRotation(tangent, up);
 
-        // Y軸回転（左右の向き）だけカメラのものに差し替える
+        // Y軸回転（左右の向き）は BattleCamera が実際に LookTarget を注視しているときだけカメラに合わせる
+        // （LookAt が無い移動中はスプラインの進行方向をそのまま向くことで、カーブでの自己ロックを防ぐ）
         Vector3 euler = splineRot.eulerAngles;
         
-        if(CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera")
+        bool followBattleCameraYaw =
+            CameraManager.Instance != null &&
+            CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera" &&
+            CameraManager.Instance.IsBattleCameraLookingAtTarget() &&
+            Camera.main != null;
+
+        if (followBattleCameraYaw)
         {
             euler.y = Camera.main.transform.eulerAngles.y;
         }
