@@ -8,6 +8,7 @@ namespace YasudaHaruto
         [SerializeField] private StealthBattleController[] m_bedroomBattles;
         [SerializeField] private ActiveEnemyManager m_enemies;
         [SerializeField] private SwarmGhostStealthBattleController m_hallwayBattle;
+        [SerializeField] private ConductorStealthBattleController m_conductorBattle;
         [SerializeField] private TargetableObject m_chandelier;
         [SerializeField] private Shader m_shader;
 
@@ -37,6 +38,14 @@ namespace YasudaHaruto
 
         private bool CanAimFromCover()
         {
+            // 発表用シーンの指揮者戦では、停車後に照準が解禁されるのを待つ。
+            if (m_conductorBattle && m_conductorBattle.StateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE)
+            {
+                var manager = m_conductorBattle.ConductorManager;
+                var ghost = manager ? manager.ConductorGhost : null;
+                return ghost && (ghost.CanHitMaestroWithFireFlag() || ghost.CanCloseRightUpperDrawerFlag());
+            }
+
             if (m_hallwayBattle.StateType == SWARM_STEALTH_STATE_TYPE.STEALTH_BATTLE &&
                 m_chandelier.IsTargetable()) return true;
 

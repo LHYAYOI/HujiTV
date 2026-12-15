@@ -18,6 +18,9 @@ namespace YasudaHaruto
         private Mesh m_trackMesh;
         private Vector3[] m_approach = Stops;
         public Vector3 Berth => transform.TransformPoint(m_approach[m_approach.Length - 1]);
+        // 待機列の床とレール上面をそろえ、車体だけを約3.6秒周期で上下させる。
+        private const float PlatformHeight = -.19f;
+        public Vector3 HoverOffset => Vector3.up * (.105f + .065f * Mathf.Sin(Time.time * (2f * Mathf.PI / 3.6f)));
         public Vector3 Departure => -transform.forward;
         private const float TunnelEntrance = 9f;
         private const float TunnelLength = 21f;
@@ -54,9 +57,9 @@ namespace YasudaHaruto
             m_approach = new Vector3[]
             {
                 new(.01f, 1.35f, 12.06f), new(.01f, 1.35f, 7f),
-                new(.01f, 1.35f, 4.15f), new(.01f, 1.04f, 2.7f),
-                new(.01f, -2.22f, -2.45f), new(.01f, -2.53f, -4f),
-                new(.01f, -2.53f, -5f)
+                new(.01f, 1.35f, 4.15f), new(.01f, 1.18f, 2.7f),
+                new(.01f, PlatformHeight + .15f, -1.25f), new(.01f, PlatformHeight, -2.5f),
+                new(.01f, PlatformHeight, -3f), new(.01f, PlatformHeight, -5f)
             };
             for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
         }

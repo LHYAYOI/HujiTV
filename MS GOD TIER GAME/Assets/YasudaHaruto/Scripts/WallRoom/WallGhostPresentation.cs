@@ -16,7 +16,7 @@ namespace YasudaHaruto.WallRoom
         private readonly System.Collections.Generic.List<LockOnTargetController> m_reticles = new();
         [SerializeField] private GameObject m_stepDust;
         [SerializeField, Min(0f)] private float m_ceilingDustPerSecond = 3f;
-        private GameObject m_ceilingDust;
+        private WallCeilingDust m_ceilingDust;
         [SerializeField] private CameraShake m_shake;
         [SerializeField, Min(0f)] private float m_pushShake = .45f;
         [SerializeField, Min(0f)] private float m_playerHitShake = 1.8f;
@@ -129,43 +129,17 @@ namespace YasudaHaruto.WallRoom
 
         public void StartCeilingDust()
         {
-            if (m_ceilingDust || !m_stepDust || m_ceilingDustPerSecond <= 0f) return;
-            // プレイヤーが見ている廊下の天井に固定し、壁が遠いときも手前に砂埃が落ちるようにする。
+            if (m_ceilingDust || m_ceilingDustPerSecond <= 0f) return;
+
+            // 壁が遠ざかっても、天井の発生位置はワゴンの前に固定する。
             Vector3 source = m_attackPoint.position + m_wall.forward * 1.5f + m_wall.up * 4.8f;
-            m_ceilingDust = Instantiate(m_stepDust, source, m_wall.rotation, transform);
-            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
-            {
-                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = particles.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.loop = true;
-                main.startSpeed = 0f;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 3.2f);
-                main.startSize = new ParticleSystem.MinMaxCurve(.06f, .23f);
-                main.gravityModifier = .07f;
-                var limit = particles.limitVelocityOverLifetime;
-                limit.enabled = false;
-                var velocity = particles.velocityOverLifetime;
-                velocity.space = ParticleSystemSimulationSpace.World;
-                velocity.x = new ParticleSystem.MinMaxCurve(-.18f, .18f);
-                velocity.y = new ParticleSystem.MinMaxCurve(-.9f, -.55f);
-                velocity.z = new ParticleSystem.MinMaxCurve(-.12f, .12f);
-                var shape = particles.shape;
-                shape.scale = new Vector3(3.8f, .08f, 1.2f);
-                var emission = particles.emission;
-                emission.SetBursts(System.Array.Empty<ParticleSystem.Burst>());
-                emission.rateOverTime = m_ceilingDustPerSecond * 2.5f;
-                AddDrift(particles);
-                particles.Play(false);
-            }
+            m_ceilingDust = WallCeilingDust.Create(transform, source, m_wall, m_ceilingDustPerSecond);
         }
 
         public void StopCeilingDust()
         {
             if (!m_ceilingDust) return;
-            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
-                particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(m_ceilingDust, 3.3f);
+            m_ceilingDust.Stop();
             m_ceilingDust = null;
         }
 

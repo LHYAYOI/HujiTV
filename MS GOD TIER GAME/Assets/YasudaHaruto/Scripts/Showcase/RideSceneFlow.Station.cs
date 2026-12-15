@@ -41,6 +41,7 @@ namespace YasudaHaruto
             cart.SetSpline(rail, rail.CalculateLength(), false, true);
             cart.SetSpeed(0);
             cart.enabled = false;
+            cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             var camera = Camera.main;
             m_background = camera.backgroundColor;
             m_clearFlags = camera.clearFlags;
@@ -60,6 +61,8 @@ namespace YasudaHaruto
         private void Update()
         {
             if (!m_atTitle) return;
+            if (m_platform && m_cart)
+                m_cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
             var keys = Keyboard.current;
             if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame))
@@ -167,7 +170,9 @@ namespace YasudaHaruto
                 setSway(Mathf.SmoothStep(0, 1, t / .65f));
                 m_logoAlpha = initialAlpha * (1f - Mathf.SmoothStep(0, 1, t / .7f));
                 // ホームで 4m/s まで加速し、トンネルに入るまでは等速で進む。
-                m_cart.transform.position = start + m_platform.Departure * (2f * t * t / seconds);
+                float hover = 1f - Mathf.SmoothStep(0f, 1f, t / seconds);
+                m_cart.transform.position = start + m_platform.Departure * (2f * t * t / seconds)
+                    + m_platform.HoverOffset * hover;
                 yield return null;
             }
             m_logoAlpha = 0;

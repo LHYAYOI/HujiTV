@@ -1,5 +1,17 @@
 # Project Status
 
+- 2026-12-15　Main_Game_Scene_Happyou の寝室1台・廊下2台の時計に map/object02 の clock.fbx と clock.mat を組み合わせた StationRideClock.prefab を使用。踊り場での非表示参照を維持。寝室の BedroomDoorSpellGate は停車時に扉中央の48cm上を注視し、開ける着弾で前方へ復帰。TerminalTrack の上部ゲート経路ではレール上面を待機列の床（駅ローカルY=-0.19m）に合わせ、帰還の最後2mからタイトルまで車体を4～17cm浮かせる。周期3.6秒、出発時に減衰。
+- 無音・通常速度の検証コピーで3台の配置と材質、初回タイトルの上下幅、7番の帰着とタイトル再読込を確認。3番から2戦目にボールと水、扉に開けるの着弾処理を直接入力し、照準位置と廊下への通過を確認（本からの発射は未実施）。画像と記録は Logs/StationClock。廊下2台は位置・向き・有効状態の確認まで。
+
+- 2026-12-15　ユーザー指定により検証用Unityは無音で起動する。検証コピーでのみ AudioManager の Disable Audio を有効、音量を0にし、起動時に `-noaudio` を付ける。
+- 2026-12-15　Main_Game_Scene_Happyou の指揮者戦で旧 ScreenEdgeFx 参照を解除し、StealthAimVignette に指揮者戦を任意指定。指揮者本体か右上段を狙える間に SoftEdgePulse を表示。検証コピーで4番の移動処理から通常速度で再生し、停車約0.64秒後の表示と30秒経過後の解除、旧版の強さ0を確認。Logs/HappyouVignette/maestro.jpg、silent.log。寝室とシャンデリア戦は設定比較のみ。
+
+- 2026-12-15　天井から落ちる塊と薄煙は Silt のアルファを使い、粒ごとの固定乱数で縦横比・輪郭・透ける位置を変える。細粒は従来の描画を使用。WallCeilingDust.cs と同名シェーダーで UV の後に SizeX、StableRandomX を渡す。専用シーンの通常速度 Play Mode で輪郭と濃淡、停止後の破棄を確認。乗車画像は Logs/WallDustShapes/dust5.35.jpg。本編分岐は未走行。
+
+- 2026-12-15　壁オバケの天井の埃を、ワゴン前から壁までの全幅と左右の縁に分けて放出。Ceiling Dust Per Second は毎秒の薄煙数で、細粒はその36倍。塊は初回1.5～3秒後、以後2.2～4.5秒間隔で落ちる。専用シーンの検証コピーを通常速度で再生し、細粒・塊・壁前進時の煙と、停止後の発生器破棄を確認。乗車画像は Logs/WallFineDust/dust9.58.jpg。本編分岐は未走行。
+
+- 2026-12-15　壁オバケの天井用に WallCeilingDust と専用マテリアル・シェーダーを追加。WallGhostPresentation の Ceiling Dust Per Second が毎秒の発生数（既定3）に直接対応する。移動時の四辺と床は既存の RideSilt を使用。専用シーンの検証コピーを通常速度で再生し、乗車視点で両方の煙を確認。停止を呼んで4.1秒後に発生器の破棄も確認。画像は Logs/WallCeilingCheck/dust9.5.jpg。本編の第2分岐からの再走は未実施。
+
 - 2026-12-14　大全切替の光は紙の範囲に戻し、栞はTabLight.shaderの共有マテリアルで各スプライトの輪郭に沿って発光。枚数の違いを隠すためピークで栞を一度消す。検証コピーLogs/PortraitTabShapeで両方向の切替と栞間の表示を確認（復路モバイル設定、RenderCount 188→189→190）。実機は未確認。
 
 - 2026-12-14　大全切替の光を栞Canvasの手前に移し、切替栞とページ栞の上端まで同じ1枚で覆う。検証コピーLogs/PortraitTabGlowで往復を確認（復路はモバイル設定、RenderCount 104→105→106）。実機負荷は未確認。
