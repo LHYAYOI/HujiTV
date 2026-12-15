@@ -24,8 +24,31 @@ public class EnemySpawnManager : MonoBehaviour
     [Header("プレイヤーの位置")]
     [SerializeField] private Transform m_playerTransform; // プレイヤーの位置を取得するためのTransform
 
+    [Header("撃破時セリフ管理マネージャー")]
+    [SerializeField] private EnemyDeathTextManager m_deathTextManager; // 敵の撃破時セリフを表示するマネージャー
+
     [Header("生成データのリスト")]
     [SerializeField] private List<EnemySpawnData> m_spawnDataList = new List<EnemySpawnData>();
+
+    private void OnEnable()
+    {
+        EnemyDeathTextHub.OnPlayTextRequested += HandlePlayDeathTextRequested;
+    }
+
+    private void OnDisable()
+    {
+        EnemyDeathTextHub.OnPlayTextRequested -= HandlePlayDeathTextRequested;
+    }
+
+    private void HandlePlayDeathTextRequested(Vector3 worldPosition, Vector2 scale, DeathTextData deathTextData)
+    {
+        if (m_deathTextManager == null)
+        {
+            return;
+        }
+
+        m_deathTextManager.PlayText(worldPosition, scale, deathTextData);
+    }
 
 
     // エネミーIDとスプラインIDを指定してスプラインエネミーを生成

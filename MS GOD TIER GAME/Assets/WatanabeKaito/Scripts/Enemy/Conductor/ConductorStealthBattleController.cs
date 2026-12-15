@@ -78,6 +78,13 @@ public class ConductorStealthBattleController : MonoBehaviour
     [SerializeField] private bool m_returnToFpsCameraOnDefeatFlag = true;
     [SerializeField] private bool m_returnToFpsCameraAfterTimeoutFlag = true;
 
+    [Header("終了時 Fog 遷移設定")]
+    [Tooltip("戦闘終了時に Density を 0 へ遷移させる GimmickSplineFogSetter（任意）")]
+    [SerializeField] private GimmickSplineFogSetter m_completionFogSetter;
+
+    [Tooltip("Fog の Density 遷移にかける時間（秒）")]
+    [SerializeField, Min(0f)] private float m_fogTransitionDuration = 2.0f;
+
     [Header("イベントフック")]
     [SerializeField] private UnityEvent m_onDetectedByMaestro;
     [SerializeField] private UnityEvent m_onCleared;
@@ -90,6 +97,8 @@ public class ConductorStealthBattleController : MonoBehaviour
     private ConductorGhostManager m_conductorManager;
     private Coroutine m_activeCoroutine;
     private Coroutine m_lookTargetMoveCoroutine;
+    private Coroutine m_fogTransitionCoroutine;
+    private bool m_fogTransitionStartedFlag = false;
     private GameObject m_runtimeLookTargetObject;
     private bool m_hasRegisteredLookTargetFlag = false;
     private bool m_hasPassedThroughFlag = false;
@@ -126,6 +135,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         }
 
         StopLookTargetMove();
+        StopCompletionFogTransition();
         m_hasRegisteredLookTargetFlag = false;
     }
 
@@ -212,7 +222,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         {
             m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
             RestoreSavedCartSpeed();
-            m_onEncounterCompleted?.Invoke();
+            NotifyEncounterCompleted();
             return;
         }
 
@@ -288,7 +298,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         {
             m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
             RestoreSavedCartSpeed();
-            m_onEncounterCompleted?.Invoke();
+            NotifyEncounterCompleted();
             return;
         }
 
@@ -450,7 +460,7 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         RestoreSavedCartSpeed();
         m_onCleared?.Invoke();
-        m_onEncounterCompleted?.Invoke();
+        NotifyEncounterCompleted();
     }
 
     private void EndStealthForTimeout()
@@ -549,7 +559,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         m_activeCoroutine = null;
 
         RestoreSavedCartSpeed();
-        m_onEncounterCompleted?.Invoke();
+        NotifyEncounterCompleted();
     }
 
     private void CompleteWithoutEnemy()
@@ -568,7 +578,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
         RestoreSavedCartSpeed();
-        m_onEncounterCompleted?.Invoke();
+        NotifyEncounterCompleted();
     }
 
     private void PlayMaestroDetectedAlert()
@@ -872,5 +882,71 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         m_stealthStop?.Move();
         m_detectedStop?.Move();
+    }
+
+    private void NotifyEncounterCompleted()
+    {
+        StartCompletionFogTransition();
+        m_onEncounterCompleted?.Invoke();
+    }
+
+    private void StartCompletionFogTransition()
+    {
+        if (m_completionFogSetter == null || m_fogTransitionStartedFlag)
+        {
+            return;
+        }
+
+        m_fogTransitionStartedFlag = true;
+
+        if (m_fogTransitionDuration <= 0f)
+        {
+            m_completionFogSetter.SetDensity(null, 1f);
+            return;
+        }
+
+        StopCompletionFogTransition();
+        m_fogTransitionCoroutine = StartCoroutine(TransitionCompletionFogRoutine());
+    }
+
+    private void StopCompletionFogTransition()
+    {
+        if (m_fogTransitionCoroutine != null)
+        {
+            StopCoroutine(m_fogTransitionCoroutine);
+            m_fogTransitionCoroutine = null;
+        }
+    }
+
+    private IEnumerator TransitionCompletionFogRoutine()
+    {
+        float duration = Mathf.Max(0.0001f, m_fogTransitionDuration);
+        float elapsed = 0f;
+
+        if (m_completionFogSetter != null)
+        {
+            m_completionFogSetter.SetDensity(null, 0f);
+        }
+
+        while (elapsed < duration)
+        {
+            yield return null;
+            if (m_completionFogSetter == null)
+            {
+                m_fogTransitionCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float rate = Mathf.Clamp01(elapsed / duration);
+            m_completionFogSetter.SetDensity(null, rate);
+        }
+
+        if (m_completionFogSetter != null)
+        {
+            m_completionFogSetter.SetDensity(null, 1f);
+        }
+
+        m_fogTransitionCoroutine = null;
     }
 }

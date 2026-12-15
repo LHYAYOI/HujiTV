@@ -318,18 +318,16 @@ public class MiniGhostEnemy : SplineMoveEnemy
     }
 
     // 死亡処理を開始する
-    public void BeginDying()
+    public void BeginDying(bool playDeathTextFlag = true)
     {
         if (m_isDying)
         {
             return;
         }
 
-        EnemyDeathTextManager manager = FindFirstObjectByType<EnemyDeathTextManager>();
-
-        if (manager != null) 
+        if (playDeathTextFlag && !m_skipDeadAnimationOnDyingFlag)
         {
-            manager.PlayText(transform.position + new Vector3(0, 1.5f, 0), m_enemyData.m_deathText.GetScaleReversed(), m_enemyData.m_deathText);
+            PlayDeathText(new Vector3(0f, 1.5f, 0f));
         }
 
         m_isDying = true;
@@ -818,7 +816,7 @@ public class MiniGhostEnemy : SplineMoveEnemy
 
         if (m_attackState == null)
         {
-            BeginDying();
+            BeginDying(false);
             return;
         }
 
@@ -831,7 +829,7 @@ public class MiniGhostEnemy : SplineMoveEnemy
     {
         if (!m_isDying)
         {
-            BeginDying();
+            BeginDying(false);
         }
     }
 

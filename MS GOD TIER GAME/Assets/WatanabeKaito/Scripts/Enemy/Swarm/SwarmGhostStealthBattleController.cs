@@ -142,6 +142,11 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [SerializeField] private UnityEvent m_onDetectedByGhosts;
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
+    [Header("撃破時セリフ設定")]
+    [Tooltip("シャンデリア落下で群れを撃破した際に表示するセリフデータ")]
+    [SerializeField] private DeathTextData m_deathTextData;
+    [SerializeField] private Vector3 m_deathTextOffset = new Vector3(0f, 1.0f, 0f);
+
     private const float DETECTED_ARRIVAL_EPSILON = 0.05f;
     private const float DETECTED_EARLY_TRIGGER_TOLERANCE = 0.25f;
 
@@ -1031,6 +1036,11 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         }
 
         m_hasDefeatedSwarmFlag = true;
+
+        if (m_deathTextData != null && CountAliveGhosts() > 0)
+        {
+            EnemyDeathTextHub.RequestPlayText(GetCurrentSwarmCenterPosition() + m_deathTextOffset, m_deathTextData);
+        }
 
         for (int i = 0; i < m_spawnedGhosts.Count; i++)
         {

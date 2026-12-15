@@ -85,6 +85,9 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     [SerializeField] private bool m_disableShadowsOnSpawnedGhostsFlag = true;
 
     [Header("退散演出設定（DisperseAndStopPatrol）")]
+    [Tooltip("ON にすると退散トリガー（DisperseAndStopPatrol）が呼ばれても退散せず巡回を継続する")]
+    [SerializeField] private bool m_preventDisperseFlag = false;
+
     [Tooltip("退散して消滅するまでの所要時間（秒）")]
     [SerializeField, Min(0.1f)] private float m_disperseDuration = 1.25f;
 
@@ -118,6 +121,13 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     public float MoveSpeed => m_moveSpeed;
     public bool IsPatrollingFlag => m_isPatrollingFlag;
     public bool IsPrewarmCompletedFlag => m_entries.Count >= m_ghostCount;
+    public bool PreventDisperseFlag => m_preventDisperseFlag;
+
+    // 実行時に退散抑止フラグを切り替える
+    public void SetPreventDisperseFlag(bool preventFlag)
+    {
+        m_preventDisperseFlag = preventFlag;
+    }
 
     // 現在生成されている巡回オバケ一覧を引数リストへ追加する
     public void CollectSpawnedGhosts(List<OyoguSwarmGhost> results)
@@ -352,7 +362,7 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     // 巡回中のオバケを左右の壁・天井方向へ自然に散らして縮小消滅させ、このルートの巡回を終了する
     public void DisperseAndStopPatrol()
     {
-        if (m_isDispersingFlag)
+        if (m_preventDisperseFlag || m_isDispersingFlag)
         {
             return;
         }

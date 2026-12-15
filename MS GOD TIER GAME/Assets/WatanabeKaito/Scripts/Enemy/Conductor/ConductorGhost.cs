@@ -90,6 +90,12 @@ public class ConductorGhost : MonoBehaviour
     [Tooltip("群れ引き出し閉鎖時の不思議がりステート名（再生後に wonder_loop へ遷移しループ）")]
     [SerializeField] private string m_wonderStateName = "wonder";
 
+    [Tooltip("不思議がりループステート名（ghost_conductor_wonder_roop_clip）")]
+    [SerializeField] private string m_wonderLoopStateName = "wonder_loop";
+
+    [Tooltip("wonder_loop 内で傾きに合わせてはてなマークを出す正規化時間（0〜1）")]
+    [SerializeField] private float[] m_wonderTiltNormalizedTimes = new float[] { 0.0f, 0.48f };
+
     [Tooltip("時間切れでこちらに気づくアニメーション用 Trigger 名")]
     [SerializeField] private string m_noticeTriggerName = "tAware";
 
@@ -154,6 +160,9 @@ public class ConductorGhost : MonoBehaviour
     [Header("びっくりマーク演出（Prefab 内蔵）")]
     [SerializeField] private DetectedAlertEffect m_maestroAlertEffect;
 
+    [Header("はてなマーク演出（Prefab 内蔵）")]
+    [SerializeField] private DetectedAlertEffect m_maestroWonderEffect;
+
     [Header("マエストロ強調用ポイントライト（暗い左タンス上の視認性向上）")]
     [SerializeField] private Light m_maestroHighlightLight;
 
@@ -187,6 +196,7 @@ public class ConductorGhost : MonoBehaviour
     private CONDUCTOR_ANIM_STATE_TYPE m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.HIDDEN;
     private float m_idleReplayCooldown = 0f;
     private float m_currentHeadLookWeight = 0f;
+    private float m_lastWonderLoopNormalizedTime = -1f;
 
     private Coroutine m_scaleCoroutine; // 拡大・縮小コルーチン
     private Coroutine m_fireRetreatCoroutine; // 火による引っ込み＋左閉鎖コルーチン
@@ -352,6 +362,7 @@ public class ConductorGhost : MonoBehaviour
             else if (m_animStateType == CONDUCTOR_ANIM_STATE_TYPE.WONDERING)
             {
                 TurnToRightChest();
+                UpdateWonderMarkEffect();
             }
         }
 
@@ -493,6 +504,7 @@ public class ConductorGhost : MonoBehaviour
 
         transform.localScale = Vector3.zero;
         SetVisualVisible(false);
+        StopMaestroWonderMark();
         m_isUpperVisibleFlag = false;
         m_currentHeadLookWeight = 0f;
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.HIDDEN;
@@ -591,6 +603,7 @@ public class ConductorGhost : MonoBehaviour
 
     private void EnterIdleConductingState()
     {
+        StopMaestroWonderMark();
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.IDLE_CONDUCTING;
         m_idleReplayCooldown = 0f;
 
@@ -646,6 +659,7 @@ public class ConductorGhost : MonoBehaviour
 
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.WONDERING;
         m_facePlayerFlag = false;
+        StopMaestroWonderMark();
 
         if (m_animator != null && m_animator.isActiveAndEnabled)
         {
@@ -666,6 +680,7 @@ public class ConductorGhost : MonoBehaviour
     // 時間切れでこちらに気づくアニメーション（ghost_conductor_aware_clip）
     private IEnumerator PlayNoticeAnimationCoroutine(Transform playerTransform)
     {
+        StopMaestroWonderMark();
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.NOTICING_PLAYER;
         m_playerLookTarget = playerTransform != null ? playerTransform : (Camera.main != null ? Camera.main.transform : null);
 
@@ -706,6 +721,7 @@ public class ConductorGhost : MonoBehaviour
     // 突撃命令で指揮棒を振るアニメーション（ghost_conductor_attack_clip）
     private IEnumerator PlayCommandChargeAnimationCoroutine()
     {
+        StopMaestroWonderMark();
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.COMMAND_ATTACK;
         m_facePlayerFlag = true;
 
@@ -735,6 +751,7 @@ public class ConductorGhost : MonoBehaviour
     // 火をつけるを食らったアニメーション（約1秒）→ 引き出しへ逃げるアニメーションへ移行
     private IEnumerator PlayFireRetreatAnimationCoroutine()
     {
+        StopMaestroWonderMark();
         m_animStateType = CONDUCTOR_ANIM_STATE_TYPE.FIRE_RETREAT;
         m_facePlayerFlag = false;
 
@@ -1252,6 +1269,7 @@ public class ConductorGhost : MonoBehaviour
     {
         m_battleEndedFlag = true;
         m_stealthTargetsEnabledFlag = false;
+        StopMaestroWonderMark();
 
         SetTargetableSafe(m_maestroTargetable, false);
         SetTargetableSafe(m_upperDrawerTargetable, false);
@@ -1294,6 +1312,8 @@ public class ConductorGhost : MonoBehaviour
 
     public void PlayMaestroDetectedAlert()
     {
+        StopMaestroWonderMark();
+
         if (m_maestroAlertEffect == null)
         {
             m_maestroAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
@@ -1302,6 +1322,106 @@ public class ConductorGhost : MonoBehaviour
         if (m_maestroAlertEffect != null)
         {
             m_maestroAlertEffect.PlayDetectedAlerts();
+        }
+    }
+
+    // 不思議がりループ（ghost_conductor_wonder_roop_clip）の傾きタイミングに合わせてはてなマークを再生する
+    private void UpdateWonderMarkEffect()
+    {
+        if (m_animator == null || !m_animator.isActiveAndEnabled)
+        {
+            return;
+        }
+
+        if (m_maestroWonderEffect == null || string.IsNullOrEmpty(m_wonderLoopStateName))
+        {
+            return;
+        }
+
+        if (m_wonderTiltNormalizedTimes == null || m_wonderTiltNormalizedTimes.Length == 0)
+        {
+            return;
+        }
+
+        AnimatorStateInfo wonderLoopStateInfo = default;
+        bool inWonderLoopFlag = false;
+
+        if (m_animator.IsInTransition(0))
+        {
+            AnimatorStateInfo nextStateInfo = m_animator.GetNextAnimatorStateInfo(0);
+            if (nextStateInfo.IsName(m_wonderLoopStateName))
+            {
+                wonderLoopStateInfo = nextStateInfo;
+                inWonderLoopFlag = true;
+            }
+        }
+
+        if (!inWonderLoopFlag)
+        {
+            AnimatorStateInfo currentStateInfo = m_animator.GetCurrentAnimatorStateInfo(0);
+            if (currentStateInfo.IsName(m_wonderLoopStateName))
+            {
+                wonderLoopStateInfo = currentStateInfo;
+                inWonderLoopFlag = true;
+            }
+        }
+
+        if (!inWonderLoopFlag)
+        {
+            return;
+        }
+
+        float currentNormalizedTime = Mathf.Max(0f, wonderLoopStateInfo.normalizedTime);
+        float previousNormalizedTime = m_lastWonderLoopNormalizedTime < 0f
+            ? -0.0001f
+            : m_lastWonderLoopNormalizedTime;
+
+        if (currentNormalizedTime < previousNormalizedTime)
+        {
+            previousNormalizedTime = -0.0001f;
+        }
+
+        int startLoopIndex = Mathf.Max(0, Mathf.FloorToInt(previousNormalizedTime));
+        int endLoopIndex = Mathf.Max(0, Mathf.FloorToInt(currentNormalizedTime));
+        bool shouldTriggerMarkFlag = false;
+
+        for (int i = 0; i < m_wonderTiltNormalizedTimes.Length && !shouldTriggerMarkFlag; i++)
+        {
+            float triggerFraction = Mathf.Clamp(m_wonderTiltNormalizedTimes[i], 0f, 0.999f);
+            for (int loopIndex = startLoopIndex; loopIndex <= endLoopIndex; loopIndex++)
+            {
+                float triggerTime = loopIndex + triggerFraction;
+                if (triggerTime > previousNormalizedTime && triggerTime <= currentNormalizedTime)
+                {
+                    shouldTriggerMarkFlag = true;
+                    break;
+                }
+            }
+        }
+
+        m_lastWonderLoopNormalizedTime = currentNormalizedTime;
+
+        if (shouldTriggerMarkFlag)
+        {
+            PlayMaestroWonderMark();
+        }
+    }
+
+    public void PlayMaestroWonderMark()
+    {
+        if (m_maestroWonderEffect != null)
+        {
+            m_maestroWonderEffect.PlayDetectedAlerts();
+        }
+    }
+
+    public void StopMaestroWonderMark()
+    {
+        m_lastWonderLoopNormalizedTime = -1f;
+
+        if (m_maestroWonderEffect != null)
+        {
+            m_maestroWonderEffect.StopAndHideAlerts();
         }
     }
 
