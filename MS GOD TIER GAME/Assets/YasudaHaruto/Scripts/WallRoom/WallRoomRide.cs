@@ -27,6 +27,11 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private SpiralStealthEncounter m_exitStairs;
         [SerializeField] private bool m_exitToResult;
         [SerializeField] private Transform m_exitEndCap;
+        [Tooltip("廊下の遠景が出口を横切る場合だけ指定。壁戦後から帰還まで隠す。")]
+        [SerializeField] private SpriteRenderer m_exitBackdrop;
+        [Tooltip("別区間の蛍光投影が壁オバケの手に重なる場合のみ指定。")]
+        [SerializeField] private GameObject m_overlappingDecal;
+        private bool m_restoreDecal;
         private float m_exitDistance;
         private GuideReturnRide m_returnRide;
         private bool m_released;
@@ -51,6 +56,12 @@ namespace YasudaHaruto.WallRoom
 
         public void StopAndLook(GameObject target)
         {
+            // 左手が通過する範囲に重なるデカールと、その子のブラックライトを一緒に退避。
+            if (m_overlappingDecal && m_overlappingDecal.activeSelf)
+            {
+                m_restoreDecal = true;
+                m_overlappingDecal.SetActive(false);
+            }
             m_cart.SetSpeed(0f);
             if (TargetSelector.Instance) TargetSelector.Instance.SetTargetRange(m_targetRange);
             m_camera.SwitchCamera("BattleCamera");
@@ -85,7 +96,17 @@ namespace YasudaHaruto.WallRoom
             m_wallNoise = null;
         }
 
-        private void OnDisable() => StopWallRumble();
+        private void OnDisable()
+        {
+            StopWallRumble();
+            RestoreDecal();
+        }
+
+        private void RestoreDecal()
+        {
+            if (m_restoreDecal && m_overlappingDecal) m_overlappingDecal.SetActive(true);
+            m_restoreDecal = false;
+        }
 
         public void OnWallAdvanced(float approachFraction)
         {
@@ -98,13 +119,16 @@ namespace YasudaHaruto.WallRoom
 
         public void Resume()
         {
+            RestoreDecal();
             m_released = true;
             if (m_exitToResult || m_exitStairs)
             {
                 if (m_exitToResult && !m_returnRide)
                 {
+                    if (m_exitBackdrop) m_exitBackdrop.enabled = false;
                     m_returnRide = gameObject.AddComponent<GuideReturnRide>();
                     m_returnRide.PrepareWallExit(m_route);
+                    IlluminateExit();
                 }
                 if (m_exitEndCap) m_exitEndCap.gameObject.SetActive(false);
                 if (!m_exitToResult) m_exitStairs.AlignEntrance(m_route);
@@ -117,6 +141,19 @@ namespace YasudaHaruto.WallRoom
             // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。
             m_camera.SwitchCamera("FPSCamera");
             m_cart.SetSpeed(m_speed);
+        }
+
+        private void IlluminateExit()
+        {
+            // 開く前の扉の手前に固定し、扉が回っても光源は動かさない。
+            var lamp = new GameObject("出口の鍵と扉の照明").AddComponent<Light>();
+            lamp.transform.SetParent(m_doorLeaf.parent, false);
+            lamp.transform.position = m_doorLeaf.GetComponent<Renderer>().bounds.center
+                - m_doorLeaf.right * 2.3f;
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, .74f, .48f);
+            lamp.range = 4.5f;
+            lamp.intensity = 5f;
         }
 
         private void Update()

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace YasudaHaruto.WallRoom
 {
-    /// <summary>天井全体から降る粉塵と、時々まとまって崩れる土。壁の移動時の煙とは独立。</summary>
+    /// <summary>天井から舞う細かな粉塵と薄煙。壁の移動時の煙とは独立。</summary>
     internal sealed class WallCeilingDust : MonoBehaviour
     {
         private ParticleSystem m_dust;
@@ -11,7 +11,6 @@ namespace YasudaHaruto.WallRoom
         private float m_rate;
         private float m_pendingGrains;
         private float m_pendingHaze;
-        private float m_untilClump;
         private readonly System.Random m_random = new System.Random();
 
         public static WallCeilingDust Create(Transform parent, Vector3 source, Transform wall, float rate)
@@ -22,7 +21,6 @@ namespace YasudaHaruto.WallRoom
             var effect = cloud.AddComponent<WallCeilingDust>();
             effect.m_wall = wall;
             effect.m_rate = rate;
-            effect.m_untilClump = effect.Range(1.5f, 3f);
             effect.InitializeParticles();
             return effect;
         }
@@ -93,27 +91,16 @@ namespace YasudaHaruto.WallRoom
                 m_pendingHaze -= 1f;
                 Emit(CeilingPoint(depth), Range(.38f, .8f), Range(.06f, .11f), Range(.85f, 1.35f));
             }
-
-            m_untilClump -= Time.deltaTime;
-            if (m_untilClump > 0f) return;
-
-            // 同じ場所から重い芯が先に落ち、周りの細かい土が遅れてほぐれる。
-            m_untilClump = Range(2.2f, 4.5f);
-            Vector3 point = CeilingPoint(depth, Mathf.Min(5f, depth));
-            Emit(point, Range(.14f, .21f), Range(.46f, .65f), 3.6f);
-            for (int i = 0; i < 12; i++)
-                Emit(point, Range(.03f, .085f), Range(.24f, .48f), Range(2.2f, 3.55f));
-            Emit(point, Range(.38f, .55f), Range(.12f, .19f), 1.8f);
         }
 
-        private Vector3 CeilingPoint(float depth, float minDepth = 0f)
+        private Vector3 CeilingPoint(float depth)
         {
             // 半数は全幅、残りは左右の壁際に寄せる。奥行きは手前に少し多く配分する。
             float x = Range(-2.3f, 2.3f);
             if (m_random.Next(2) == 0)
                 x = Mathf.Sign(x) * Range(1.85f, 2.3f);
             float z = Range(0f, 1f);
-            return transform.position + transform.right * x - transform.forward * Mathf.Lerp(minDepth, depth, z * z);
+            return transform.position + transform.right * x - transform.forward * (depth * z * z);
         }
 
         private void Emit(Vector3 point, float size, float opacity, float speed)

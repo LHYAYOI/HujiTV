@@ -15,6 +15,7 @@ namespace YasudaHaruto
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
         private TerminalTrack m_platform;
+        private Pose? m_arrivalPose;
         private CartController m_cart;
         private SplineContainer m_bedroom;
         private BedroomWakeUpEntry m_wakeUp;
@@ -30,8 +31,11 @@ namespace YasudaHaruto
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
             if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
+            var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
+            m_arrivalPose = null;
             m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
-                Vector3.down * 400f, Quaternion.identity);
+                pose.position, pose.rotation);
             m_platform.UseUpperGate();
             var rail = new GameObject("出発線").AddComponent<SplineContainer>();
             rail.transform.SetParent(m_platform.transform, true);
@@ -69,9 +73,11 @@ namespace YasudaHaruto
                 Depart();
         }
 
-        public void ShowArrival()
+        public void ShowArrival(TerminalTrack station = null)
         {
-            if (!m_loading) StartCoroutine(ResetAtStation());
+            if (m_loading) return;
+            if (station) m_arrivalPose = new Pose(station.transform.position, station.transform.rotation);
+            StartCoroutine(ResetAtStation());
         }
 
         private IEnumerator ResetAtStation()
@@ -93,7 +99,10 @@ namespace YasudaHaruto
                 yield return load;
                 yield return null;
                 yield return new WaitForEndOfFrame();
+                // 再読込直後の一時的に明るい背景を見せず、出発操作は先に受け付ける。
+                m_loading = false;
                 yield return BlendView(.65f);
+                yield break;
             }
             m_loading = false;
         }
@@ -272,18 +281,27 @@ namespace YasudaHaruto
 
         private IEnumerator BlendView(float seconds)
         {
-            while (m_viewAlpha > 0)
+            var arrival = m_view;
+            float settleUntil = Time.unscaledTime + 3f;
+            while (m_view == arrival && m_viewAlpha > 0)
             {
+                if (!m_atTitle) break;
+                if (Time.unscaledTime < settleUntil)
+                {
+                    yield return null;
+                    continue;
+                }
                 m_viewAlpha = Mathf.MoveTowards(m_viewAlpha, 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / seconds);
                 yield return null;
             }
-            ReleaseView();
+            if (m_view == arrival) ReleaseView();
         }
 
         private void ReleaseView()
         {
             if (m_view) Destroy(m_view);
             m_view = null;
+            m_viewAlpha = 0;
         }
 
         private void DrawStation()

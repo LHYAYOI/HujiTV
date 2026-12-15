@@ -11,8 +11,24 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private Vector3 m_portrait;
         [SerializeField] private float m_passDistance;
         [SerializeField, Min(0f)] private float m_intensity = 235f;
+        [Tooltip("同じ窓から画面左の壁・床に広がる稲光。絵への投影は別のライトで維持。")]
+        [SerializeField, Min(0f)] private float m_leftFill = 125f;
+        [Tooltip("横軸は発光からの秒数、縦軸は額縁と左壁に共通の明るさの倍率。最後のキーで消灯。")]
+        [SerializeField] private AnimationCurve m_flashPulse = new AnimationCurve(
+            // 短い予光の後に暗い間を挟み、二度目だけ長く余韻を残す。
+            new Keyframe(0f, .78f),
+            new Keyframe(.08f, .78f),
+            new Keyframe(.16f, .02f),
+            new Keyframe(.27f, .02f),
+            new Keyframe(.31f, 1f),
+            new Keyframe(.44f, 1f),
+            new Keyframe(.94f, 0f));
+
+        private Light m_fill;
         private Light m_flash;
         private Texture2D m_cookie;
+        private Texture2D m_fillCookie;
+        private const float FillGain = 4f;
         private bool m_armed;
         private float m_elapsed;
         // 絵と背後の壁は同じメッシュ。奥の壁に届く手前でスポット光を打ち切る。
@@ -28,7 +44,18 @@ namespace YasudaHaruto.WallRoom
                 return;
             }
 
-            if (m_cart.SplineOffset < m_passDistance) m_armed = true;
+            if (m_cart.SplineOffset < m_passDistance)
+            {
+                m_armed = true;
+                // シャドウと投影テクスチャを事前に登録し、点灯した最初のフレームの色飛びを防ぐ。
+                if (m_cart.SplineOffset >= m_passDistance - 1f)
+                {
+                    if (!m_flash) CreateLight();
+                    m_flash.intensity = m_fill.intensity = .001f;
+                    m_flash.gameObject.SetActive(true);
+                }
+                return;
+            }
             else if (m_armed)
             {
                 m_armed = false;
@@ -38,10 +65,16 @@ namespace YasudaHaruto.WallRoom
             }
 
             if (!m_flash || !m_flash.gameObject.activeSelf) return;
-            float echo = Mathf.Max(0f, 1f - Mathf.Abs(m_elapsed - .44f) / .22f);
-            m_flash.intensity = CookieGain * m_intensity * (Mathf.Exp(-Mathf.Max(0f, m_elapsed - .12f) * 8f) + .50f * echo);
+            if (m_flashPulse.length == 0 || m_elapsed >= m_flashPulse[m_flashPulse.length - 1].time)
+            {
+                m_flash.gameObject.SetActive(false);
+                return;
+            }
+
+            float pulse = Mathf.Clamp01(m_flashPulse.Evaluate(m_elapsed));
+            m_flash.intensity = CookieGain * m_intensity * pulse;
+            m_fill.intensity = FillGain * m_leftFill * pulse;
             m_elapsed += Time.deltaTime;
-            if (m_elapsed >= .9f) m_flash.gameObject.SetActive(false);
         }
 
         private void CreateLight()
@@ -50,6 +83,16 @@ namespace YasudaHaruto.WallRoom
             source.SetActive(false);
             source.transform.SetParent(transform, true);
             source.transform.SetPositionAndRotation(m_window, Quaternion.LookRotation(m_portrait - m_window));
+            // 絵と同じ投影軸を使い、光の境界をスポットの円周ではなく額縁の傾きに合わせる。
+            var fill = new GameObject("Window flash across left wall");
+            fill.transform.SetParent(source.transform, false);
+            m_fill = fill.AddComponent<Light>();
+            m_fill.type = LightType.Spot;
+            m_fill.range = 16f;
+            m_fill.spotAngle = 108f;
+            m_fill.innerSpotAngle = 94f;
+            m_fill.color = new Color(.57f, .63f, 1f);
+
             m_flash = source.AddComponent<Light>();
             m_flash.type = LightType.Spot;
             m_flash.color = new Color(.66f, .79f, 1f);
@@ -86,10 +129,41 @@ namespace YasudaHaruto.WallRoom
             m_cookie.SetPixels32(pixels);
             m_cookie.Apply(false, true);
             m_flash.cookie = m_cookie;
+            m_fillCookie = CreateFillCookie();
+            m_fill.cookie = m_fillCookie;
             var shaft = source.AddComponent<LightShaftEmitter>();
             shaft.ApplyBeamStyle(1);
             shaft.m_scattering = .008f / CookieGain;
             shaft.m_blockByWallsFlag = true;
+        }
+
+        // 広角側の各画素を絵の投影座標へ戻す。壁の遠い側ほど光量を補い、
+        // 額縁の左端で滑らかに減衰させて、絵の上の窓桟の影を保つ。
+        private Texture2D CreateFillCookie()
+        {
+            const int size = 256;
+            var cookie = new Texture2D(size, size, TextureFormat.RGBA32, false, true);
+            cookie.wrapMode = TextureWrapMode.Clamp;
+            float scale = Mathf.Tan(m_fill.spotAngle * Mathf.Deg2Rad * .5f)
+                / Mathf.Tan(m_flash.spotAngle * Mathf.Deg2Rad * .5f);
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float v = .5f + ((y + .5f) / size - .5f) * scale;
+                float edge = Mathf.Lerp(.265f, .58f, Mathf.InverseLerp(.08f, .91f, v));
+                for (int x = 0; x < size; x++)
+                {
+                    float u = .5f + ((x + .5f) / size - .5f) * scale;
+                    float distance = edge - u;
+                    float fade = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, .18f, distance));
+                    float gain = Mathf.Lerp(FillGain, .85f, Mathf.InverseLerp(0f, 1.65f, distance));
+                    byte light = (byte)Mathf.RoundToInt(255f * fade * gain / FillGain);
+                    pixels[y * size + x] = new Color32(light, light, light, light);
+                }
+            }
+            cookie.SetPixels32(pixels);
+            cookie.Apply(false, true);
+            return cookie;
         }
 
         private void OnDisable()
@@ -101,6 +175,7 @@ namespace YasudaHaruto.WallRoom
         private void OnDestroy()
         {
             if (m_cookie) Destroy(m_cookie);
+            if (m_fillCookie) Destroy(m_fillCookie);
         }
     }
 }

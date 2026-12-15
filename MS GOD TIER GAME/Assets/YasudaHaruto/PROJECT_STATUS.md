@@ -1,5 +1,33 @@
 # Project Status
 
+- 2026-12-15　廊下の HallWindowLightning に Flash Pulse カーブを追加。額縁と左壁で同じカーブを使い、短い予光（78%）→減光（2%）→約0.31秒で本発光（100%）→0.94秒で消灯。照射範囲と最大輝度は維持。Main_Game_Scene_Happyou の無音・通常速度の検証コピーで廊下入口から確認。Logs/HallDoubleFlash/finalHall/Hall.mp4 の約4秒、pulse.jpg に記録。
+
+- 2026-12-15　HallWindowLightning の左壁用ライトを額縁と同じ投影軸に合わせ、広角用Cookieで額縁左端まで光量を補正。絵の照射と窓桟の影は従来のまま。Main_Game_Scene_Happyou の無音検証コピーで廊下始点から通常速度で再生し、左壁と絵の間の暗い帯の解消、右への光漏れがないことを確認。Logs/HallBlend/finalHall/compare.jpg、Hall.mp4（約4秒で発光）。
+
+- 2026-12-15　Main_Game_Scene_Happyou の検証コピーで寝室開始から指揮者戦まで通常速度・無音で通し確認。PC上の本を自動操作。1戦目は時間切れ、2戦目はボールと水で撃退。Logs/SeatJourney/take/SeatJourney.mp4（159秒）、view.csv。1:18～1:20のベッド通過で貫通なし、抜けた直後は着地シェイクあり。1:42「開ける」命中後に視点復帰、1:55額縁と左壁への稲光、2:35指揮者戦開始。2:32付近にBattleCameraの速い振り向きあり。ゲーム本体は変更なし。
+
+- 2026-12-15　壁オバケの顔と指先4か所に WallWaxFlow / WallWaxMesh を追加。WallGhostPresentation の Wax で Use Mesh をオフにすると従来素材に切替。色は wall_ghost_base.png の暖色に合わせ、成長2.3秒前後・重力落下・床に1.7秒残って縮小。水平な直線床（実測Y=-0.9701）基準で枕木への個別衝突なし。天井や被弾時の汚れは変更なし。
+- HallWindowLightning は窓から左壁・床への補助光を同じタイミングで点滅。絵の照射設定は維持し、1m手前で低光量で準備。RideCheckpoints は発表版の FPSCamera に CinemachineCameraOffset を実行時追加。目線+6.9cmで廊下正面のワゴンの高さ約32%→約16%。車体や専用カメラは変更なし。
+- Main_Game_Scene_Happyou の無音・通常速度の検証コピーで廊下入口からの映像と壁戦を個別確認。Logs/WaxMeshFilm/rideHall/Hall.mp4、hall2/test.jpg（通常視点の比較）、wax/Hall.mp4（壁戦、途中で切替テスト）、wax/WaxStages.jpg（指先拡大）。全区間の通し確認は未実施。
+
+- 2026-12-15　Main_Game_Scene_Happyou の無音検証コピーで6番から通常速度・発射なしで時間切れを確認。Logs/WallTimeoutFilm/take/WallRide.mp4（約67秒）。24秒台に壁X=16.69でDecale無効、最接近・攻撃時も指先の緑の光は再発せず。約44秒でロウ色の汚れ、48秒から後退、66秒で右折完了。63～65秒の緑色は画面下のワゴン上の本。ゲーム本体の変更なし。
+
+- 2026-12-15　WallGhostPresentation.ShineFromCorner の散乱上限を1.5から0.95に調整。右奥の照明位置・向き・強度と減衰距離は維持。Main_Game_Scene_Happyou の無音検証コピーでPCの本から火を5発当て、撃退から右折まで通常速度で確認。Logs/WallSoftFilm/take/WallRide.mp4（約18秒）、compare.jpg（左が前回55秒、右が今回12秒）。右からの光が残り、奥の顔と手が見えやすくなった。
+
+- 2026-12-15　Main_Game_Scene_Happyou を無音の検証コピー2つで通常速度再生。6番から壁のX=16.69まで待ち、PCのPlayer 1の本でルーン描画・中央発射を自動操作。火5発の受信・命中、撃退、同じワゴンの右折を確認。左手の緑の投影は再発せず、天井ロウなし（天井の子オブジェクト578回確認）。右奥から暖色が差し、曲がる直前は霞がやや明るい。乗車動画 Logs/WallTurnFilm/take/WallRide.mp4（約61秒）、入力画像 book-input.jpg。実機未使用。
+
+- 2026-12-15　WallCeilingDust の天井ロウを撤去。細粒・薄煙と壁オバケ本体のロウは維持。右折案内の光源を角から右へ3.6m→8.3mの通路奥に移し、角の壁で光源を隠して柔らかく照射。Main_Game_Scene_Happyou の Decale が接近時に画面左の指を緑に染めていたので、WallRoomRide の Overlapping Decal に指定。対面時に一時停止し再発進・無効化時に復元。
+- 無音・通常速度の検証コピーで、時間切れまで接近させて緑の投影を再現後、修正版で同じ位置を通過させて消失を確認。火の着弾を直接5回入力し、押し戻しから右折まで確認。本からの入力は今回未実施。Logs/WaxCorner/compare.jpg（左が旧、右が修正後）、corner-final.jpg。URPの影解像度自動調整の警告は継続。
+
+- 2026-12-15　WallCeilingDust の土の塊を廃止し、天井から EFF_wall_L01/L02 が交互に1.5～2.6秒間隔で落ちるよう変更。天井分のみ少し暖色を足し、サイズ1.25倍。細粒・薄煙・壁の移動時の煙・顔と指のロウは従来通り。WallGhostEncounter の再発進時に WallGhostPresentation.RevealCorner を呼び、右の曲がり角から斜めに照射。Corner Light Intensity で調整可能。ワゴン接近時は霧の散乱を減らし通過後に消灯。
+- Main_Game_Scene_Happyou の無音・通常速度の検証コピーで6番から火の着弾処理を5回直接入力し、ロウ2種の落下と右折前後の光を確認。Logs/WaxCorner/wax-fall.jpg、guide.jpg。今回は本からの発射・時間切れ経路は未確認。URPの追加ライトの影解像度自動低下の警告あり。
+
+- 2026-12-15　Main_Game_Scene_Happyou の壁戦を無音・通常速度の画面あり Play Mode で再確認。6番の開始処理から PC 上の BookScene を Player 1 で接続し、本のページ選択・なぞり・中央矢印でのリリースを自動化。火を7回送信、5回命中で撃退。最後の送信は撃退直後で対象なし。出口の開扉、リザルト、ターミナル帰着とタイトルまで録画。ロウは接近時に見え、遠くでは暗く小さい。実機未使用。Logs/WallBookFilm/take2/WallRide.mp4（79.75秒・1080p・24fps）、ride.txt、tablet.txt。今回ゲーム本体の変更なし。
+
+- 2026-12-15　Main_Game_Scene_Happyou の壁戦後に扉を塞いでいたのは Hallway/a4 の背景スプライト。WallRoomRide の Exit Backdrop に指定し、リザルトへ向かう再発進時にだけ非表示にする。既存の鍵付き片開き扉は 5.45m で自動開扉し、手前から照らす。WallBranchRoom の顔と人差し指の計4ボーンに Resources/WallWax の EFF_wall_L01・L02 を追従。元のプレハブとメッシュは親階層から複製し、材質は既存の壁オバケと同じ URP 設定とテクスチャを使用。
+- ターミナル帰着時は GuideReturnRide から RideSceneFlow へ駅の位置・向きを渡す。再読込直後は背景が明るくなるため到着画像を3秒保持してから0.65秒で実景に戻す。保持中も出発可。初回タイトルは従来の配置。
+- 無音の検証コピーで6番から通常速度の Play Mode。火の着弾を直接5回入力して撃退し、両素材の生成と追従、扉が90度開きトンネルへ通過、帰着からタイトルへの光の連続性、再出発後の寝室を確認。Logs/WallWaxReturn の wall-exit.jpg、terminal-return.jpg、depart.jpg、results.txt、pass.log 参照。本からの発射、時間切れ、7番からの直接帰還は今回未確認。無音設定のため既存の録音機能で音声初期化エラーあり。
+
 - 2026-12-15　Main_Game_Scene_Happyou の寝室1台・廊下2台の時計に map/object02 の clock.fbx と clock.mat を組み合わせた StationRideClock.prefab を使用。踊り場での非表示参照を維持。寝室の BedroomDoorSpellGate は停車時に扉中央の48cm上を注視し、開ける着弾で前方へ復帰。TerminalTrack の上部ゲート経路ではレール上面を待機列の床（駅ローカルY=-0.19m）に合わせ、帰還の最後2mからタイトルまで車体を4～17cm浮かせる。周期3.6秒、出発時に減衰。
 - 無音・通常速度の検証コピーで3台の配置と材質、初回タイトルの上下幅、7番の帰着とタイトル再読込を確認。3番から2戦目にボールと水、扉に開けるの着弾処理を直接入力し、照準位置と廊下への通過を確認（本からの発射は未実施）。画像と記録は Logs/StationClock。廊下2台は位置・向き・有効状態の確認まで。
 

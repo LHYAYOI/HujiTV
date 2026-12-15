@@ -6,6 +6,7 @@ namespace YasudaHaruto.WallRoom
     public sealed class WallGhostPresentation : MonoBehaviour
     {
         [SerializeField] private Transform m_star;
+        [SerializeField, Min(0f)] private float m_cornerLightIntensity = 135f;
         [SerializeField] private Transform m_attackPoint;
         [SerializeField] private Transform m_wall;
         [SerializeField] private Animator m_animator;
@@ -15,6 +16,12 @@ namespace YasudaHaruto.WallRoom
         private TargetLockOnUIManager m_reticleCanvas;
         private readonly System.Collections.Generic.List<LockOnTargetController> m_reticles = new();
         [SerializeField] private GameObject m_stepDust;
+        [Tooltip("顔と指からロウが垂れるボーン。左右で異なる形を交互に使う。")]
+        [SerializeField] private Transform[] m_waxTips;
+        [SerializeField] private WallWaxFlow.Settings m_wax = new();
+        private WallWaxFlow m_flow;
+        private bool m_meshSelected;
+        private Transform[] m_waxEffects;
         [SerializeField, Min(0f)] private float m_ceilingDustPerSecond = 3f;
         private WallCeilingDust m_ceilingDust;
         [SerializeField] private CameraShake m_shake;
@@ -50,6 +57,52 @@ namespace YasudaHaruto.WallRoom
             m_elapsed = m_duration = 0f;
             SetPosition(step);
             SetTarget(false);
+            if (m_waxTips is { Length: > 0 }) SetupWax();
+        }
+
+        private void SetupWax()
+        {
+            m_meshSelected = m_wax.m_useMesh;
+            if (m_meshSelected && m_flow == null)
+            {
+                var material = Resources.Load<Material>("WallWax/wall");
+                if (material) m_flow = new WallWaxFlow(transform, m_waxTips, material, m_wax);
+            }
+            bool useMesh = m_meshSelected && m_flow != null;
+            if (!useMesh)
+            {
+                m_flow?.Hide();
+                if (m_waxEffects == null) CreateWax();
+            }
+            if (m_waxEffects != null)
+                foreach (var effect in m_waxEffects)
+                    if (effect) effect.gameObject.SetActive(!useMesh);
+        }
+
+        private void OnDestroy() => m_flow?.Release();
+
+        private void CreateWax()
+        {
+            var longDrop = Resources.Load<GameObject>("WallWax/EFF_wall_L01");
+            var shortDrop = Resources.Load<GameObject>("WallWax/EFF_wall_L02");
+            m_waxEffects = new Transform[m_waxTips.Length];
+            for (int i = 0; i < m_waxTips.Length; i++)
+            {
+                if (!m_waxTips[i]) continue;
+                var effect = Instantiate(i % 2 == 0 ? longDrop : shortDrop, m_wall);
+                effect.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                m_waxEffects[i] = effect.transform;
+                foreach (var system in effect.GetComponentsInChildren<ParticleSystem>())
+                {
+                    system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    var main = system.main;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    // 元素材の回転カーブを保ち、左右同時に垂れ始めないようずらす。
+                    if (main.loop) main.duration = 3.6f;
+                    system.Simulate(i * .9f, false);
+                    system.Play(false);
+                }
+            }
         }
 
         public void MoveTo(float step)
@@ -145,6 +198,51 @@ namespace YasudaHaruto.WallRoom
 
         private void OnDisable() => StopCeilingDust();
 
+        public void RevealCorner()
+        {
+            if (m_cornerLightIntensity > 0f) StartCoroutine(ShineFromCorner());
+        }
+
+        private System.Collections.IEnumerator ShineFromCorner()
+        {
+            // 壁の正面はワゴン側。退避先を基準に、乗客から見て右の通路から床を斜めに照らす。
+            Vector3 corner = m_star.position + m_wall.forward * 2.8f;
+            Vector3 right = -m_wall.right;
+            var lamp = new GameObject("曲がり角からの光").AddComponent<Light>();
+            lamp.transform.SetParent(transform, false);
+            // 直線通路の奥に置き、手前の壁で光源を隠す。曲がり角には光の裾だけが届く。
+            lamp.transform.position = corner + right * 8.3f + Vector3.up * 3.6f;
+            lamp.transform.LookAt(corner + m_wall.forward * 1.6f - right * 1.2f);
+            lamp.type = LightType.Spot;
+            lamp.color = new Color(1f, .8f, .52f);
+            lamp.range = 15f;
+            lamp.spotAngle = 46f;
+            lamp.innerSpotAngle = 18f;
+            var shaft = lamp.gameObject.AddComponent<LightShaftLab.LightShaftEmitter>();
+            shaft.m_blockByWallsFlag = true;
+            shaft.m_edgeSoftness = .9f;
+
+            // 発進に合わせて明るくし、カーブを曲がったら視界に光源が残らないよう消す。
+            var camera = Camera.main;
+            float weight = 0f;
+            while (camera && Vector3.Dot(camera.transform.position - corner, right) < 1.5f)
+            {
+                // 光の中へ入る直前に霧の散乱だけを弱め、床と壁の照明は残す。
+                float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
+                shaft.m_scattering = Mathf.SmoothStep(.008f, .95f, Mathf.InverseLerp(2f, 10f, distance));
+                weight = Mathf.MoveTowards(weight, 1f, Time.deltaTime / .8f);
+                lamp.intensity = m_cornerLightIntensity * Mathf.SmoothStep(0f, 1f, weight);
+                yield return null;
+            }
+            while (weight > 0f)
+            {
+                weight = Mathf.MoveTowards(weight, 0f, Time.deltaTime / .65f);
+                lamp.intensity = m_cornerLightIntensity * Mathf.SmoothStep(0f, 1f, weight);
+                yield return null;
+            }
+            Destroy(lamp.gameObject);
+        }
+
         private void ShowStepDust()
         {
             if (!m_stepDust) return;
@@ -230,6 +328,14 @@ namespace YasudaHaruto.WallRoom
 
         private void LateUpdate()
         {
+            // Play 中の比較用。選択が変わったときだけ切り替え、生成済みの表面を再利用する。
+            if (m_waxTips is { Length: > 0 } && m_meshSelected != m_wax.m_useMesh) SetupWax();
+            if (m_meshSelected) m_flow?.Tick(m_star.position.y, m_wall.forward);
+            // アニメーション後の位置だけを追う。手首が回ってもロウは下へ垂らす。
+            if (m_waxEffects != null)
+                for (int i = 0; i < m_waxEffects.Length; i++)
+                    if (m_waxEffects[i]) m_waxEffects[i].position = m_waxTips[i].position;
+
             // 共通UIの追従後に表示だけを下げる。注視点と魔法の着弾点は動かさない。
             if (!m_reticleCanvas || m_reticleDrop <= 0f || !m_target) return;
             m_reticleCanvas.GetComponentsInChildren(false, m_reticles);

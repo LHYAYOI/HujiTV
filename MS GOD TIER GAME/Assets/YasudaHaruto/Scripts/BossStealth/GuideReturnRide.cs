@@ -187,7 +187,7 @@ namespace YasudaHaruto
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
             if (gameObject.scene.path == RideSceneFlow.Happyou)
-                RideSceneFlow.Instance.ShowArrival();
+                RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
         }
     }

@@ -91,6 +91,7 @@ namespace YasudaHaruto.WallRoom
                     if (!m_resumed && m_wall.Position <= .5f)
                     {
                         m_ride.Resume();
+                        m_wall.RevealCorner();
                         m_wall.StopCeilingDust();
                         m_resumed = true;
                     }
