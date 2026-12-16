@@ -1,6 +1,7 @@
 // 画面の縁取り演出(全画面)。
 // パス 0: 紫の星空ともや(Nebula)
 // パス 1: ざらついた縁の暗がり(Grunge)
+// パス 2: 白い霧(Mist)。時間は C# で周期の中に折り返して渡すので、決まった秒数ごとに同じ絵へ戻る(つなぎ目なしでループ)
 // どちらも「乗算済みアルファ」で画面の色の上に重ねるだけで、画面の色は読まない(コピー不要)。
 // 中央の何も描かない範囲はメッシュに穴を開けて、画素の計算そのものを省く(ScreenEdgeFx.cs)。
 Shader "Hatake/ScreenEdgeFx"
@@ -29,6 +30,7 @@ Shader "Hatake/ScreenEdgeFx"
 
         CBUFFER_START(UnityPerMaterial)
             // 共通: x = 画面の横/縦
+            // x = 画面の横/縦、y = 上下の向き(1 か -1。霧だけが使う)
             float4 _EdgeFxAspect;
 
             // Nebula
@@ -60,6 +62,21 @@ Shader "Hatake/ScreenEdgeFx"
             half4 _GruColor;
             // x = 粒の強さ
             float4 _GruParams;
+
+            // Mist
+            // 霧の内側の縁(左・右・下・上)と、その 1 / (1 - 縁)
+            float4 _MistSides;
+            float4 _MistSidesInv;
+            // x = 始まり、y = 1 / (終わり - 始まり)、z = ノイズの効き、w = 全体の強さ
+            float4 _MistMask;
+            // xy = 倍率、zw = ずらし(大きな雲・細かい雲・ゆがみ)
+            float4 _MistSt0;
+            float4 _MistSt1;
+            float4 _MistSt2;
+            // rgb = 明るいところの色、a = 濃さ
+            half4 _MistColor;
+            // rgb = 暗いところの色、a = ゆがみの量
+            half4 _MistShadow;
         CBUFFER_END
 
         struct Attributes
@@ -198,6 +215,73 @@ Shader "Hatake/ScreenEdgeFx"
                 a *= _GruColor.a * _GruMask.w;
 
                 return half4(_GruColor.rgb * a, a);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Mist"
+
+            HLSLPROGRAM
+            #pragma vertex VertMist
+            #pragma fragment FragMist
+            #pragma multi_compile_local_fragment _ _EDGEFX_LITE
+
+            struct VaryingsMist
+            {
+                float4 positionCS : SV_POSITION;
+                float2 p : TEXCOORD0;
+                float4 uv01 : TEXCOORD1;
+                float2 uvWarp : TEXCOORD2;
+            };
+
+            // 縁からの距離。左右上下で霧の厚みを変えられる
+            half EdgeDistanceSides(float2 p)
+            {
+                half dx = p.x < 0.0 ? (-p.x - _MistSides.x) * _MistSidesInv.x : (p.x - _MistSides.y) * _MistSidesInv.y;
+                half dy = p.y < 0.0 ? (-p.y - _MistSides.z) * _MistSidesInv.z : (p.y - _MistSides.w) * _MistSidesInv.w;
+                return length(max(half2(dx, dy), 0.0));
+            }
+
+            VaryingsMist VertMist(Attributes v)
+            {
+                VaryingsMist o;
+                o.positionCS = float4(v.positionOS.xy, UNITY_NEAR_CLIP_VALUE, 1.0);
+                // 画面の見た目の上下にそろえる(上下で厚みが違うため)
+                float2 p = float2(v.positionOS.x, v.positionOS.y * _EdgeFxAspect.y);
+                o.p = p;
+                float2 b = NoiseBase(p);
+                o.uv01.xy = b * _MistSt0.xy + _MistSt0.zw;
+                o.uv01.zw = b * _MistSt1.xy + _MistSt1.zw;
+                o.uvWarp = b * _MistSt2.xy + _MistSt2.zw;
+                return o;
+            }
+
+            half4 FragMist(VaryingsMist i) : SV_Target
+            {
+                half e = EdgeDistanceSides(i.p);
+
+                // ゆっくり流れるゆがみで、雲を渦巻かせる(2 枚を逆向きにずらす)
+                half w = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uvWarp).r - 0.5;
+                float2 warp = float2(w, -w) * _MistShadow.a;
+
+                half n1 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uv01.xy + warp).r;
+            #if defined(_EDGEFX_LITE)
+                half n2 = n1;
+            #else
+                half n2 = SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, i.uv01.zw - warp).r;
+            #endif
+                half n = n1 * 0.7 + n2 * 0.3;
+
+                half m = saturate((e + (n - 0.5) * _MistMask.z - _MistMask.x) * _MistMask.y);
+                m = m * m * (3.0 - 2.0 * m);
+
+                // 厚いところは明るく、薄いところは影の色
+                half3 col = lerp(_MistShadow.rgb, _MistColor.rgb, saturate(n * 1.3 + 0.05));
+                half a = m * _MistColor.a * (0.8 + 0.2 * n) * _MistMask.w;
+
+                return half4(col * a, a);
             }
             ENDHLSL
         }
