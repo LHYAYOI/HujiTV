@@ -14,6 +14,8 @@ namespace YasudaHaruto
         [SerializeField] private BedroomWakeUpEntry m_wakeUp;
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private SplineController2 m_hall;
+        [SerializeField] private AreaBgmTrigger m_hallEntryMusic;
+        [SerializeField, Min(0f)] private float m_maestroLeadIn = 5f;
         [SerializeField] private BedroomEncounterMarker m_firstEncounter;
         [SerializeField] private BedroomBedClearance m_bedClearance;
         [SerializeField] private GimmickSplineStop m_catchBallStop;
@@ -63,8 +65,10 @@ namespace YasudaHaruto
             flow.ConsumeStop();
             if (m_titleLogo && stop >= RideStop.Hall)
             {
-                // 廊下の途中からでも一斉出現のトリガーが鳴らす。そこを飛ばす指揮者戦だけ先に再生。
-                if (stop == RideStop.Maestro)
+                // 廊下冒頭は寝室出口と同じ曲。大量出現直前は無音、指揮者戦は出現後の曲から始める。
+                if (stop == RideStop.Hall && m_hallEntryMusic)
+                    m_hallEntryMusic.TriggerBgm();
+                else if (stop == RideStop.Maestro)
                 {
                     var spawn = m_hall.GetComponentInChildren<HallwaySimultaneousSpawnTrigger>(true);
                     if (spawn && spawn.TryGetComponent(out AreaBgmTrigger music)) music.TriggerBgm();
@@ -98,7 +102,7 @@ namespace YasudaHaruto
                     if (crowd) crowd.StartPrewarm();
                     break;
                 case RideStop.Maestro:
-                    Place(m_hall.Spline, m_maestroSpawn.GimmickPoint - 5f);
+                    Place(m_hall.Spline, m_maestroSpawn.GimmickPoint - m_maestroLeadIn);
                     break;
                 case RideStop.Doors:
                 case RideStop.Wall:
