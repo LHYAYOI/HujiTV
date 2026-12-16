@@ -1,5 +1,7 @@
 # Project Status
 
+- 2026-12-16　YasudaGameScene に origin/Develop a59ef001 の Assets/WatanabeKaito/Scenes/Watanabe_Sound.unity から廊下の音・扉・水平注視・群れ・指揮者戦の停車とカメラ設定を統合。承認済みの共通スクリプト、AudioManager、音源も反映。壁の位置・レール・接近時の揺れはYasuda版を維持。5キーで寝室出口と同じBGM、6は大量登場直前、7は扉手前50.5mから。検証コピーで廊下冒頭から大量登場、扉、指揮者戦の時間切れと戦闘完了後の走行まで確認。壁は別途チャプター移動で接近音を確認。Missing Script 0。Logs/HallSoundThrough/run.txt、Logs/HallSoundTest/sheet.jpg。実音のバランス、実機操作、全編通しは未確認。
+
 - 2026-12-16　YasudaGameScene の BedroomWakeUpEntry を有効化し Forward Start をオン。見回しは無効のまま、明転の終端で停止、0.65秒後に1.1秒で0.7m/sまで滑らかに発進。開始地点の速度ギミックの上書きを避け、距離補間後に通常走行へ戻す。検証コピーのタイトル出発から寝室でFPSCameraのまま0.845m停止→1.23mで通常走行に復帰を確認。Logs/BedroomStartForward。
 
 - 2026-12-16　YasudaGameSceneの冒頭のBedroomWakeUpEntryとBedRoomWakeUpLookAroundを無効化。明転中は0.65→1m/sに加速し、見回しと停車を省略。Bedroom to Wall.assetは走行Splineの高低差とバンク（最大約44度）を含めて幅40%で再生成。壁奥の光は点灯1.7秒・維持0.6秒・消灯1.6秒。検証コピーでタイトルから寝室、19.45m地点へ移動してカーブを1.9m/sで走行、壁復帰チャプターの光を確認。Logs/BedroomRollCheck/BedroomRail.mp4、生成用 Logs/BedroomBankBake.cs.txt はローカル。戦闘込みの通しは未確認。

@@ -16,6 +16,10 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     private const int GIZMO_SAMPLE_COUNT = 96;
     private const int GIZMO_ARROW_COUNT = 4;
 
+    private static readonly int g_visibilityPropertyId = Shader.PropertyToID("_Visibility");
+    private static readonly int g_outlineWidthPropertyId = Shader.PropertyToID("_OutlineWidth");
+    private static readonly int g_emissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
+
     private class PatrolGhostEntry
     {
         public OyoguSwarmGhost Ghost;
@@ -84,7 +88,23 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     [Tooltip("生成した巡回オバケのみ影の投影・受影をOFFにして負荷を軽減するか")]
     [SerializeField] private bool m_disableShadowsOnSpawnedGhostsFlag = true;
 
+    [Header("背景向け視覚抑制設定（MaterialPropertyBlock）")]
+    [Tooltip("ON にするとこの経路の巡回オバケの濃さ・アウトライン・目の発光を控えめにする（元マテリアル未変更）")]
+    [SerializeField] private bool m_enableVisualSubtletyFlag = false;
+
+    [Tooltip("ToonMaster の _Visibility に掛ける倍率（本体・リム・ハローの濃さ）")]
+    [SerializeField, Range(0f, 1f)] private float m_ghostVisibilityMultiplier = 0.48f;
+
+    [Tooltip("ToonMaster の _OutlineWidth に掛ける倍率（半透明時の黒枠浮きを防止）")]
+    [SerializeField, Range(0f, 1f)] private float m_ghostOutlineWidthMultiplier = 0.25f;
+
+    [Tooltip("目（URP/Lit）の _EmissionColor に掛ける倍率（暗所での目の光り過ぎを抑制）")]
+    [SerializeField, Range(0f, 1f)] private float m_eyeEmissionMultiplier = 0.25f;
+
     [Header("退散演出設定（DisperseAndStopPatrol）")]
+    [Tooltip("ON にすると退散トリガー（DisperseAndStopPatrol）が呼ばれても退散せず巡回を継続する")]
+    [SerializeField] private bool m_preventDisperseFlag = false;
+
     [Tooltip("退散して消滅するまでの所要時間（秒）")]
     [SerializeField, Min(0.1f)] private float m_disperseDuration = 1.25f;
 
@@ -118,6 +138,13 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     public float MoveSpeed => m_moveSpeed;
     public bool IsPatrollingFlag => m_isPatrollingFlag;
     public bool IsPrewarmCompletedFlag => m_entries.Count >= m_ghostCount;
+    public bool PreventDisperseFlag => m_preventDisperseFlag;
+
+    // 実行時に退散抑止フラグを切り替える
+    public void SetPreventDisperseFlag(bool preventFlag)
+    {
+        m_preventDisperseFlag = preventFlag;
+    }
 
     // 現在生成されている巡回オバケ一覧を引数リストへ追加する
     public void CollectSpawnedGhosts(List<OyoguSwarmGhost> results)
@@ -352,7 +379,7 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
     // 巡回中のオバケを左右の壁・天井方向へ自然に散らして縮小消滅させ、このルートの巡回を終了する
     public void DisperseAndStopPatrol()
     {
-        if (m_isDispersingFlag)
+        if (m_preventDisperseFlag || m_isDispersingFlag)
         {
             return;
         }
@@ -548,6 +575,11 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
                 DisableShadowsOnInstance(ghost.gameObject);
             }
 
+            if (m_enableVisualSubtletyFlag)
+            {
+                ApplyVisualSubtletyOnInstance(ghost.gameObject);
+            }
+
             if (activeOnSpawnFlag)
             {
                 RandomizeSwimAnimationPhase(ghost.gameObject);
@@ -738,6 +770,69 @@ public class OyoguSwarmPatrolRoute : MonoBehaviour
         {
             renderers[i].shadowCastingMode = ShadowCastingMode.Off;
             renderers[i].receiveShadows = false;
+        }
+    }
+
+    private void ApplyVisualSubtletyOnInstance(GameObject ghostObject)
+    {
+        Renderer[] renderers = ghostObject.GetComponentsInChildren<Renderer>(true);
+        MaterialPropertyBlock propertyBlock = new MaterialPropertyBlock();
+
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            Renderer targetRenderer = renderers[i];
+            if (targetRenderer == null)
+            {
+                continue;
+            }
+
+            Material[] sharedMaterials = targetRenderer.sharedMaterials;
+            if (sharedMaterials == null || sharedMaterials.Length == 0)
+            {
+                continue;
+            }
+
+            for (int matIndex = 0; matIndex < sharedMaterials.Length; matIndex++)
+            {
+                Material mat = sharedMaterials[matIndex];
+                if (mat == null)
+                {
+                    continue;
+                }
+
+                bool hasVisibilityFlag = mat.HasProperty(g_visibilityPropertyId);
+                bool hasOutlineWidthFlag = mat.HasProperty(g_outlineWidthPropertyId);
+                bool hasEmissionColorFlag = mat.HasProperty(g_emissionColorPropertyId);
+
+                if (!hasVisibilityFlag && !hasOutlineWidthFlag && !hasEmissionColorFlag)
+                {
+                    continue;
+                }
+
+                propertyBlock.Clear();
+                targetRenderer.GetPropertyBlock(propertyBlock, matIndex);
+
+                if (hasVisibilityFlag)
+                {
+                    float baseVisibility = mat.GetFloat(g_visibilityPropertyId);
+                    propertyBlock.SetFloat(g_visibilityPropertyId, baseVisibility * m_ghostVisibilityMultiplier);
+                }
+
+                if (hasOutlineWidthFlag)
+                {
+                    float baseOutlineWidth = mat.GetFloat(g_outlineWidthPropertyId);
+                    propertyBlock.SetFloat(g_outlineWidthPropertyId, baseOutlineWidth * m_ghostOutlineWidthMultiplier);
+                }
+
+                if (hasEmissionColorFlag && !hasVisibilityFlag)
+                {
+                    // 目など ToonMaster 以外の URP/Lit 発光パーツの輝度を抑える
+                    Color baseEmission = mat.GetColor(g_emissionColorPropertyId);
+                    propertyBlock.SetColor(g_emissionColorPropertyId, baseEmission * m_eyeEmissionMultiplier);
+                }
+
+                targetRenderer.SetPropertyBlock(propertyBlock, matIndex);
+            }
         }
     }
 

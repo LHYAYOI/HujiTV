@@ -40,6 +40,10 @@ public class ConductorStealthBattleController : MonoBehaviour
     [Tooltip("時間切れ後に少し前進して停止するバレ演出用 GimmickSplineStop")]
     [SerializeField] private GimmickSplineStop m_detectedStop;
 
+    [Header("ステルス中の継続移動設定")]
+    [Tooltip("Stealth 到達時に停止せず、時間切れと同時刻に Detected 位置へ到達するよう移動し続けるか")]
+    [SerializeField] private bool m_moveDuringStealthFlag = true;
+
     [Header("報酬ページ設定（任意）")]
     [SerializeField] private RoutePageRewards m_rewards;
     [SerializeField] private PageData m_rewardPage;
@@ -74,16 +78,43 @@ public class ConductorStealthBattleController : MonoBehaviour
     [SerializeField] private bool m_returnToFpsCameraOnDefeatFlag = true;
     [SerializeField] private bool m_returnToFpsCameraAfterTimeoutFlag = true;
 
+    [Header("終了時 Fog 遷移設定")]
+    [Tooltip("戦闘終了時に Density を 0 へ遷移させる GimmickSplineFogSetter（任意）")]
+    [SerializeField] private GimmickSplineFogSetter m_completionFogSetter;
+
+    [Tooltip("Fog の Density 遷移にかける時間（秒）")]
+    [SerializeField, Min(0f)] private float m_fogTransitionDuration = 2.0f;
+
+    [Header("ステルス照準ビネット設定（SoftEdgePulse）")]
+    [Tooltip("照準有効中に表示するソフトビネット用シェーダー（Swarm_StealthBattle と同一）")]
+    [SerializeField] private Shader m_softEdgeVignetteShader;
+
     [Header("イベントフック")]
     [SerializeField] private UnityEvent m_onDetectedByMaestro;
     [SerializeField] private UnityEvent m_onCleared;
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
+    private const float DETECTED_ARRIVAL_EPSILON = 0.05f;
+    private const float DETECTED_EARLY_TRIGGER_TOLERANCE = 0.25f;
+
     private CONDUCTOR_STEALTH_STATE_TYPE m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.NONE;
     private ConductorGhostManager m_conductorManager;
     private Coroutine m_activeCoroutine;
+    private Coroutine m_lookTargetMoveCoroutine;
+    private Coroutine m_fogTransitionCoroutine;
+    private bool m_fogTransitionStartedFlag = false;
+    private SoftEdgePulse m_softEdgeVignette;
+    private bool m_softEdgeVignetteShowingFlag = false;
     private GameObject m_runtimeLookTargetObject;
+    private bool m_hasRegisteredLookTargetFlag = false;
     private bool m_hasPassedThroughFlag = false;
+    private CartController m_activeCart;
+    private float m_savedCartSpeed = 0f;
+    private bool m_hasSavedCartSpeedFlag = false;
+    private bool m_stealthMovingActiveFlag = false;
+    private float m_detectedTargetSplineOffset = 0f;
+    private bool m_reachedDetectedColliderFlag = false;
+    private float m_stealthRemainingTime = 0f;
 
     public CONDUCTOR_STEALTH_STATE_TYPE StateType => m_stateType;
     public ConductorGhostManager ConductorManager => m_conductorManager;
@@ -108,6 +139,12 @@ public class ConductorStealthBattleController : MonoBehaviour
             StopCoroutine(m_activeCoroutine);
             m_activeCoroutine = null;
         }
+
+        StopLookTargetMove();
+        StopCompletionFogTransition();
+        HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
+        m_hasRegisteredLookTargetFlag = false;
     }
 
     private void OnDestroy()
@@ -116,6 +153,12 @@ public class ConductorStealthBattleController : MonoBehaviour
         {
             Destroy(m_runtimeLookTargetObject);
             m_runtimeLookTargetObject = null;
+        }
+
+        if (m_softEdgeVignette != null)
+        {
+            Destroy(m_softEdgeVignette.gameObject);
+            m_softEdgeVignette = null;
         }
     }
 
@@ -187,11 +230,13 @@ public class ConductorStealthBattleController : MonoBehaviour
             return;
         }
 
+        CaptureCartAndSavedSpeed(hitData);
+
         if (m_conductorManager == null)
         {
             m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
-            m_stealthStop?.Move();
-            m_onEncounterCompleted?.Invoke();
+            RestoreSavedCartSpeed();
+            NotifyEncounterCompleted();
             return;
         }
 
@@ -202,6 +247,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         }
 
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE;
+        ConfigureStealthMovementStart(hitData);
 
         LookAtConductorEncounter();
 
@@ -221,6 +267,41 @@ public class ConductorStealthBattleController : MonoBehaviour
     // 時間切れ前進後のバレ停止点到達時（HitReceiverController.m_onHit 向け）
     public void OnDetectedStopReached(HitData hitData)
     {
+        if (m_activeCart == null && hitData != null)
+        {
+            CaptureCartAndSavedSpeed(hitData);
+        }
+
+        // ステルス継続移動中に Detected コライダーへ到達した場合の同期処理
+        if (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE && m_stealthMovingActiveFlag)
+        {
+            if (m_conductorManager == null || m_conductorManager.IsBothClearedFlag())
+            {
+                return;
+            }
+
+            m_reachedDetectedColliderFlag = true;
+            if (m_conductorManager.IsBothResolvedOrClosingFlag())
+            {
+                // クリア直前の引き出し閉鎖アニメ中なら手前で停止してクリア完了を待つ
+                StopCartImmediately();
+                return;
+            }
+
+            if (m_stealthRemainingTime <= DETECTED_EARLY_TRIGGER_TOLERANCE)
+            {
+                EndStealthForTimeout();
+                StartDetectedRetaliationSequence(hitData);
+            }
+            else
+            {
+                // 残り時間がまだある場合は Detected 位置で静止して時間切れを待つ
+                StopCartImmediately();
+            }
+
+            return;
+        }
+
         // 時間内にクリアしていればバレ停止点は素通りする
         if (m_stateType != CONDUCTOR_STEALTH_STATE_TYPE.MOVING_TO_DETECTED)
         {
@@ -230,23 +311,12 @@ public class ConductorStealthBattleController : MonoBehaviour
         if (m_conductorManager == null)
         {
             m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
-            m_onEncounterCompleted?.Invoke();
+            RestoreSavedCartSpeed();
+            NotifyEncounterCompleted();
             return;
         }
 
-        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.DETECTED_RETALIATION;
-
-        if (m_detectedStop != null && hitData != null)
-        {
-            m_detectedStop.StopHit(hitData);
-        }
-
-        if (m_activeCoroutine != null)
-        {
-            StopCoroutine(m_activeCoroutine);
-        }
-
-        m_activeCoroutine = StartCoroutine(DetectedRetaliationRoutine());
+        StartDetectedRetaliationSequence(hitData);
     }
 
     // VSオバケマエストロ＆群れオバケ通過トリガー到達時（HitReceiverController.m_onHit 向け）
@@ -268,10 +338,19 @@ public class ConductorStealthBattleController : MonoBehaviour
 
     private IEnumerator StealthBattleRoutine()
     {
+        float totalStealthDuration = GetTotalStealthDuration();
+        float totalElapsed = 0f;
         float delayElapsed = 0f;
         while (delayElapsed < m_targetAppearDelay)
         {
-            delayElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            delayElapsed += dt;
+            totalElapsed += dt;
+            if (m_stealthMovingActiveFlag)
+            {
+                m_stealthRemainingTime = Mathf.Max(0f, totalStealthDuration - totalElapsed);
+                UpdateStealthCartSpeed(m_stealthRemainingTime);
+            }
             yield return null;
         }
 
@@ -283,12 +362,27 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         // マエストロ本体（火）と右タンス上段（閉める）の照準を有効化
         m_conductorManager.SetStealthTargetsEnabled(true);
+        ShowSoftEdgeVignette();
+
+        bool initialHasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+        if (initialHasTimeLimitFlag)
+        {
+            m_stealthBattleController?.BeginStealthWatchTick();
+        }
 
         float battleElapsed = 0f;
         while (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE)
         {
             yield return null;
-            battleElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            battleElapsed += dt;
+            totalElapsed += dt;
+
+            if (m_stealthMovingActiveFlag)
+            {
+                m_stealthRemainingTime = Mathf.Max(0f, totalStealthDuration - totalElapsed);
+                UpdateStealthCartSpeed(m_stealthRemainingTime);
+            }
 
             if (m_conductorManager == null)
             {
@@ -302,13 +396,33 @@ public class ConductorStealthBattleController : MonoBehaviour
                 yield break;
             }
 
-            bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
-            if (hasTimeLimitFlag
-                && battleElapsed >= m_battleData.BattleTime
-                && !m_conductorManager.IsBothResolvedOrClosingFlag())
+            bool bothResolvedOrClosingFlag = m_conductorManager.IsBothResolvedOrClosingFlag();
+            if (bothResolvedOrClosingFlag)
             {
-                BeginMoveToDetectedPosition();
+                HideSoftEdgeVignette();
+                m_stealthBattleController?.StopStealthWatchTick();
+            }
+
+            bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+            if (hasTimeLimitFlag && battleElapsed >= m_battleData.BattleTime)
+            {
+                if (bothResolvedOrClosingFlag)
+                {
+                    if (m_stealthMovingActiveFlag)
+                    {
+                        StopCartImmediately();
+                    }
+                    continue;
+                }
+
+                m_activeCoroutine = null;
+                HandleStealthTimeUp();
                 yield break;
+            }
+
+            if (hasTimeLimitFlag && !bothResolvedOrClosingFlag)
+            {
+                m_stealthBattleController?.UpdateStealthWatchTick(battleElapsed, m_battleData.BattleTime, dt);
             }
         }
     }
@@ -321,7 +435,10 @@ public class ConductorStealthBattleController : MonoBehaviour
             return;
         }
 
+        m_stealthMovingActiveFlag = false;
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.CLEARING;
+        HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
 
         if (m_conductorManager != null)
         {
@@ -368,20 +485,24 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null && m_returnToFpsCameraOnDefeatFlag)
         {
+            StopLookTargetMove();
+            m_hasRegisteredLookTargetFlag = false;
             m_stealthBattleController.ReturnCameraToFrontSmoothly();
         }
 
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
-        m_stealthStop?.Move();
+        RestoreSavedCartSpeed();
         m_onCleared?.Invoke();
-        m_onEncounterCompleted?.Invoke();
+        NotifyEncounterCompleted();
     }
 
-    private void BeginMoveToDetectedPosition()
+    private void EndStealthForTimeout()
     {
-        // 時間切れ：照準とビネット・ズームを消し、右引き出しの湧き出し停止＋移動中オバケの退散を行ってバレ停止点へ前進する
+        // 時間切れ：照準とビネット・ズームを消し、右引き出しの湧き出し停止＋移動中オバケの退散を行う
+        HideSoftEdgeVignette();
+
         if (m_conductorManager != null)
         {
             m_conductorManager.SetStealthTargetsEnabled(false);
@@ -390,15 +511,62 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null)
         {
+            m_stealthBattleController.PlayStealthTimeUpSe();
             m_stealthBattleController.EndStealthPresentation();
         }
 
         LookAtConductorEncounter();
+    }
 
+    private void HandleStealthTimeUp()
+    {
+        EndStealthForTimeout();
+
+        if (m_stealthMovingActiveFlag)
+        {
+            bool reachedDetectedPositionFlag = m_reachedDetectedColliderFlag
+                || m_activeCart == null
+                || (m_detectedTargetSplineOffset - m_activeCart.SplineOffset) <= DETECTED_ARRIVAL_EPSILON;
+
+            if (reachedDetectedPositionFlag)
+            {
+                StartDetectedRetaliationSequence(null);
+                return;
+            }
+        }
+
+        BeginMoveToDetectedPosition();
+    }
+
+    private void BeginMoveToDetectedPosition()
+    {
+        m_stealthMovingActiveFlag = false;
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.MOVING_TO_DETECTED;
         m_activeCoroutine = null;
 
-        m_stealthStop?.Move();
+        RestoreSavedCartSpeed();
+    }
+
+    private void StartDetectedRetaliationSequence(HitData hitData)
+    {
+        m_stealthMovingActiveFlag = false;
+        m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.DETECTED_RETALIATION;
+
+        if (m_activeCart != null)
+        {
+            StopCartImmediately();
+        }
+        else if (m_detectedStop != null && hitData != null)
+        {
+            m_detectedStop.StopHit(hitData);
+        }
+
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+        }
+
+        m_activeCoroutine = StartCoroutine(DetectedRetaliationRoutine());
     }
 
     private IEnumerator DetectedRetaliationRoutine()
@@ -420,31 +588,38 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null && m_returnToFpsCameraAfterTimeoutFlag)
         {
+            StopLookTargetMove();
+            m_hasRegisteredLookTargetFlag = false;
             m_stealthBattleController.ReturnCameraToFrontSmoothly();
         }
 
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
-        m_detectedStop?.Move();
-        m_onEncounterCompleted?.Invoke();
+        RestoreSavedCartSpeed();
+        NotifyEncounterCompleted();
     }
 
     private void CompleteWithoutEnemy()
     {
+        HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
+
         if (m_stealthBattleController != null)
         {
             m_stealthBattleController.EndStealthPresentation();
             if (m_returnToFpsCameraOnDefeatFlag)
             {
+                StopLookTargetMove();
+                m_hasRegisteredLookTargetFlag = false;
                 m_stealthBattleController.ReturnCameraToFrontSmoothly();
             }
         }
 
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
-        m_stealthStop?.Move();
-        m_onEncounterCompleted?.Invoke();
+        RestoreSavedCartSpeed();
+        NotifyEncounterCompleted();
     }
 
     private void PlayMaestroDetectedAlert()
@@ -517,6 +692,17 @@ public class ConductorStealthBattleController : MonoBehaviour
             lookPos = transform.position + m_stealthLookTargetOffset;
         }
 
+        bool alreadyBattleCameraFlag = CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera";
+
+        // 既に BattleCamera で同一の注視オブジェクトを見ている場合は、オブジェクト位置を滑らかに補間移動させる
+        if (alreadyBattleCameraFlag && m_runtimeLookTargetObject != null && m_hasRegisteredLookTargetFlag)
+        {
+            StartLookTargetMove(lookPos, m_stealthCameraLookDuration);
+            return;
+        }
+
+        StopLookTargetMove();
+
         if (m_runtimeLookTargetObject == null)
         {
             m_runtimeLookTargetObject = new GameObject($"{gameObject.name}_LookTarget");
@@ -524,7 +710,6 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         m_runtimeLookTargetObject.transform.position = lookPos;
 
-        bool alreadyBattleCameraFlag = CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera";
         if (!alreadyBattleCameraFlag)
         {
             CameraManager.Instance.ResetCameraOrientation();
@@ -532,10 +717,312 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         CameraManager.Instance.RegisterLookTarget(m_runtimeLookTargetObject);
         CameraManager.Instance.SetLookTarget(m_stealthCameraLookDuration);
+        m_hasRegisteredLookTargetFlag = true;
 
         if (!alreadyBattleCameraFlag)
         {
             CameraManager.Instance.SwitchCamera("BattleCamera");
+        }
+    }
+
+    private void StartLookTargetMove(Vector3 targetWorldPosition, float duration)
+    {
+        StopLookTargetMove();
+
+        if (m_runtimeLookTargetObject == null)
+        {
+            return;
+        }
+
+        if (duration <= 0f)
+        {
+            m_runtimeLookTargetObject.transform.position = targetWorldPosition;
+            return;
+        }
+
+        m_lookTargetMoveCoroutine = StartCoroutine(MoveLookTargetRoutine(targetWorldPosition, duration));
+    }
+
+    private void StopLookTargetMove()
+    {
+        if (m_lookTargetMoveCoroutine != null)
+        {
+            StopCoroutine(m_lookTargetMoveCoroutine);
+            m_lookTargetMoveCoroutine = null;
+        }
+    }
+
+    private IEnumerator MoveLookTargetRoutine(Vector3 targetWorldPosition, float duration)
+    {
+        Vector3 startPosition = m_runtimeLookTargetObject.transform.position;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            if (m_runtimeLookTargetObject == null)
+            {
+                m_lookTargetMoveCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = t < 0.5f
+                ? 4f * t * t * t
+                : 1f - Mathf.Pow(-2f * t + 2f, 3f) * 0.5f;
+            m_runtimeLookTargetObject.transform.position = Vector3.Lerp(startPosition, targetWorldPosition, eased);
+            yield return null;
+        }
+
+        if (m_runtimeLookTargetObject != null)
+        {
+            m_runtimeLookTargetObject.transform.position = targetWorldPosition;
+        }
+
+        m_lookTargetMoveCoroutine = null;
+    }
+
+    private void CaptureCartAndSavedSpeed(HitData hitData)
+    {
+        CartController cart = hitData != null ? hitData.GetHitObjectComponent<CartController>() : null;
+        if (cart == null)
+        {
+            cart = m_activeCart;
+        }
+
+        if (cart == null)
+        {
+            return;
+        }
+
+        m_activeCart = cart;
+        if (m_hasSavedCartSpeedFlag)
+        {
+            return;
+        }
+
+        float currentSpeed = cart.Speed;
+        // 既存シーンで GimmickSplineStop.StopHit が先行実行されていた場合は進入前速度を復元して取得する
+        if (Mathf.Abs(currentSpeed) <= 0.0001f && m_stealthStop != null)
+        {
+            m_stealthStop.Move();
+            currentSpeed = cart.Speed;
+        }
+
+        if (Mathf.Abs(currentSpeed) <= 0.0001f)
+        {
+            currentSpeed = cart.BaseSpeed;
+        }
+
+        m_savedCartSpeed = currentSpeed;
+        m_hasSavedCartSpeedFlag = true;
+    }
+
+    private void ConfigureStealthMovementStart(HitData hitData)
+    {
+        m_reachedDetectedColliderFlag = false;
+
+        float totalDuration = GetTotalStealthDuration();
+        bool canContinuousMoveFlag = m_moveDuringStealthFlag
+            && HasValidTimeLimitFlag()
+            && totalDuration > 0f
+            && m_detectedStop != null
+            && m_activeCart != null;
+
+        if (!canContinuousMoveFlag)
+        {
+            m_stealthMovingActiveFlag = false;
+            if (m_activeCart != null)
+            {
+                StopCartImmediately();
+            }
+            else if (m_stealthStop != null && hitData != null)
+            {
+                m_stealthStop.StopHit(hitData);
+            }
+            return;
+        }
+
+        m_stealthMovingActiveFlag = true;
+        m_detectedTargetSplineOffset = ComputeDetectedTargetSplineOffset(m_activeCart);
+        m_stealthRemainingTime = totalDuration;
+        UpdateStealthCartSpeed(m_stealthRemainingTime);
+    }
+
+    private bool HasValidTimeLimitFlag()
+    {
+        return m_battleData != null && m_battleData.HasTimeLimit && m_battleData.BattleTime > 0f;
+    }
+
+    private float GetTotalStealthDuration()
+    {
+        float battleTime = m_battleData != null ? Mathf.Max(0f, m_battleData.BattleTime) : 0f;
+        return Mathf.Max(0f, m_targetAppearDelay) + battleTime;
+    }
+
+    private float ComputeDetectedTargetSplineOffset(CartController cart)
+    {
+        float targetOffset = m_detectedStop.GimmickPoint;
+        float hitMargin = 0f;
+
+        SphereCollider detectedSphere = m_detectedStop.GetComponent<SphereCollider>();
+        if (detectedSphere != null)
+        {
+            Vector3 lossyScale = m_detectedStop.transform.lossyScale;
+            float maxScale = Mathf.Max(Mathf.Abs(lossyScale.x), Mathf.Max(Mathf.Abs(lossyScale.y), Mathf.Abs(lossyScale.z)));
+            hitMargin += detectedSphere.radius * maxScale;
+        }
+
+        BoxCollider cartBox = cart.GetComponent<BoxCollider>();
+        if (cartBox != null)
+        {
+            hitMargin += cartBox.size.z * 0.5f * Mathf.Abs(cart.transform.lossyScale.z);
+        }
+
+        float adjustedOffset = targetOffset - hitMargin;
+        return adjustedOffset > cart.SplineOffset ? adjustedOffset : targetOffset;
+    }
+
+    private void UpdateStealthCartSpeed(float remainingTime)
+    {
+        if (!m_stealthMovingActiveFlag || m_activeCart == null || m_reachedDetectedColliderFlag)
+        {
+            return;
+        }
+
+        float remainingDistance = m_detectedTargetSplineOffset - m_activeCart.SplineOffset;
+        if (remainingDistance <= 0f)
+        {
+            m_activeCart.SetSpeed(0f);
+            return;
+        }
+
+        float safeTime = Mathf.Max(remainingTime, Time.deltaTime, 0.0001f);
+        float desiredSpeed = remainingDistance / safeTime;
+        float maxSpeed = Mathf.Max(Mathf.Abs(m_savedCartSpeed), 1f);
+        m_activeCart.SetSpeed(Mathf.Clamp(desiredSpeed, 0f, maxSpeed));
+    }
+
+    private void StopCartImmediately()
+    {
+        if (m_activeCart != null)
+        {
+            m_activeCart.SetSpeed(0f);
+        }
+    }
+
+    private void RestoreSavedCartSpeed()
+    {
+        m_stealthMovingActiveFlag = false;
+
+        if (m_activeCart != null && m_hasSavedCartSpeedFlag)
+        {
+            m_activeCart.SetSpeed(m_savedCartSpeed);
+            return;
+        }
+
+        m_stealthStop?.Move();
+        m_detectedStop?.Move();
+    }
+
+    private void NotifyEncounterCompleted()
+    {
+        StartCompletionFogTransition();
+        m_onEncounterCompleted?.Invoke();
+    }
+
+    private void StartCompletionFogTransition()
+    {
+        if (m_completionFogSetter == null || m_fogTransitionStartedFlag)
+        {
+            return;
+        }
+
+        m_fogTransitionStartedFlag = true;
+
+        if (m_fogTransitionDuration <= 0f)
+        {
+            m_completionFogSetter.SetDensity(null, 1f);
+            return;
+        }
+
+        StopCompletionFogTransition();
+        m_fogTransitionCoroutine = StartCoroutine(TransitionCompletionFogRoutine());
+    }
+
+    private void StopCompletionFogTransition()
+    {
+        if (m_fogTransitionCoroutine != null)
+        {
+            StopCoroutine(m_fogTransitionCoroutine);
+            m_fogTransitionCoroutine = null;
+        }
+    }
+
+    private IEnumerator TransitionCompletionFogRoutine()
+    {
+        float duration = Mathf.Max(0.0001f, m_fogTransitionDuration);
+        float elapsed = 0f;
+
+        if (m_completionFogSetter != null)
+        {
+            m_completionFogSetter.SetDensity(null, 0f);
+        }
+
+        while (elapsed < duration)
+        {
+            yield return null;
+            if (m_completionFogSetter == null)
+            {
+                m_fogTransitionCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float rate = Mathf.Clamp01(elapsed / duration);
+            m_completionFogSetter.SetDensity(null, rate);
+        }
+
+        if (m_completionFogSetter != null)
+        {
+            m_completionFogSetter.SetDensity(null, 1f);
+        }
+
+        m_fogTransitionCoroutine = null;
+    }
+
+    private void ShowSoftEdgeVignette()
+    {
+        if (m_softEdgeVignetteShowingFlag || m_softEdgeVignetteShader == null)
+        {
+            return;
+        }
+
+        if (m_softEdgeVignette == null)
+        {
+            Camera mainCamera = Camera.main;
+            if (mainCamera == null)
+            {
+                return;
+            }
+
+            GameObject canvasObject = new GameObject("Conductor stealth aim vignette", typeof(RectTransform), typeof(Canvas));
+            canvasObject.transform.SetParent(transform, false);
+            m_softEdgeVignette = canvasObject.AddComponent<SoftEdgePulse>();
+            m_softEdgeVignette.Configure(mainCamera, m_softEdgeVignetteShader);
+        }
+
+        m_softEdgeVignetteShowingFlag = true;
+        m_softEdgeVignette.Play();
+    }
+
+    private void HideSoftEdgeVignette()
+    {
+        m_softEdgeVignetteShowingFlag = false;
+
+        if (m_softEdgeVignette != null)
+        {
+            m_softEdgeVignette.Clear();
         }
     }
 }

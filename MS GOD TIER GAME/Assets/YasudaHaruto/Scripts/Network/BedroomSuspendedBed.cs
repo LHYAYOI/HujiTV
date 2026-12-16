@@ -18,6 +18,9 @@ namespace YasudaHaruto
         [SerializeField] private GameObject m_dust;
         [SerializeField, Min(.1f)] private float m_height = 3.2f;
         [SerializeField, Range(0f, 2f)] private float m_impactStrength = 1f;
+        [Header("SE 設定")]
+        [SerializeField] private string m_pictureMagicSeId = "PictureMagic_SE";
+        [SerializeField] private string m_bedLiftSeId = "Bed_SE";
         private CinemachineBrain m_brain;
         private float m_impactStart;
         private bool m_started;
@@ -83,9 +86,11 @@ namespace YasudaHaruto
             m_clearance.WatchPass(m_bedExit);
             yield return new WaitForSeconds(.85f);
             m_portraitAura.Show();
+            PlaySeIfConfigured(m_pictureMagicSeId, m_portrait != null ? m_portrait.position : transform.position);
             yield return new WaitForSeconds(.82f);
             m_aura.Show();
             yield return new WaitForSeconds(.65f);
+            PlaySeIfConfigured(m_bedLiftSeId, m_bed != null ? m_bed.position : transform.position);
             for (float t = 0; t < 1.15f; t += Time.deltaTime)
             {
                 m_bed.position = Vector3.Lerp(floor, top, Mathf.SmoothStep(0, 1, t / 1.15f));
@@ -150,6 +155,16 @@ namespace YasudaHaruto
                     : Vector3.Lerp(rear, front, (u - .4f) / .6f);
                 yield return null;
             }
+        }
+
+        private static void PlaySeIfConfigured(string seId, Vector3 position)
+        {
+            if (string.IsNullOrEmpty(seId) || AudioManager.Instance == null)
+            {
+                return;
+            }
+
+            AudioManager.Instance.PlaySE(seId, position);
         }
     }
 }

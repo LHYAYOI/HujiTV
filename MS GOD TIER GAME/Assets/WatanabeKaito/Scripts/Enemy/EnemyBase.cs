@@ -1,21 +1,21 @@
 //-----------------------------------------------
 // EnemyBase.cs
-// §ì“úF2026/09/30
-// §ìÒF“n•ÓŠJ“l
-// ŠT—vFƒGƒlƒ~[‚ÌŠî’êƒNƒ‰ƒX
+// åˆ¶ä½œæ—¥ï¼š2026/09/30
+// åˆ¶ä½œè€…ï¼šæ¸¡è¾ºé–‹æ–—
+// æ¦‚è¦ï¼šã‚¨ãƒãƒŸãƒ¼ã®åŸºåº•ã‚¯ãƒ©ã‚¹
 //-----------------------------------------------
 using UnityEngine;
 
 public abstract class EnemyBase : MonoBehaviour
 {
-    [Header("ƒGƒlƒ~[ƒf[ƒ^")]
+    [Header("ã‚¨ãƒãƒŸãƒ¼ãƒ‡ãƒ¼ã‚¿")]
     [SerializeField] protected EnemyData m_enemyData;
 
-    protected int m_currentHealth;  // Œ»İ‚Ì‘Ì—Í
+    protected int m_currentHealth;  // ç¾åœ¨ã®ä½“åŠ›
 
-    protected Transform m_playerPosition; // ƒvƒŒƒCƒ„[‚ÌˆÊ’u
+    protected Transform m_playerPosition; // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ä½ç½®
 
-    protected ActiveEnemyManager m_activeEnemyManager; // ƒAƒNƒeƒBƒu‚ÈƒGƒlƒ~[‚ğŠÇ—‚·‚éƒ}ƒl[ƒWƒƒ[
+    protected ActiveEnemyManager m_activeEnemyManager; // ã‚¢ã‚¯ãƒ†ã‚£ãƒ–ãªã‚¨ãƒãƒŸãƒ¼ã‚’ç®¡ç†ã™ã‚‹ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼
 
     protected virtual void Awake()
     {
@@ -25,30 +25,47 @@ public abstract class EnemyBase : MonoBehaviour
         }
     }
 
-    // ƒXƒ|ƒi[‚©‚ç‚ÌŒÄ‚Ño‚µ—p‰Šú‰»ŠÖ”
+    // ã‚¹ãƒãƒŠãƒ¼ã‹ã‚‰ã®å‘¼ã³å‡ºã—ç”¨åˆæœŸåŒ–é–¢æ•°
     public abstract void Initialize();
 
-    // ƒoƒgƒ‹ŠJn‚Ìˆ—‚ğs‚¤ŠÖ”
+    // ãƒãƒˆãƒ«é–‹å§‹æ™‚ã®å‡¦ç†ã‚’è¡Œã†é–¢æ•°
     public abstract void BattleStart();
 
-    // ƒoƒgƒ‹I—¹‚Ìˆ—‚ğs‚¤ŠÖ”
+    // ãƒãƒˆãƒ«çµ‚äº†æ™‚ã®å‡¦ç†ã‚’è¡Œã†é–¢æ•°
     public abstract void BattleEnd();
 
-    // ƒGƒlƒ~[ƒf[ƒ^‚ğæ“¾‚·‚éŠÖ”
+    // ã‚¨ãƒãƒŸãƒ¼ãƒ‡ãƒ¼ã‚¿ã‚’å–å¾—ã™ã‚‹é–¢æ•°
     public EnemyData GetEnemyData()
     {
         return m_enemyData;
     }
 
-    // ƒvƒŒƒCƒ„[‚ÌˆÊ’u‚ğİ’è‚·‚éŠÖ”
+    // ãƒ—ãƒ¬ã‚¤ãƒ¤ãƒ¼ã®ä½ç½®ã‚’è¨­å®šã™ã‚‹é–¢æ•°
     public void SetPlayerPosition(Transform playerTransform)
     {
         m_playerPosition = playerTransform;
     }
 
-    // ƒXƒ|[ƒ“ƒ}ƒl[ƒWƒƒ[‚ÌQÆ‚ğİ’è‚·‚éŠÖ”
+    // ã‚¹ãƒãƒ¼ãƒ³ãƒãƒãƒ¼ã‚¸ãƒ£ãƒ¼ã®å‚ç…§ã‚’è¨­å®šã™ã‚‹é–¢æ•°
     public void SetActiveEnemyManager(ActiveEnemyManager activeEnemyManager)
     {
         m_activeEnemyManager = activeEnemyManager;
+    }
+
+    // æ’ƒç ´æ™‚ã®ã‚»ãƒªãƒ•å†ç”Ÿã‚’ãƒªã‚¯ã‚¨ã‚¹ãƒˆã™ã‚‹é–¢æ•°
+    protected void PlayDeathText(Vector3 offset)
+    {
+        PlayDeathTextAt(transform.position + offset);
+    }
+
+    // æŒ‡å®šãƒ¯ãƒ¼ãƒ«ãƒ‰åº§æ¨™ã¸æ’ƒç ´æ™‚ã®ã‚»ãƒªãƒ•å†ç”Ÿã‚’ãƒªã‚¯ã‚¨ã‚¹ãƒˆã™ã‚‹é–¢æ•°
+    protected void PlayDeathTextAt(Vector3 worldPosition)
+    {
+        if (m_enemyData == null || m_enemyData.m_deathText == null)
+        {
+            return;
+        }
+
+        EnemyDeathTextHub.RequestPlayText(worldPosition, m_enemyData.m_deathText);
     }
 }

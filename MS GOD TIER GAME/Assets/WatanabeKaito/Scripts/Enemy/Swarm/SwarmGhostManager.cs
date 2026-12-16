@@ -104,6 +104,15 @@ public class SwarmGhostManager : EnemyBase
     [SerializeField] private float m_disperseUpMax = 4.5f;
     [SerializeField] private float m_battleFinishDelayOnDisperse = 1.8f;
 
+    [Header("撃破・退散時セリフ設定")]
+    [SerializeField] private Vector3 m_deathTextOffset = new Vector3(0f, 1.0f, 0f);
+
+    [Header("突撃 SE 設定")]
+    [Tooltip("群れオバケの突撃開始時に再生する SE ID")]
+    [SerializeField] private string m_chargeSeId = "GhostCharge_SE";
+    [Tooltip("突撃開始から SE 再生までの遅延（秒）")]
+    [SerializeField, Min(0f)] private float m_chargeSeDelay = 0f;
+
 
     private List<SwarmGhost> m_activeSwarmGhostList = new List<SwarmGhost>(); // 現在出現している群れお化け
 
@@ -148,6 +157,8 @@ public class SwarmGhostManager : EnemyBase
     private float m_lastEmergeParticleTime = -10f; // 湧き煙パーティクルの間引きタイマー
 
     private float m_directEmergeAccumulator = 0f; // 直接移動割合の均等振り分け累積値
+
+    private bool m_hasPlayedDeathTextFlag = false; // 撃破・退散時セリフの重複表示防止フラグ
 
     private void Start()
     {
@@ -1036,6 +1047,8 @@ public class SwarmGhostManager : EnemyBase
             };
 
             // 残存定位置オバケがいれば通常突撃
+            PlayChargeSe(convergeCenter);
+
             float minDelay = Mathf.Max(0f, m_timeoutChargeMinDelay);
             float maxDelay = Mathf.Max(minDelay, m_timeoutChargeMaxDelay);
             for (int i = 0; i < residentChargers.Count; i++)
@@ -1223,6 +1236,11 @@ public class SwarmGhostManager : EnemyBase
         float minDelay = Mathf.Max(0f, m_timeoutChargeMinDelay);
         float maxDelay = Mathf.Max(minDelay, m_timeoutChargeMaxDelay);
 
+        if (chargers.Count > 0)
+        {
+            PlayChargeSe(transform.position);
+        }
+
         for (int i = 0; i < chargers.Count; i++)
         {
             SwarmGhost ghost = chargers[i];
@@ -1328,13 +1346,28 @@ public class SwarmGhostManager : EnemyBase
     // 全ての群れお化けを突撃させる
     private void AttackAllSwarmGhosts()
     {
+        bool launchedAnyFlag = false;
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {
             SwarmGhost swarmGhost = m_activeSwarmGhostList[i];
             if (swarmGhost != null && !swarmGhost.GetEmergeMoveFlag() && !swarmGhost.GetDisperseFlag())
             {
                 swarmGhost.StartCharge();
+                launchedAnyFlag = true;
             }
+        }
+
+        if (launchedAnyFlag)
+        {
+            PlayChargeSe(transform.position);
+        }
+    }
+
+    private void PlayChargeSe(Vector3 position)
+    {
+        if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_chargeSeId))
+        {
+            AudioManager.Instance.PlaySE(m_chargeSeId, position, m_chargeSeDelay);
         }
     }
 
@@ -1526,6 +1559,11 @@ public class SwarmGhostManager : EnemyBase
     // すべての群れお化けを削除する
     public void RemoveAllSwarmGhosts()
     {
+        if (m_activeSwarmGhostList.Count > 0)
+        {
+            PlaySwarmDeathTextOnce(m_activeSwarmGhostList);
+        }
+
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {
             SwarmGhost swarmGhost = m_activeSwarmGhostList[i];
@@ -1557,6 +1595,37 @@ public class SwarmGhostManager : EnemyBase
     public int GetResidentCount()
     {
         return m_activeSwarmGhostList.Count;
+    }
+
+    // 群れの中心位置へ撃破・退散時のセリフを 1 回だけ表示する
+    private void PlaySwarmDeathTextOnce(List<SwarmGhost> targetGhosts)
+    {
+        if (m_hasPlayedDeathTextFlag)
+        {
+            return;
+        }
+
+        Vector3 sumPosition = Vector3.zero;
+        int validCount = 0;
+        if (targetGhosts != null)
+        {
+            for (int i = 0; i < targetGhosts.Count; i++)
+            {
+                if (targetGhosts[i] != null)
+                {
+                    sumPosition += targetGhosts[i].transform.position;
+                    validCount++;
+                }
+            }
+        }
+
+        if (validCount == 0)
+        {
+            return;
+        }
+
+        m_hasPlayedDeathTextFlag = true;
+        PlayDeathTextAt((sumPosition / validCount) + m_deathTextOffset);
     }
 
     public void SetCurrentHealth(int health)
