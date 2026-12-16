@@ -102,7 +102,7 @@ namespace YasudaHaruto
                 new(.01f, PlatformHeight, -3f), new(.01f, PlatformHeight, -5f)
             };
             for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
-            m_observatory = gameObject.scene.path == RideSceneFlow.Game;
+            m_observatory = RideSceneFlow.UsesObservatory(gameObject.scene);
             PreparePlatformLights();
         }
 

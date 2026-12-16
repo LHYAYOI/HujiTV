@@ -15,7 +15,32 @@ namespace YasudaHaruto
         public const string Title = "Assets/YasudaHaruto/Scenes/Yasuda_Terminal.unity";
         public const string Game = "Assets/YasudaHaruto/Scenes/YasudaGameScene.unity";
         public const string Happyou = "Assets/Main/Main_Game_Scene_Happyou.unity";
-        public static bool IsPresentation(string path) => path == Happyou || path == Game;
+        // BookNetworkServer の Awake からも参照されるため、OnEnable 前でも判定できる設定値を使う。
+        private static RideCheckpoints s_checkpoints;
+
+        private static RideCheckpoints Checkpoints(Scene scene)
+        {
+            if (s_checkpoints && s_checkpoints.gameObject.scene == scene && s_checkpoints.enabled &&
+                s_checkpoints.gameObject.activeInHierarchy)
+                return s_checkpoints;
+            foreach (var entry in FindObjectsByType<RideCheckpoints>(FindObjectsSortMode.None))
+                if (entry.gameObject.scene == scene && entry.enabled && entry.gameObject.activeInHierarchy)
+                    return s_checkpoints = entry;
+            return null;
+        }
+
+        public static bool IsPresentation(Scene scene)
+        {
+            var entry = Checkpoints(scene);
+            return entry && entry.StartsAtTitle;
+        }
+
+        internal static bool UsesObservatory(Scene scene)
+        {
+            var entry = Checkpoints(scene);
+            return entry && entry.UseObservatoryPresentation;
+        }
+
         private const string Lobby = "Assets/YasudaHaruto/Scenes/BookServerLobby.unity";
         public static RideSceneFlow Instance { get; private set; }
         public RideStop? PendingStop { get; private set; }
@@ -34,7 +59,7 @@ namespace YasudaHaruto
 
         private static void OnLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (scene.path != Lobby && scene.path != Title && scene.path != Game && scene.path != Happyou) return;
+            if (scene.path != Lobby && scene.path != Title && !IsPresentation(scene)) return;
             if (Instance) return;
             Instance = new GameObject("上画面のシーン進行").AddComponent<RideSceneFlow>();
             DontDestroyOnLoad(Instance.gameObject);
@@ -57,8 +82,8 @@ namespace YasudaHaruto
 
         private void OnJump(InputAction.CallbackContext input)
         {
-            string scene = SceneManager.GetActiveScene().path;
-            if (scene != Title && scene != Game && scene != Lobby && scene != Happyou) return;
+            var scene = SceneManager.GetActiveScene();
+            if (scene.path != Title && scene.path != Lobby && !IsPresentation(scene)) return;
             if (input.control is KeyControl key)
                 Go(key.keyCode switch
                 {
@@ -72,20 +97,23 @@ namespace YasudaHaruto
         {
             if (m_loading) return;
             m_history.Clear();
-            string scene = SceneManager.GetActiveScene().path;
-            bool presentation = scene == Happyou || scene == Lobby;
-            if (IsPresentation(scene) && m_atTitle && stop <= RideStop.Bedroom)
+            var scene = SceneManager.GetActiveScene();
+            bool presentation = IsPresentation(scene);
+            if (presentation && m_atTitle && stop <= RideStop.Bedroom)
             {
                 if (stop == RideStop.Bedroom) Depart();
                 return;
             }
             m_atTitle = false;
             m_logoAlpha = 0;
-            StartsNewSession = stop == RideStop.Bedroom || (scene != Game && scene != Happyou);
+            StartsNewSession = stop == RideStop.Bedroom || !presentation;
             if (!StartsNewSession && stop > RideStop.Bedroom)
                 m_history.AddRange(EncounterDefeatRecord.DefeatOrder);
             PendingStop = stop == RideStop.Title ? null : stop;
-            StartCoroutine(Change(scene == Game ? Game : presentation ? Happyou : stop == RideStop.Title ? Title : Game));
+            // 単独のロビー・旧タイトルから入る場合だけ既定の行き先を使う。
+            string destination = presentation ? scene.path : scene.path == Lobby ? Happyou :
+                stop == RideStop.Title ? Title : Game;
+            StartCoroutine(Change(destination));
         }
 
         // Startの実行順をStageSplineと寝室の見回しの間に置いた受け側が一度だけ消費する。

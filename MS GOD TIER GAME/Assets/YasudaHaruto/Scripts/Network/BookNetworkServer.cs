@@ -167,8 +167,8 @@ public class BookNetworkServer : MonoBehaviour
         if (s_instance != null && s_instance != this)
             return;
         s_instance = this;
-        // Happyou 単独起動では BookSystem が子階層にある。通信本体だけを帰還後も維持する。
-        if (transform.parent && YasudaHaruto.RideSceneFlow.IsPresentation(gameObject.scene.path))
+        // タイトル付きのシーンでは BookSystem が子階層にある。通信本体だけを帰還後も維持する。
+        if (transform.parent && YasudaHaruto.RideSceneFlow.IsPresentation(gameObject.scene))
             transform.SetParent(null, true);
         DontDestroyOnLoad(gameObject);
     }
@@ -463,7 +463,7 @@ public class BookNetworkServer : MonoBehaviour
     public bool SendObstacle(PLAYER_SLOT playerSlot, byte obstacleId)
     {
         // 発表用の被弾は DamageTaken から一時的な墨だけを送る。常駐サーバーでも現在のシーンで判定する。
-        if (YasudaHaruto.RideSceneFlow.IsPresentation(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path))
+        if (YasudaHaruto.RideSceneFlow.IsPresentation(UnityEngine.SceneManagement.SceneManager.GetActiveScene()))
             return false;
         return (obstacleId == 1 || obstacleId == 2) && SendDirt(playerSlot, obstacleId);
     }

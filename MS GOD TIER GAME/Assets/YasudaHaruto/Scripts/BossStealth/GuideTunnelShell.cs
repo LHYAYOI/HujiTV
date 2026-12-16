@@ -18,7 +18,7 @@ namespace YasudaHaruto
             const int sides = 20;
             int rings = Mathf.Max(1, Mathf.CeilToInt(length * endT / 1.2f));
             // 20角形の出口とFBX側の開口は頂点配置が違う。内側から外側へ返して全周を重ねる。
-            bool joinStation = upperGate && gameObject.scene.path == RideSceneFlow.Game;
+            bool joinStation = upperGate && RideSceneFlow.UsesObservatory(gameObject.scene);
             int last = joinStation ? rings + 1 : rings;
             for (int i = 0; i <= last; i++)
             {
