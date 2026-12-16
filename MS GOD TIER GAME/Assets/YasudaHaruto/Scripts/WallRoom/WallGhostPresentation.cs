@@ -79,7 +79,12 @@ namespace YasudaHaruto.WallRoom
                     if (effect) effect.gameObject.SetActive(!useMesh);
         }
 
-        private void OnDestroy() => m_flow?.Release();
+        private Material m_cornerGlow;
+        private void OnDestroy()
+        {
+            m_flow?.Release();
+            if (m_cornerGlow) Destroy(m_cornerGlow);
+        }
 
         private void CreateWax()
         {
@@ -210,28 +215,48 @@ namespace YasudaHaruto.WallRoom
             Vector3 right = -m_wall.right;
             var lamp = new GameObject("曲がり角からの光").AddComponent<Light>();
             lamp.transform.SetParent(transform, false);
-            // 直線通路の奥に置き、手前の壁で光源を隠す。曲がり角には光の裾だけが届く。
-            lamp.transform.position = corner + right * 8.3f + Vector3.up * 3.6f;
-            lamp.transform.LookAt(corner + m_wall.forward * 1.6f - right * 1.2f);
+            // 右通路から交差部の床まで光の中心を届かせる。
+            lamp.transform.position = corner + right * 3.8f + Vector3.up * 2.8f;
+            lamp.transform.LookAt(corner + m_wall.forward * .85f + right * .4f);
             lamp.type = LightType.Spot;
-            lamp.color = new Color(1f, .8f, .52f);
-            lamp.range = 15f;
-            lamp.spotAngle = 46f;
-            lamp.innerSpotAngle = 18f;
+            lamp.color = new Color(1f, .90f, .72f);
+            lamp.intensity = 0f;
+            lamp.range = 6.8f;
+            lamp.spotAngle = 57f;
+            lamp.innerSpotAngle = 35f;
             var shaft = lamp.gameObject.AddComponent<LightShaftLab.LightShaftEmitter>();
             shaft.m_blockByWallsFlag = true;
             shaft.m_edgeSoftness = .9f;
 
-            // 発進に合わせて明るくし、カーブを曲がったら視界に光源が残らないよう消す。
+            // 停車中から明るくし、カーブを曲がったら視界に光源が残らないよう消す。
             var camera = Camera.main;
+            // 遠景の霧でも右の開口が読めるよう、壁の手前に奥行き判定付きの光を一枚だけ置く。
+            var shader = Resources.Load<Shader>("WallCornerLight");
+            if (shader)
+            {
+                m_cornerGlow = new Material(shader);
+                var spill = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                spill.name = "右通路の光";
+                var collider = spill.GetComponent<Collider>();
+                collider.enabled = false;
+                Destroy(collider);
+                spill.transform.SetPositionAndRotation(corner + right * .85f + Vector3.up * 2.45f,
+                    Quaternion.LookRotation(-m_wall.forward));
+                spill.transform.localScale = new Vector3(6f, 5f, 1f);
+                spill.GetComponent<Renderer>().sharedMaterial = m_cornerGlow;
+                spill.transform.SetParent(lamp.transform, true);
+            }
             float weight = 0f;
             while (camera && Vector3.Dot(camera.transform.position - corner, right) < 1.5f)
             {
                 // 光の中へ入る直前に霧の散乱だけを弱め、床と壁の照明は残す。
                 float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
-                shaft.m_scattering = Mathf.SmoothStep(.008f, .95f, Mathf.InverseLerp(2f, 10f, distance));
-                weight = Mathf.MoveTowards(weight, 1f, Time.deltaTime / .8f);
-                lamp.intensity = m_cornerLightIntensity * Mathf.SmoothStep(0f, 1f, weight);
+                shaft.m_scattering = Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
+                weight = Mathf.MoveTowards(weight, 1f, Time.deltaTime / .58f);
+                float brightness = Mathf.SmoothStep(0f, 1f, weight);
+                lamp.intensity = m_cornerLightIntensity * brightness;
+                if (m_cornerGlow) m_cornerGlow.SetFloat("_Strength", brightness * Mathf.SmoothStep(0f, 1.8f,
+                    Mathf.InverseLerp(4f, 20f, distance)));
                 yield return null;
             }
             while (weight > 0f)
@@ -241,6 +266,7 @@ namespace YasudaHaruto.WallRoom
                 yield return null;
             }
             Destroy(lamp.gameObject);
+            if (m_cornerGlow) Destroy(m_cornerGlow);
         }
 
         private void ShowStepDust()

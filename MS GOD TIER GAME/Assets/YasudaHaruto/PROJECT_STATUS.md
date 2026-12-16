@@ -1,5 +1,30 @@
 # Project Status
 
+- 2026-12-16　Happyou 中央扉は WallBranchRoom を0.67m下げ、専用メッシュ HappyouHallway / HappyouWallEntrance で床面をY=-1.64mに調整。Wagon route の先頭7ノットをローカルY=0.37に変更（レールに対して+18cm）、最終点は0.19を維持。検証コピーでF2入室から壁戦停車・照準表示まで確認（Logs/WallFloorRide）。撃破後の出口走行は未確認。
+
+- 2026-12-16　Happyouのシーン配置SplineContainerを48→44に整理。単独のSpline (2)、寝室Spline (1)、旧Sp_Bunki_Door2 (1)一式、SwarmGhostEventSplineの配置のみ削除。元Prefabは維持。Logs/SplineAudit/BeforeCleanup.unityに退避。Unityで再読込後、残存オブジェクトのMonoBehaviourからのシーン内参照2092件が一致（Logs/SplineAfter）。通し走行は未確認。F2はSp_Bunki_Door2→Room4_Odoriba/WallBranchRoom/Wagon route。壁側の固定物はStraight hallway、可動物はMoving wallの子へ。
+
+- 2026-12-16　タイトルロゴ onceuponaride.png は元画像とGUIDを維持し、縮小時の輪郭対策で圧縮なし・MipMap有効・Trilinearに変更。Logs/StationLogoTest のHappyouで同サイズ比較（2048×1584 DXT5 1段→RGBA32 12段）。同じ画像を参照するHamada_GameScene・BackUPにも取り込み設定が適用される。
+
+- 2026-12-16　Happyou の帰還トンネルに TerminalTrack と共通のレール・枕木を生成。上部ゲート経由のみ床の線を消し、床下げと足元灯（ゲート7m前から減光）を追加。Logs/ResultRailsLit でリザルトチャプターからタイトルまで乗車視点を確認。撃破演出を含む通しは未確認。
+
+- 2026-12-16　帰着時に左右の最後の支柱がアーチ内縁と干渉していたため、出発口を停車位置から10.5mへ移動。終点30mを維持、暗転開始は入口1m後（従来比+0.375秒）。Logs/StationPostで帰着時の支柱拡大と再出発時の通過を確認。
+
+- 2026-12-16　出発トンネルのアーチ外周2列の奥行きをホーム側1.45m・2.9mから奥側0.65m・1.5mへ変更。開口と内縁は維持。Logs/StationArchInsetで帰着・タイトル・再出発時の側壁とのつながりを乗車視点で確認。
+
+- 2026-12-16　Happyou の帰着後に背景が紫に明滅した原因は、HallwayLightingProfile の4秒の照明遷移中に実時間3秒で帰着画像を外していたため。Parkで同プロファイルを即時適用し、固定待機をIsBlending判定に変更。出発トンネルの入口リングからホームへ石積みと真鍮色の縁のアーチを延長。Logs/StationMood・StationArchでリザルトチャプターから再出発・寝室まで確認。タイトル待機中はHallwayVolumeが1で安定。ボスからの通しは未確認。
+
+- 2026-12-16　Happyou の帰着・タイトル・出発に共通の TerminalTrack.UseUpperGate でホーム灯3灯を4倍、出口側に暖色の補助灯を追加。出発トンネルの入口から1mで従来の照度に戻し、以降は従来の暗転を使用。Logs/StationBright で初回タイトル、リザルトチャプターからの到着と再読込、再出発、寝室まで乗車視点を確認。ボスからの通しは未確認。
+
+- 2026-12-16　Happyou の BedroomGhostConversation で、額縁から出る後半に2体が互いを向くよう変更。絵の中心から相手へ Partner Look Weight 0.22 で寄せ、乗客から奥へ向く方向から最大52度に制限。未設定シーンは0で従来通り。検証コピーで3キーから双方の台詞中に目が見えないことを乗車視点で確認（Logs/GhostPaintingLimit）。
+
+- 2026-12-16　Happyou の蜘蛛の巣7か所を撤去し、仮配置前とシーンのSHA256一致を確認。Corner・DoorのPrefabは薄いグレー系（不透明度40%）に調整。再配置と調整後の見た目確認は未実施。
+
+- 2026-12-16　Main_Game_Scene_Happyou の Hallway に HallSilk2〜7（SpiderWebCorner）を仮配置。分岐左の D3/Door に SpiderDoorSilk（SpiderWebDoor）を追加。開閉時は扉に追従。Unity 検証コピーで5・8・F3から乗車視点を録画（Logs/WebRideB）。
+
+- 2026-12-16　Main_Game_Scene_Happyou の上画面チャプターを進行順に変更。1 タイトル、2 寝室、3 「…話し声？」手前（寝室10m）、4 キャッチボール、5 廊下始点、6 廊下一斉出現の3m手前、7 指揮者、8 分岐、9 壁戦、0 壁復帰、マイナス リザルト。共通のRideSceneFlowとRideCheckpointsを使用。直接壁ルートへ入るときは他ルートの本棚等を非表示にする。壁が戻ってから右の開口部と床を照らし、0.85秒後に再発進。遠景用の光は近づくと消える。追加の壁はなし。検証コピーのInput Systemから3・5・6・9・0・マイナスで確認。Logs/ChapterOne、Logs/ChapterFinal。9のテストでは火のHitDataを5回送り、退場から右折を録画。音声と実機は未確認。
+- 2026-12-16　装飾用のPrefabs/SpiderWebCorner（左上原点）とSpiderWebDoor（中心原点）を追加。ローカルXY面の両面表示。SpiderWebMeshのInspectorでサイズ、中心の奥行き、糸の数・太さ・たるみ、欠け、乱れ、色を調整。検証コピーで両Prefabを生成・描画確認。配置先は未指定のためシーンへの固定配置なし。
+
 - 2026-12-15　廊下の HallWindowLightning に Flash Pulse カーブを追加。額縁と左壁で同じカーブを使い、短い予光（78%）→減光（2%）→約0.31秒で本発光（100%）→0.94秒で消灯。照射範囲と最大輝度は維持。Main_Game_Scene_Happyou の無音・通常速度の検証コピーで廊下入口から確認。Logs/HallDoubleFlash/finalHall/Hall.mp4 の約4秒、pulse.jpg に記録。
 
 - 2026-12-15　HallWindowLightning の左壁用ライトを額縁と同じ投影軸に合わせ、広角用Cookieで額縁左端まで光量を補正。絵の照射と窓桟の影は従来のまま。Main_Game_Scene_Happyou の無音検証コピーで廊下始点から通常速度で再生し、左壁と絵の間の暗い帯の解消、右への光漏れがないことを確認。Logs/HallBlend/finalHall/compare.jpg、Hall.mp4（約4秒で発光）。

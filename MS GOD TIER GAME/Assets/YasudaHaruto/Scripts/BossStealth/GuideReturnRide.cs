@@ -16,6 +16,7 @@ namespace YasudaHaruto
         private float m_cruiseSpeed;
         private float m_gateDistance = float.PositiveInfinity;
         private TerminalTrack m_platform;
+        private Light m_trackLight;
         private bool m_readyToPark;
         private bool m_leftStage;
         public bool HasArrived { get; private set; }
@@ -60,6 +61,18 @@ namespace YasudaHaruto
             cart.SetSpline(m_route, offset, false, !enteringFromWall);
             m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
             if (!enteringFromWall) cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
+            if (m_platform)
+            {
+                m_trackLight = new GameObject("帰還線の足元灯").AddComponent<Light>();
+                m_trackLight.transform.SetParent(m_route.transform, false);
+                m_trackLight.type = LightType.Spot;
+                m_trackLight.color = new Color(1f, .81f, .58f);
+                m_trackLight.range = 12f;
+                m_trackLight.spotAngle = 105f;
+                m_trackLight.innerSpotAngle = 62f;
+                m_trackLight.shadows = LightShadows.None;
+                m_trackLight.intensity = 0f;
+            }
             StartCoroutine(ShowResults(defeated));
         }
 
@@ -148,6 +161,21 @@ namespace YasudaHaruto
                 m_cart.transform.position = position;
             }
             if (HasArrived) return;
+            // 暗い谷間でも枕木が読めるように進行方向を照らし、ホーム灯の手前で消す。
+            if (m_trackLight && m_trackLight.enabled)
+            {
+                float t = Mathf.Clamp01(m_cart.SplineOffset / m_length);
+                Vector3 forward = m_route.EvaluateTangent(t);
+                if (forward.sqrMagnitude > .0001f)
+                {
+                    var frame = Quaternion.LookRotation(forward, Vector3.up);
+                    m_trackLight.transform.SetPositionAndRotation(m_cart.transform.position + frame * Vector3.up * 2.2f,
+                        frame * Quaternion.Euler(38f, 0f, 0f));
+                }
+                float distance = m_gateDistance - m_cart.SplineOffset;
+                m_trackLight.intensity = 12f * Mathf.SmoothStep(0f, 1f, distance / 7f);
+                if (distance <= 0f) m_trackLight.enabled = false;
+            }
             if (!m_bedroom && !m_leftStage && m_cart.SplineOffset > 9f)
             {
                 // 出口がトンネルの背後に隠れた時点で元の舞台を片づける。

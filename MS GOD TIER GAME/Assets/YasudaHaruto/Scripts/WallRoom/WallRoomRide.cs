@@ -52,6 +52,12 @@ namespace YasudaHaruto.WallRoom
             m_cart.SetSpeed(m_speed);
         }
 
+        internal void PlaceAtStop()
+        {
+            m_cart.SetSpline(m_route, m_stopDistance, false, true);
+            m_cart.SetSpeed(0f);
+        }
+
         public bool AtStop => m_cart.CurrentSpline == m_route && m_cart.SplineOffset >= m_stopDistance;
 
         public void StopAndLook(GameObject target)
