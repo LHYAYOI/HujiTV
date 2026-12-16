@@ -209,6 +209,16 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     [Header("重複発火防止")]
     [SerializeField] private bool m_triggerOnceFlag = true;
 
+    [Header("出現 SE 設定")]
+    [Tooltip("オバケ一斉出現時に再生する SE ID")]
+    [SerializeField] private string m_ghostSpawnSeId = "GhostSpawn_SE";
+    [Tooltip("出現 SE の再生回数")]
+    [SerializeField, Min(1)] private int m_ghostSpawnSePlayCount = 2;
+    [Tooltip("1 回目の出現 SE までの遅延時間（秒）")]
+    [SerializeField, Min(0f)] private float m_ghostSpawnSeFirstDelay = 0f;
+    [Tooltip("出現 SE を時間差再生する間隔（秒）")]
+    [SerializeField, Min(0f)] private float m_ghostSpawnSeInterval = 0.6f;
+
     private readonly List<OyoguSwarmGhost> m_tempOyoguGhosts = new List<OyoguSwarmGhost>();
     private readonly List<Vector3> m_spawnedOyoguParticlePositions = new List<Vector3>();
     private readonly List<Bounds> m_tempSwarmVisibleBounds = new List<Bounds>();
@@ -218,6 +228,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     private Coroutine m_prewarmCoroutine;
     private Coroutine m_staggerRevealCoroutine;
     private Coroutine m_bgmPreviewDelayCoroutine;
+    private Coroutine m_ghostSpawnSeCoroutine;
     private ConductorGhostManager m_prewarmedConductorManager;
     private bool m_hasStartedPrewarmFlag = false;
     private bool m_hasTriggeredFlag = false;
@@ -260,6 +271,12 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         {
             StopCoroutine(m_bgmPreviewDelayCoroutine);
             m_bgmPreviewDelayCoroutine = null;
+        }
+
+        if (m_ghostSpawnSeCoroutine != null)
+        {
+            StopCoroutine(m_ghostSpawnSeCoroutine);
+            m_ghostSpawnSeCoroutine = null;
         }
 
         FinalizeAllPopInAnimations();
@@ -357,6 +374,9 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             m_hallwayBgmTrigger.TriggerBgm();
         }
 
+        // 2. オバケ出現 SE を時間差再生
+        StartGhostSpawnSeSequence();
+
         if (m_staggerSpawnInterval > 0f)
         {
             m_staggerRevealCoroutine = StartCoroutine(StaggeredRevealRoutine());
@@ -364,6 +384,45 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         }
 
         ExecuteImmediateSimultaneousSpawn();
+    }
+
+    private void StartGhostSpawnSeSequence()
+    {
+        if (string.IsNullOrEmpty(m_ghostSpawnSeId) || m_ghostSpawnSePlayCount <= 0)
+        {
+            return;
+        }
+
+        if (m_ghostSpawnSeCoroutine != null)
+        {
+            StopCoroutine(m_ghostSpawnSeCoroutine);
+            m_ghostSpawnSeCoroutine = null;
+        }
+
+        m_ghostSpawnSeCoroutine = StartCoroutine(GhostSpawnSeRoutine());
+    }
+
+    private IEnumerator GhostSpawnSeRoutine()
+    {
+        if (m_ghostSpawnSeFirstDelay > 0f)
+        {
+            yield return new WaitForSeconds(m_ghostSpawnSeFirstDelay);
+        }
+
+        for (int i = 0; i < m_ghostSpawnSePlayCount; i++)
+        {
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySE(m_ghostSpawnSeId, transform.position);
+            }
+
+            if (i < m_ghostSpawnSePlayCount - 1 && m_ghostSpawnSeInterval > 0f)
+            {
+                yield return new WaitForSeconds(m_ghostSpawnSeInterval);
+            }
+        }
+
+        m_ghostSpawnSeCoroutine = null;
     }
 
     private void ExecuteImmediateSimultaneousSpawn()

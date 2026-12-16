@@ -33,6 +33,13 @@ public class MiniGhostAttackState : MiniGhostState
     [Header("振り向きにかかる時間（秒）")]
     [SerializeField] private float m_turnDuration = 1f;
 
+    [Header("投擲 SE 設定")]
+    [Tooltip("ものを投げる時に鳴らす SE ID")]
+    [SerializeField] private string m_throwSeId = "GhostThrow_SE";
+
+    [Tooltip("弾生成の何秒前に投擲SEを先行再生するか（音声立ち上がり補正用）")]
+    [SerializeField, Min(0f)] private float m_throwSeLeadTime = 0.35f;
+
     private Animator m_animator;    // Animatorコンポーネント
     private Quaternion m_originalRotation;  // 元の向きを保持する変数
     private Coroutine m_attackCoroutine;    // 実行中の攻撃コルーチン
@@ -120,7 +127,7 @@ public class MiniGhostAttackState : MiniGhostState
 
         if (firePoint != null && bulletPrefab != null)
         {
-            yield return new WaitForSeconds(bulletDelay);
+            yield return WaitBulletDelayWithThrowSe(bulletDelay, firePoint);
             if (m_owner == null || m_owner.GetIsDying())
             {
                 m_attackCoroutine = null;
@@ -202,7 +209,7 @@ public class MiniGhostAttackState : MiniGhostState
 
         if (isKick)
         {
-            yield return new WaitForSeconds(m_kickBulletDelay);
+            yield return WaitBulletDelayWithThrowSe(m_kickBulletDelay, firePoint);
             if (m_owner.GetIsDying())
             {
                 yield break;
@@ -215,7 +222,7 @@ public class MiniGhostAttackState : MiniGhostState
         else
         {
             // 投げでは指定時間待ってから弾を生成する。
-            yield return new WaitForSeconds(m_throwBulletDelay);
+            yield return WaitBulletDelayWithThrowSe(m_throwBulletDelay, firePoint);
             if (m_owner.GetIsDying())
             {
                 yield break;
@@ -266,6 +273,33 @@ public class MiniGhostAttackState : MiniGhostState
         if (m_owner != null && !m_owner.GetIsDying())
         {
             m_owner.ChangeState(MINI_GHOST_STATE_TYPE.MOVE);
+        }
+    }
+
+    // 弾発射待機中に投擲SEを先行再生し、残りの待機時間を消化する
+    private IEnumerator WaitBulletDelayWithThrowSe(float bulletDelay, Transform firePoint)
+    {
+        float leadTime = Mathf.Clamp(m_throwSeLeadTime, 0f, Mathf.Max(0f, bulletDelay));
+        float preSeWait = Mathf.Max(0f, bulletDelay - leadTime);
+        if (preSeWait > 0f)
+        {
+            yield return new WaitForSeconds(preSeWait);
+        }
+
+        if (m_owner == null || m_owner.GetIsDying())
+        {
+            yield break;
+        }
+
+        if (!string.IsNullOrEmpty(m_throwSeId) && AudioManager.Instance != null)
+        {
+            Vector3 sePos = firePoint != null ? firePoint.position : m_owner.transform.position;
+            AudioManager.Instance.PlaySE(m_throwSeId, sePos);
+        }
+
+        if (leadTime > 0f)
+        {
+            yield return new WaitForSeconds(leadTime);
         }
     }
 

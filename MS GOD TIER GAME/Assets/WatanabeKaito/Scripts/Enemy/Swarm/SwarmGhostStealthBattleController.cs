@@ -134,6 +134,12 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [Tooltip("突進攻撃完了待機の安全タイムアウト（秒）")]
     [SerializeField, Min(1f)] private float m_chargeSafetyTimeout = 14.0f;
 
+    [Header("突撃 SE 設定")]
+    [Tooltip("群れオバケの突撃開始時に再生する SE ID")]
+    [SerializeField] private string m_chargeSeId = "GhostCharge_SE";
+    [Tooltip("突撃開始から SE 再生までの遅延（秒）")]
+    [SerializeField, Min(0f)] private float m_chargeSeDelay = 0f;
+
     [Header("カメラ正面復帰設定")]
     [SerializeField] private bool m_returnToFpsCameraOnDefeatFlag = true;
     [SerializeField] private bool m_returnToFpsCameraAfterChargeFlag = true;
@@ -216,6 +222,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         }
 
         StopLookTargetMove();
+        m_stealthBattleController?.StopStealthWatchTick();
         m_hasRegisteredLookTargetFlag = false;
     }
 
@@ -632,6 +639,12 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             m_hasEnabledChandelierTargetFlag = true;
         }
 
+        bool initialHasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+        if (initialHasTimeLimitFlag)
+        {
+            m_stealthBattleController?.BeginStealthWatchTick();
+        }
+
         float battleElapsed = 0f;
         while (m_stateType == SWARM_STEALTH_STATE_TYPE.STEALTH_BATTLE)
         {
@@ -659,6 +672,11 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
                 HandleStealthTimeUp();
                 yield break;
             }
+
+            if (hasTimeLimitFlag)
+            {
+                m_stealthBattleController?.UpdateStealthWatchTick(battleElapsed, m_battleData.BattleTime, dt);
+            }
         }
     }
 
@@ -670,6 +688,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             return;
         }
 
+        m_stealthBattleController?.StopStealthWatchTick();
         m_stateType = SWARM_STEALTH_STATE_TYPE.CHANDELIER_FALLING;
 
         if (m_chandelierTargetable != null)
@@ -735,6 +754,8 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
     private void CompleteByChandelierImmediate()
     {
+        m_stealthBattleController?.StopStealthWatchTick();
+
         if (m_chandelierTargetable != null)
         {
             m_chandelierTargetable.SetTargetable(false);
@@ -762,6 +783,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null)
         {
+            m_stealthBattleController.PlayStealthTimeUpSe();
             m_stealthBattleController.EndStealthPresentation();
         }
 
@@ -861,6 +883,12 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         // 各個体は振り向き完了後に微小なランダム揺らぎで順に突撃する
         int remainingCount = chargers.Count;
+        if (remainingCount > 0 && AudioManager.Instance != null && !string.IsNullOrEmpty(m_chargeSeId))
+        {
+            Vector3 chargeOrigin = m_swarmCenterAnchor != null ? m_swarmCenterAnchor.position : transform.position;
+            AudioManager.Instance.PlaySE(m_chargeSeId, chargeOrigin, m_chargeSeDelay);
+        }
+
         float maxPostTurnDelay = m_chargeMinDelay + m_chargeRandomDelayJitter;
         for (int i = 0; i < chargers.Count; i++)
         {

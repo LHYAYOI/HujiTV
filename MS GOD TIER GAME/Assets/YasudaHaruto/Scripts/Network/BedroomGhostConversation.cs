@@ -18,6 +18,9 @@ namespace YasudaHaruto
         [SerializeField] private string m_secondLine = "もうにどと家にはかえれないぞ～～～";
         [SerializeField, Tooltip("絵の中心を見る向きから、会話相手へ振り向く割合。0で元の額縁向き。")]
         [Range(0f, 1f)] private float m_partnerLookWeight = 0f;
+        [Header("SE 設定")]
+        [SerializeField] private string m_emergeSeId = "GhostPicture_SE";
+        [SerializeField] private string m_talkSeId = "GhostTalk_SE";
         private MiniGhostEnemy m_first, m_second;
         private Vector3 m_waitPosition, m_fullScale;
         private bool m_played;
@@ -113,6 +116,7 @@ namespace YasudaHaruto
             }
             ghost.position = start;
             var fx = SpawnPassEffect(contact, normal);
+            PlaySeIfConfigured(m_emergeSeId, contact);
             fx.transform.localScale *= 1.25f;
             var particles = fx.GetComponentsInChildren<ParticleSystem>();
             ParticleSystem ripple = null;
@@ -195,15 +199,27 @@ namespace YasudaHaruto
             Destroy(fx, 4f);
 
             if (actor) actor.ChangeState("Talk");
+            PlaySeIfConfigured(m_talkSeId, m_first.transform.position);
             yield return m_caption.Reveal(m_first.transform, m_firstLine);
             yield return new WaitForSeconds(1.1f);
 
             // 最後の文字を読める間を置き、照準と戦闘時計を一緒に解禁する。
+            PlaySeIfConfigured(m_talkSeId, m_second.transform.position);
             yield return m_caption.Reveal(m_second.transform, m_secondLine);
             yield return new WaitForSeconds(m_targetPauseSeconds);
             m_caption.Hide();
             if (actor) actor.ChangeState("Idle");
             m_battle.OnStealthStopReached(hit);
+        }
+
+        private static void PlaySeIfConfigured(string seId, Vector3 position)
+        {
+            if (string.IsNullOrEmpty(seId) || AudioManager.Instance == null)
+            {
+                return;
+            }
+
+            AudioManager.Instance.PlaySE(seId, position);
         }
 
 

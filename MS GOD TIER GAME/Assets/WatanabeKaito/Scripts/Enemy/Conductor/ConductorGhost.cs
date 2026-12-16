@@ -1411,7 +1411,7 @@ public class ConductorGhost : MonoBehaviour
     {
         if (m_maestroWonderEffect != null)
         {
-            m_maestroWonderEffect.PlayDetectedAlerts();
+            m_maestroWonderEffect.PlayDetectedAlerts(false);
         }
     }
 

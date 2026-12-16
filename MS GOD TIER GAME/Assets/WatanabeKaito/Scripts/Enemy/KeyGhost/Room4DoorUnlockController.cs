@@ -41,6 +41,10 @@ public class Room4DoorUnlockController : MonoBehaviour
     [SerializeField, Min(0f)] private float m_viewSlowRestoreDuration = 0.8f;
     [SerializeField] private bool m_skipViewSlowWhenUnlockedFlag = true;
 
+    [Header("SE")]
+    [SerializeField] private string m_doorCreakSeId = "DoorCreakBig_SE";
+    [SerializeField, Min(0f)] private float m_doorCreakSeDelay = 0f;
+
     private Vector3 m_closedLocalPosition;
     private Quaternion m_closedLocalRotation;
     private Vector3 m_hingeLocalPosition;
@@ -406,6 +410,11 @@ public class Room4DoorUnlockController : MonoBehaviour
         }
 
         m_doorOpenStartedFlag = true;
+
+        if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_doorCreakSeId))
+        {
+            AudioManager.Instance.PlaySE(m_doorCreakSeId, GetDoorWorldCenter(), m_doorCreakSeDelay);
+        }
 
         if (m_openCoroutine != null)
         {

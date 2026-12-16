@@ -4,15 +4,19 @@ using UnityEngine.Events;
 
 public class ChestDrawer : MonoBehaviour
 {
-    [Header("ˆø‚«o‚µ‚ÌˆÚ“®æ‚Ìƒ[ƒJƒ‹ˆÊ’u")]
+    [Header("å¼•ãå‡ºã—ã®ç§»å‹•å…ˆã®ãƒ­ãƒ¼ã‚«ãƒ«ä½ç½®")]
     [SerializeField] private Vector3 m_targetPosition;
 
-    [Header("ˆø‚«o‚µ‚ÌˆÚ“®ŠÔ")]
+    [Header("å¼•ãå‡ºã—ã®ç§»å‹•æ™‚é–“")]
     [SerializeField] private float m_moveDuration = 1.0f;
+
+    [Header("SE")]
+    [SerializeField] private string m_closeSeId = "DrawerClose_SE";
+    [SerializeField, Min(0f)] private float m_closeSeDelay = 0f;
 
     private Vector3 m_initialPosition;
     
-    private Coroutine m_moveCoroutine; // ˆÚ“®—pƒRƒ‹[ƒ`ƒ“
+    private Coroutine m_moveCoroutine; // ç§»å‹•ç”¨ã‚³ãƒ«ãƒ¼ãƒãƒ³
 
 
 
@@ -26,29 +30,34 @@ public class ChestDrawer : MonoBehaviour
     {
     }
 
-    // ˆø‚«o‚µ‚ğŠJ‚¯‚é
+    // å¼•ãå‡ºã—ã‚’é–‹ã‘ã‚‹
     public void OpenDrawer()
     {
         StartDrawerMove(m_targetPosition, true);
     }
 
-    // ˆø‚«o‚µ‚ğ•Â‚ß‚é
+    // å¼•ãå‡ºã—ã‚’é–‰ã‚ã‚‹
     public void CloseDrawer()
     {
+        if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_closeSeId))
+        {
+            AudioManager.Instance.PlaySE(m_closeSeId, transform.position, m_closeSeDelay);
+        }
+
         StartDrawerMove(m_initialPosition, false);
     }
 
-    // ˆø‚«o‚µ‚ÌˆÚ“®‚ğŠJn‚·‚é
+    // å¼•ãå‡ºã—ã®ç§»å‹•ã‚’é–‹å§‹ã™ã‚‹
     private void StartDrawerMove(Vector3 targetPosition, bool isOpening)
     {
-        // ˆÚ“®’†‚È‚çŒ»İ‚ÌƒRƒ‹[ƒ`ƒ“‚ğ’â~‚·‚é
+        // ç§»å‹•ä¸­ãªã‚‰ç¾åœ¨ã®ã‚³ãƒ«ãƒ¼ãƒãƒ³ã‚’åœæ­¢ã™ã‚‹
         if (m_moveCoroutine != null)
         {
             StopCoroutine(m_moveCoroutine);
             m_moveCoroutine = null;
         }
 
-        // ˆÚ“®ŠÔ‚ª0ˆÈ‰º‚È‚ç‘¦À‚ÉˆÚ“®‚·‚é
+        // ç§»å‹•æ™‚é–“ãŒ0ä»¥ä¸‹ãªã‚‰å³åº§ã«ç§»å‹•ã™ã‚‹
         if (m_moveDuration <= 0f)
         {
             transform.localPosition = targetPosition;
@@ -58,10 +67,10 @@ public class ChestDrawer : MonoBehaviour
         m_moveCoroutine = StartCoroutine(MoveDrawerCoroutine(targetPosition, isOpening));
     }
 
-    // ƒC[ƒWƒ“ƒO‚ğg‚Á‚Äˆø‚«o‚µ‚ğˆÚ“®‚³‚¹‚é
+    // ã‚¤ãƒ¼ã‚¸ãƒ³ã‚°ã‚’ä½¿ã£ã¦å¼•ãå‡ºã—ã‚’ç§»å‹•ã•ã›ã‚‹
     private IEnumerator MoveDrawerCoroutine(Vector3 targetPosition, bool isOpening)
     {
-        // ˆÚ“®ŠJn“_‚ÌˆÊ’u
+        // ç§»å‹•é–‹å§‹æ™‚ç‚¹ã®ä½ç½®
         Vector3 startPosition = transform.localPosition;
 
         float elapsedTime = 0f;
@@ -91,19 +100,19 @@ public class ChestDrawer : MonoBehaviour
             yield return null;
         }
 
-        // ÅŒã‚É–Ú•WˆÊ’u‚Ö³Šm‚É‡‚í‚¹‚é
+        // æœ€å¾Œã«ç›®æ¨™ä½ç½®ã¸æ­£ç¢ºã«åˆã‚ã›ã‚‹
         transform.localPosition = targetPosition;
 
         m_moveCoroutine = null;
     }
 
-    // ƒRƒ‹[ƒ`ƒ“‚ªI‚í‚Á‚½‚©‚Ç‚¤‚©‚ğæ“¾‚·‚é
+    // ã‚³ãƒ«ãƒ¼ãƒãƒ³ãŒçµ‚ã‚ã£ãŸã‹ã©ã†ã‹ã‚’å–å¾—ã™ã‚‹
     public bool IsMoveCoroutineFinished()
     {
         return m_moveCoroutine == null;
     }
 
-    // ˆø‚«o‚µ‚ÌˆÚ“®æ‚Ìƒ[ƒJƒ‹ˆÊ’u‚ğæ“¾‚·‚é
+    // å¼•ãå‡ºã—ã®ç§»å‹•å…ˆã®ãƒ­ãƒ¼ã‚«ãƒ«ä½ç½®ã‚’å–å¾—ã™ã‚‹
     public Vector3 GetTargetPosition()
     {
         return m_targetPosition;
