@@ -2716,6 +2716,103 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
+--- !u!1001 &90963443
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 725372873}
+    m_Modifications:
+    - target: {fileID: 1439206559586973942, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_Name
+      value: "\u30C9\u30ED\u30C9\u30ED\u3067\u3080\u305B\u304B\u3048\u308B\u3088\u3046\u306A\u6E7F\u6C17\u306E\u90E8\u5C4B\uFF01"
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 34.738834
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -13.2801895
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 10.434544
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3072442260499904325, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_text
+      value: "\u30C9\u30ED\u30C9\u30ED\u3067\u3080\u305B\u304B\u3048\u308B\u3088\u3046\u306A\u6E7F\u6C17\u306E\u90E8\u5C4B\uFF01"
+      objectReference: {fileID: 0}
+    - target: {fileID: 3072442260499904325, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_fontColor.a
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3072442260499904325, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_fontColor32.rgba
+      value: 16777215
+      objectReference: {fileID: 0}
+    - target: {fileID: 4300642182497477462, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_gimmickPoint
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6299176909166933310, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_splineController
+      value: 
+      objectReference: {fileID: 725372875}
+    - target: {fileID: 7651754995526682316, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_gimmickPoint
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8695817418986660678, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_Name
+      value: ActivateStoryText
+      objectReference: {fileID: 0}
+    - target: {fileID: 8754593357299491844, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 48.64
+      objectReference: {fileID: 0}
+    - target: {fileID: 8754593357299491844, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: -9.49
+      objectReference: {fileID: 0}
+    - target: {fileID: 8754593357299491844, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 14.32
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
 --- !u!1 &91703923
 GameObject:
   m_ObjectHideFlags: 0
@@ -11213,6 +11310,9 @@ MonoBehaviour:
   m_catchBallHandBoneName: R_Hand_End
   m_catchBallHandLocalOffset: {x: 0, y: 0, z: 0}
   m_catchBallFallbackHandOffset: {x: 0, y: 0.85, z: 0}
+  m_catchBallThrowSeId: GhostCatchBallThrow_SE
+  m_catchBallCatchSeId: GhostCatch_SE
+  m_catchBallThrowSeLeadNormalizedTime: 0.12
   m_spawnConfigs: []
   m_stealthVignetteColor: {r: 0.239, g: 0.239, b: 0.239, a: 1}
   m_stealthVignetteWeight: 1
@@ -11242,6 +11342,11 @@ MonoBehaviour:
   m_onEncounterCompleted:
     m_PersistentCalls:
       m_Calls: []
+  m_watchTickSeId: Watch_SE
+  m_timeUpSeId: ClockTimeUp_SE
+  m_watchStartInterval: 1
+  m_watchEndInterval: 0.2
+  m_watchAccelerationPower: 1.8
 --- !u!4 &247496176
 Transform:
   m_ObjectHideFlags: 0
@@ -15557,6 +15662,8 @@ MonoBehaviour:
     m_frame: {fileID: 1565428697984331906}
   m_openMagic: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
   m_idlePulseStrength: 0.38
+  m_doorCreakSeId: DoorCreakBig_SE
+  m_doorCreakSeDelay: 0
 --- !u!4 &349777640 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1867198336154488999, guid: 266f0216aebc6ce4b97cc07a72b76fde, type: 3}
@@ -33688,6 +33795,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6676759671222037871, guid: 4b73c1c4c135a1e498b352eef83107de, type: 3}
   m_PrefabInstance: {fileID: 1540757970}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &640984016 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 2474039736431098066, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
+  m_PrefabInstance: {fileID: 90963443}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &642963896 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6405102415995222772, guid: c9dbe7326bc0c2541943003ceffa37d3, type: 3}
@@ -35972,6 +36084,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BookDrippingInk
   m_damageSource: {fileID: 701800004}
   m_damageInkSeconds: 5
+  m_paintSeId: GhostPaint_SE
+  m_paintSeDelay: 0.05
+  m_paintSeMinInterval: 0.08
 --- !u!114 &701800004 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
@@ -36810,6 +36925,9 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 2348403804031962764, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
+      insertIndex: 2
+      addedObject: {fileID: 640984016}
     - targetCorrespondingSourceObject: {fileID: 2348403804031962764, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2045287280}
@@ -38339,6 +38457,8 @@ MonoBehaviour:
   m_firstLine: "\u65B0\u5165\u308A\u304C\u6765\u305F\u3089\u3057\u3044\u305E\uFF01"
   m_secondLine: "\u3082\u3046\u306B\u3069\u3068\u5BB6\u306B\u306F\u304B\u3048\u308C\u306A\u3044\u305E\uFF5E\uFF5E\uFF5E"
   m_partnerLookWeight: 0
+  m_emergeSeId: GhostPicture_SE
+  m_talkSeId: GhostTalk_SE
 --- !u!1001 &771317837
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -41699,7 +41819,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 2019704239}
+      objectReference: {fileID: 111196646918546347}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -57849,6 +57969,8 @@ MonoBehaviour:
   m_chargeRandomDelayJitter: 0.08
   m_chargeDamage: 2
   m_chargeSafetyTimeout: 14
+  m_chargeSeId: GhostCharge_SE
+  m_chargeSeDelay: 0
   m_returnToFpsCameraOnDefeatFlag: 1
   m_returnToFpsCameraAfterChargeFlag: 1
   m_onDetectedByGhosts:
@@ -57895,6 +58017,9 @@ MonoBehaviour:
   m_catchBallHandBoneName: R_Hand_End
   m_catchBallHandLocalOffset: {x: 0, y: 0, z: 0}
   m_catchBallFallbackHandOffset: {x: 0, y: 0.85, z: 0}
+  m_catchBallThrowSeId: GhostCatchBallThrow_SE
+  m_catchBallCatchSeId: GhostCatch_SE
+  m_catchBallThrowSeLeadNormalizedTime: 0.12
   m_spawnConfigs: []
   m_stealthVignetteColor: {r: 0.23921569, g: 0.23921569, b: 0.23921569, a: 1}
   m_stealthVignetteWeight: 1
@@ -57924,6 +58049,11 @@ MonoBehaviour:
   m_onEncounterCompleted:
     m_PersistentCalls:
       m_Calls: []
+  m_watchTickSeId: Watch_SE
+  m_timeUpSeId: ClockTimeUp_SE
+  m_watchStartInterval: 1
+  m_watchEndInterval: 0.2
+  m_watchAccelerationPower: 1.8
 --- !u!114 &1232227331
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -57976,6 +58106,9 @@ MonoBehaviour:
   m_popOutDistance: 0.22
   m_holdDuration: 0.32
   m_fadeOutDuration: 0.15
+  m_playAlertSeFlag: 1
+  m_alertSeId: GhostSurprised_SE
+  m_alertSeMinInterval: 0.06
 --- !u!114 &1237998774 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 8379390189115042997, guid: 4487dfc90121ce04c8da989321422093, type: 3}
@@ -59346,21 +59479,9 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1722128856}
     m_Modifications:
-    - target: {fileID: 79999425887721019, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultColor.a
-      value: 0.55
-      objectReference: {fileID: 0}
     - target: {fileID: 1779794954151421193, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
       propertyPath: m_Name
       value: TargetLockUICanvas
-      objectReference: {fileID: 0}
-    - target: {fileID: 3243614378388835543, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultColor.a
-      value: 0.55
-      objectReference: {fileID: 0}
-    - target: {fileID: 3764981811928448408, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
-      propertyPath: m_defaultColor.a
-      value: 0.55
       objectReference: {fileID: 0}
     - target: {fileID: 4050885996209634149, guid: bb73fe1e7c44b8444bd4e3eac0b93414, type: 3}
       propertyPath: m_targetSelector
@@ -72727,6 +72848,9 @@ MonoBehaviour:
   m_catchBallHandBoneName: R_Hand_End
   m_catchBallHandLocalOffset: {x: 0, y: 0, z: 0}
   m_catchBallFallbackHandOffset: {x: 0, y: 0.85, z: 0}
+  m_catchBallThrowSeId: GhostCatchBallThrow_SE
+  m_catchBallCatchSeId: GhostCatch_SE
+  m_catchBallThrowSeLeadNormalizedTime: 0.12
   m_spawnConfigs:
   - m_spawnId: 0
     m_hoverAnchor: {fileID: 1569474911}
@@ -72782,6 +72906,11 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
+  m_watchTickSeId: Watch_SE
+  m_timeUpSeId: ClockTimeUp_SE
+  m_watchStartInterval: 1
+  m_watchEndInterval: 0.2
+  m_watchAccelerationPower: 1.8
 --- !u!1 &1514922748
 GameObject:
   m_ObjectHideFlags: 0
@@ -91476,6 +91605,9 @@ MonoBehaviour:
   m_catchBallHandBoneName: R_Hand_End
   m_catchBallHandLocalOffset: {x: 0, y: 0, z: 0}
   m_catchBallFallbackHandOffset: {x: 0, y: 0.85, z: 0}
+  m_catchBallThrowSeId: GhostCatchBallThrow_SE
+  m_catchBallCatchSeId: GhostCatch_SE
+  m_catchBallThrowSeLeadNormalizedTime: 0.12
   m_spawnConfigs:
   - m_spawnId: 1
     m_hoverAnchor: {fileID: 902035836}
@@ -91519,6 +91651,11 @@ MonoBehaviour:
   m_onEncounterCompleted:
     m_PersistentCalls:
       m_Calls: []
+  m_watchTickSeId: Watch_SE
+  m_timeUpSeId: ClockTimeUp_SE
+  m_watchStartInterval: 1
+  m_watchEndInterval: 0.2
+  m_watchAccelerationPower: 1.8
 --- !u!1 &2007782061
 GameObject:
   m_ObjectHideFlags: 0
@@ -92464,6 +92601,10 @@ MonoBehaviour:
   m_enableBgmPreviewOnEntryFlag: 0
   m_bgmPreviewDelayOnEntry: 2
   m_triggerOnceFlag: 1
+  m_ghostSpawnSeId: GhostSpawn_SE
+  m_ghostSpawnSePlayCount: 2
+  m_ghostSpawnSeFirstDelay: 0
+  m_ghostSpawnSeInterval: 0.6
 --- !u!114 &2030960043
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -96921,6 +97062,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  m_thunderSeId: Thunder_SE
+  m_thunderSeDelay: 0
 --- !u!114 &6220000101
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -97055,6 +97198,8 @@ MonoBehaviour:
   m_dust: {fileID: 1339595351419733339, guid: f0c647292a674ec4bb7f016601bf8540, type: 3}
   m_height: 3.2
   m_impactStrength: 1
+  m_pictureMagicSeId: PictureMagic_SE
+  m_bedLiftSeId: Bed_SE
 --- !u!1001 &16864298825007731
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -98895,12 +99040,16 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_useMouseDebug
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1715315696896216547, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_drawDebugReticle
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
+      propertyPath: magicDataLeft
+      value: 
+      objectReference: {fileID: 11400000, guid: fd84468c9ad10ad489611b6288bb8c24, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataRight
       value: 
@@ -98912,7 +99061,7 @@ PrefabInstance:
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataCenter
       value: 
-      objectReference: {fileID: 11400000, guid: 38cb0a8d56613874a99e28dc7e7bb5e4, type: 2}
+      objectReference: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_bookNetworkServer
       value: 

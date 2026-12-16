@@ -53,6 +53,16 @@ MonoBehaviour:
   m_hitEffect: {fileID: 888282901553999714, guid: 82c92fed81e14a1cad1e87d3755a054f, type: 3}
   m_kiranEffect: {fileID: 5259950150523390421, guid: e55087204f0b4daeb742597355c18b66, type: 3}
   m_moveSpeed: 3
+  m_acceleration: 8
+  m_distanceAccelerationRate: 1.2
+  m_maxMoveSpeed: 60
+  m_scaleUpStartRate: 0.4
+  m_scaleUpEndRate: 0.7
+  m_targetUIScaleMultiplier: 1
+  m_minFinalScale: 1
+  m_maxFinalScale: 5
+  m_glowExtraScaleMultiplier: 2
+  m_maxParticleSize: 5
   m_bezierControlPoints:
   - m_curveHeight: {x: 1, y: 2}
     m_curveWidth: {x: 1, y: 2}
@@ -60,6 +70,9 @@ MonoBehaviour:
     m_curveWidth: {x: -1, y: 1}
   - m_curveHeight: {x: 1, y: 2}
     m_curveWidth: {x: -1, y: -2}
+  m_hitGhostSeId: MagicDefeat_SE
+  m_hitFurnitureSeId: MagicHitFurniture_SE
+  m_doorOpenSeId: DoorOpen_SE
 --- !u!1 &1249662005817768199
 GameObject:
   m_ObjectHideFlags: 0

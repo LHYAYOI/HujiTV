@@ -381,6 +381,8 @@ MonoBehaviour:
   m_throwBulletDelay: 1.7
   m_postShootDelay: 2
   m_turnDuration: 1
+  m_throwSeId: GhostThrow_SE
+  m_throwSeLeadTime: 0.35
 --- !u!114 &1547004853171550175
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -427,6 +429,9 @@ MonoBehaviour:
   m_popOutDistance: 0.22
   m_holdDuration: 0.32
   m_fadeOutDuration: 0.15
+  m_playAlertSeFlag: 1
+  m_alertSeId: GhostSurprised_SE
+  m_alertSeMinInterval: 0.06
 --- !u!1 &1381394914545100765
 GameObject:
   m_ObjectHideFlags: 0
@@ -733,7 +738,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 0
-  m_targetUIScale: 1
+  m_targetUIScale: 1.2
 --- !u!23 &9136852837638487847
 MeshRenderer:
   m_ObjectHideFlags: 0
