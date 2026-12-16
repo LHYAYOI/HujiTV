@@ -9,6 +9,11 @@ namespace YasudaHaruto
     {
         [SerializeField] private PlayerController m_damageSource;
         [SerializeField, Min(.1f)] private float m_damageInkSeconds = 5f;
+        [Header("汚れ付着 SE 設定")]
+        [SerializeField] private string m_paintSeId = "GhostPaint_SE";
+        [SerializeField, Min(0f)] private float m_paintSeDelay = 0.05f;
+        [SerializeField, Min(0f)] private float m_paintSeMinInterval = 0.08f;
+        private static float g_lastPaintSeTime = -999f;
         private BookGameDragInput book;
         private BookNetworkClient client;
         private Canvas canvas;
@@ -73,6 +78,23 @@ namespace YasudaHaruto
             duration = Mathf.Max(.1f, seconds);
             UpdateInkMotion();
             canvas.enabled = true;
+            TryPlayPaintSe();
+        }
+
+        private void TryPlayPaintSe()
+        {
+            if (string.IsNullOrEmpty(m_paintSeId) || AudioManager.Instance == null)
+            {
+                return;
+            }
+
+            if (m_paintSeMinInterval > 0f && Time.unscaledTime - g_lastPaintSeTime < m_paintSeMinInterval)
+            {
+                return;
+            }
+
+            g_lastPaintSeTime = Time.unscaledTime;
+            AudioManager.Instance.PlaySE(m_paintSeId, transform.position, m_paintSeDelay);
         }
 
         private void AddPatch(ObstacleData art, int slot, int part)

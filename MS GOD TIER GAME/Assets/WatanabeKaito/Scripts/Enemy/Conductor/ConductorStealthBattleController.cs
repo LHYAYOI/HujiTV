@@ -143,6 +143,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         StopLookTargetMove();
         StopCompletionFogTransition();
         HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
         m_hasRegisteredLookTargetFlag = false;
     }
 
@@ -363,6 +364,12 @@ public class ConductorStealthBattleController : MonoBehaviour
         m_conductorManager.SetStealthTargetsEnabled(true);
         ShowSoftEdgeVignette();
 
+        bool initialHasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+        if (initialHasTimeLimitFlag)
+        {
+            m_stealthBattleController?.BeginStealthWatchTick();
+        }
+
         float battleElapsed = 0f;
         while (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE)
         {
@@ -389,15 +396,17 @@ public class ConductorStealthBattleController : MonoBehaviour
                 yield break;
             }
 
-            if (m_conductorManager.IsBothResolvedOrClosingFlag())
+            bool bothResolvedOrClosingFlag = m_conductorManager.IsBothResolvedOrClosingFlag();
+            if (bothResolvedOrClosingFlag)
             {
                 HideSoftEdgeVignette();
+                m_stealthBattleController?.StopStealthWatchTick();
             }
 
             bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
             if (hasTimeLimitFlag && battleElapsed >= m_battleData.BattleTime)
             {
-                if (m_conductorManager.IsBothResolvedOrClosingFlag())
+                if (bothResolvedOrClosingFlag)
                 {
                     if (m_stealthMovingActiveFlag)
                     {
@@ -409,6 +418,11 @@ public class ConductorStealthBattleController : MonoBehaviour
                 m_activeCoroutine = null;
                 HandleStealthTimeUp();
                 yield break;
+            }
+
+            if (hasTimeLimitFlag && !bothResolvedOrClosingFlag)
+            {
+                m_stealthBattleController?.UpdateStealthWatchTick(battleElapsed, m_battleData.BattleTime, dt);
             }
         }
     }
@@ -424,6 +438,7 @@ public class ConductorStealthBattleController : MonoBehaviour
         m_stealthMovingActiveFlag = false;
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.CLEARING;
         HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
 
         if (m_conductorManager != null)
         {
@@ -496,6 +511,7 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null)
         {
+            m_stealthBattleController.PlayStealthTimeUpSe();
             m_stealthBattleController.EndStealthPresentation();
         }
 
@@ -587,6 +603,7 @@ public class ConductorStealthBattleController : MonoBehaviour
     private void CompleteWithoutEnemy()
     {
         HideSoftEdgeVignette();
+        m_stealthBattleController?.StopStealthWatchTick();
 
         if (m_stealthBattleController != null)
         {

@@ -11,6 +11,9 @@ namespace YasudaHaruto
         [SerializeField] private DoorAutoOpen m_door;
         [SerializeField] private SplineController2 m_hallway;
         [SerializeField] private CartController m_cart;
+        [Header("SE")]
+        [SerializeField] private string m_doorCreakSeId = "DoorCreakBig_SE";
+        [SerializeField, Min(0f)] private float m_doorCreakSeDelay = 0f;
         private GimmickSplineStop m_stop;
         private TargetableObject m_target;
         private bool m_waiting;
@@ -80,7 +83,18 @@ namespace YasudaHaruto
                 return;
 
             m_target.SetTargetable(false);
+            var bullet = hit.GetHitObjectComponent<MagicBulletController>();
+            if (bullet != null)
+            {
+                var impact = new HitData();
+                impact.SetHitObject(gameObject);
+                bullet.HitProcess(impact);
+            }
             m_door.Open();
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_doorCreakSeId))
+            {
+                AudioManager.Instance.PlaySE(m_doorCreakSeId, m_door.transform.position, m_doorCreakSeDelay);
+            }
             m_door.enabled = true;
             m_stop.Move();
             m_cart.SetSpeed(0f);

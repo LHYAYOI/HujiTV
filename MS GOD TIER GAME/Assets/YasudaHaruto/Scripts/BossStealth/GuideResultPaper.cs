@@ -6,6 +6,9 @@ namespace YasudaHaruto
 {
     internal sealed class GuideResultPaper : MonoBehaviour
     {
+        [SerializeField] private string m_pageSeId = "Page_SE";
+        [SerializeField, Min(0f)] private float m_pageSeDelay = 0.16f;
+
         private Camera m_camera;
         private Transform m_cart;
         private RectTransform m_sheet;
@@ -117,6 +120,11 @@ namespace YasudaHaruto
         internal IEnumerator Reveal()
         {
             m_sheet.SetAsLastSibling();
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_pageSeId))
+            {
+                Vector3 sePosition = m_cart != null ? m_cart.position : transform.position;
+                AudioManager.Instance.PlaySE(m_pageSeId, sePosition, m_pageSeDelay);
+            }
             // Use the book acquisition shader on both halves of this spread.
             var settings = hatake.BookPageState.AcquireSettings.Default;
             var shader = Resources.Load<Shader>("BookPageOverlay");

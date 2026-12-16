@@ -78,6 +78,18 @@ public class DetectedAlertEffect : MonoBehaviour
     [Tooltip("スッと素早くフェードアウトする時間（秒）")]
     [SerializeField, Min(0.01f)] private float m_fadeOutDuration = 0.08f;
 
+    [Header("SE 設定")]
+    [Tooltip("びっくりマーク表示時に SE を鳴らすか")]
+    [SerializeField] private bool m_playAlertSeFlag = true;
+
+    [Tooltip("びっくりマーク表示時に鳴らす SE ID")]
+    [SerializeField] private string m_alertSeId = "GhostSurprised_SE";
+
+    [Tooltip("複数マーク同時表示時の多重爆音を防ぐ最小再生間隔（秒）")]
+    [SerializeField, Min(0f)] private float m_alertSeMinInterval = 0.06f;
+
+    private static float g_lastAlertSeTime = -999f;
+
     private readonly List<CachedSlotPose> m_cachedPoses = new List<CachedSlotPose>();
     private readonly List<Coroutine> m_activeCoroutines = new List<Coroutine>();
     private bool m_hasCachedPosesFlag = false;
@@ -111,6 +123,12 @@ public class DetectedAlertEffect : MonoBehaviour
     // 気づきイベントや各敵スクリプトから呼び出す（全スロットを設定タイミングで再生）
     public void PlayDetectedAlerts()
     {
+        PlayDetectedAlerts(m_playAlertSeFlag);
+    }
+
+    // SE 再生有無を指定して全スロットを再生する（はてなマーク等での SE 抑止用）
+    public void PlayDetectedAlerts(bool playSeFlag)
+    {
         if (!m_hasCachedPosesFlag)
         {
             CacheInitialSlotPoses();
@@ -142,7 +160,7 @@ public class DetectedAlertEffect : MonoBehaviour
                 : m_initialDelay + Mathf.Max(0f, pose.Slot.m_customDelaySeconds);
 
             m_runningMarkCount++;
-            Coroutine routine = StartCoroutine(PlaySingleAlertRoutine(pose, delay));
+            Coroutine routine = StartCoroutine(PlaySingleAlertRoutine(pose, delay, playSeFlag));
             m_activeCoroutines.Add(routine);
         }
     }
@@ -219,7 +237,7 @@ public class DetectedAlertEffect : MonoBehaviour
         }
 
         m_runningMarkCount++;
-        Coroutine routine = StartCoroutine(PlaySingleAlertRoutine(pose, 0f));
+        Coroutine routine = StartCoroutine(PlaySingleAlertRoutine(pose, 0f, m_playAlertSeFlag));
         m_activeCoroutines.Add(routine);
     }
 
@@ -327,7 +345,7 @@ public class DetectedAlertEffect : MonoBehaviour
         }
     }
 
-    private IEnumerator PlaySingleAlertRoutine(CachedSlotPose pose, float delaySeconds)
+    private IEnumerator PlaySingleAlertRoutine(CachedSlotPose pose, float delaySeconds, bool playSeFlag)
     {
         if (delaySeconds > 0f)
         {
@@ -361,6 +379,11 @@ public class DetectedAlertEffect : MonoBehaviour
         rect.anchoredPosition = pose.BaseAnchoredPosition;
         rect.localScale = new Vector3(0f, 0f, pose.BaseLocalScale.z);
         image.gameObject.SetActive(true);
+
+        if (playSeFlag)
+        {
+            TryPlayAlertSe(rect.position);
+        }
 
         // 1. 飛び出し（0% → 114%、外斜め上方向へ勢いよく飛び出す）
         float popElapsed = 0f;
@@ -446,5 +469,21 @@ public class DetectedAlertEffect : MonoBehaviour
 
         Transform camTransform = Camera.main.transform;
         m_alertCanvasTransform.rotation = Quaternion.LookRotation(camTransform.forward, camTransform.up);
+    }
+
+    private void TryPlayAlertSe(Vector3 worldPosition)
+    {
+        if (string.IsNullOrEmpty(m_alertSeId) || AudioManager.Instance == null)
+        {
+            return;
+        }
+
+        if (m_alertSeMinInterval > 0f && Time.unscaledTime - g_lastAlertSeTime < m_alertSeMinInterval)
+        {
+            return;
+        }
+
+        g_lastAlertSeTime = Time.unscaledTime;
+        AudioManager.Instance.PlaySE(m_alertSeId, worldPosition);
     }
 }

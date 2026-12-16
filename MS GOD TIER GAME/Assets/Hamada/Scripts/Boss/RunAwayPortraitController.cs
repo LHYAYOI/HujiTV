@@ -55,6 +55,7 @@ public class RunAwayPortraitController : MonoBehaviour
     [SerializeField] bool m_useScaleAnticipation = true;
     [SerializeField] bool m_deactivateOnTeleportEnd = true;
     [SerializeField] string m_teleportAnimatorTrigger = "";
+    [SerializeField] string m_teleportSeId = "PictureLost_SE";
     [SerializeField] UnityEvent m_onTeleportFinished;
 
     [Header("話してる（うなずき）設定")]
@@ -347,6 +348,10 @@ public class RunAwayPortraitController : MonoBehaviour
         m_hasTeleported = false;
 
         SpawnTeleportDustEffect();
+        if (!string.IsNullOrEmpty(m_teleportSeId) && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySE(m_teleportSeId, transform.position);
+        }
 
         if (gameObject.activeInHierarchy)
         {

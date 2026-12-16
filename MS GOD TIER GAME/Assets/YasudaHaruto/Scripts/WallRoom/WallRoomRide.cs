@@ -31,6 +31,15 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private SpriteRenderer m_exitBackdrop;
         [Tooltip("別区間の蛍光投影が壁オバケの手に重なる場合のみ指定。")]
         [SerializeField] private GameObject m_overlappingDecal;
+        [Header("SE")]
+        [SerializeField] private string m_candleRoomSeId = "CandleRoom_SE";
+        [SerializeField, Min(0f)] private float m_candleRoomFadeInSeconds = 0.6f;
+        [SerializeField, Min(0f)] private float m_candleRoomFadeOutSeconds = 0.8f;
+        [SerializeField] private string m_wallRumbleSeId = "WallRumble_SE";
+        [SerializeField, Min(0f)] private float m_wallRumbleFadeInSeconds = 0.35f;
+        [SerializeField, Min(0f)] private float m_wallRumbleFadeOutSeconds = 0.6f;
+        [Tooltip("地響きクリップのループ折り返し秒数（0以下でクリップ末尾まで再生）")]
+        [SerializeField, Min(0f)] private float m_wallRumbleLoopEndSeconds = 4.5f;
         private bool m_restoreDecal;
         private float m_exitDistance;
         private GuideReturnRide m_returnRide;
@@ -41,6 +50,13 @@ namespace YasudaHaruto.WallRoom
         private int m_advancesSinceZoom;
         private float m_closeWallFov;
         private CinemachineBasicMultiChannelPerlin m_wallNoise;
+        private AudioSource m_candleRoomAudioSource;
+        private SoundData m_candleRoomSoundData;
+        private float m_candleRoomFadeWeight;
+        private AudioSource m_wallRumbleAudioSource;
+        private SoundData m_wallRumbleSoundData;
+        private float m_wallRumbleFadeWeight;
+        private bool m_wallRumbleAudioActiveFlag;
 
         private void Start()
         {
@@ -82,6 +98,7 @@ namespace YasudaHaruto.WallRoom
 
         public void StartWallRumble()
         {
+            m_wallRumbleAudioActiveFlag = true;
             m_camera.SetRateOnTrolleyShake(1f);
             // Happyou のワゴン内 BattleCamera は通常の揺れがゼロ。
             // 壁戦だけ、倍率を掛ける前の Perlin の標準値を使う。
@@ -94,8 +111,25 @@ namespace YasudaHaruto.WallRoom
             noise.FrequencyGain = 1f;
         }
 
+        public void RestartWallRumbleAudio()
+        {
+            m_wallRumbleAudioActiveFlag = true;
+            if (m_wallRumbleAudioSource != null)
+            {
+                m_wallRumbleAudioSource.Stop();
+                m_wallRumbleAudioSource.time = 0f;
+                m_wallRumbleFadeWeight = 0f;
+            }
+        }
+
+        public void StopWallRumbleAudio()
+        {
+            m_wallRumbleAudioActiveFlag = false;
+        }
+
         private void StopWallRumble()
         {
+            m_wallRumbleAudioActiveFlag = false;
             if (!m_wallNoise) return;
             m_wallNoise.AmplitudeGain = 0f;
             m_wallNoise.FrequencyGain = 0f;
@@ -105,7 +139,13 @@ namespace YasudaHaruto.WallRoom
         private void OnDisable()
         {
             StopWallRumble();
+            StopAllLoopSeImmediate();
             RestoreDecal();
+        }
+
+        private void OnDestroy()
+        {
+            StopAllLoopSeImmediate();
         }
 
         private void RestoreDecal()
@@ -164,6 +204,37 @@ namespace YasudaHaruto.WallRoom
 
         private void Update()
         {
+            bool inWallRoomFlag = m_cart != null && m_route != null && m_cart.CurrentSpline == m_route;
+            UpdateLoopSeChannel(
+                inWallRoomFlag,
+                m_candleRoomSeId,
+                m_candleRoomFadeInSeconds,
+                m_candleRoomFadeOutSeconds,
+                ref m_candleRoomAudioSource,
+                ref m_candleRoomSoundData,
+                ref m_candleRoomFadeWeight,
+                Time.deltaTime);
+            UpdateLoopSeChannel(
+                inWallRoomFlag && m_wallRumbleAudioActiveFlag,
+                m_wallRumbleSeId,
+                m_wallRumbleFadeInSeconds,
+                m_wallRumbleFadeOutSeconds,
+                ref m_wallRumbleAudioSource,
+                ref m_wallRumbleSoundData,
+                ref m_wallRumbleFadeWeight,
+                Time.deltaTime);
+
+            if (inWallRoomFlag && m_wallRumbleAudioActiveFlag
+                && m_wallRumbleAudioSource != null && m_wallRumbleAudioSource.isPlaying
+                && m_wallRumbleLoopEndSeconds > 0f && m_wallRumbleAudioSource.clip != null)
+            {
+                float loopEnd = Mathf.Min(m_wallRumbleLoopEndSeconds, m_wallRumbleAudioSource.clip.length);
+                if (loopEnd > 0.1f && m_wallRumbleAudioSource.time >= loopEnd)
+                {
+                    m_wallRumbleAudioSource.time = 0f;
+                }
+            }
+
             if (!m_released || m_cart.CurrentSpline != m_route) return;
             if ((m_exitToResult || m_exitStairs) && m_cart.SplineOffset >= m_exitDistance - .03f)
             {
@@ -182,6 +253,107 @@ namespace YasudaHaruto.WallRoom
                 if (m_otherDoorLeaf)
                     m_otherDoorLeaf.localRotation = Quaternion.RotateTowards(m_otherDoorLeaf.localRotation,
                         m_otherClosedRotation * Quaternion.Euler(0f, -90f, 0f), 90f * Time.deltaTime);
+            }
+        }
+
+        private void UpdateLoopSeChannel(
+            bool shouldPlayFlag,
+            string seId,
+            float fadeInSeconds,
+            float fadeOutSeconds,
+            ref AudioSource audioSource,
+            ref SoundData cachedData,
+            ref float fadeWeight,
+            float deltaTime)
+        {
+            if (shouldPlayFlag)
+            {
+                if (!EnsureLoopSePrepared(seId, ref audioSource, ref cachedData))
+                {
+                    return;
+                }
+
+                fadeWeight = fadeInSeconds <= 0.0001f
+                    ? 1f
+                    : Mathf.MoveTowards(fadeWeight, 1f, deltaTime / fadeInSeconds);
+
+                if (!audioSource.isPlaying)
+                {
+                    audioSource.Play();
+                }
+
+                audioSource.volume = cachedData.m_volume * fadeWeight;
+            }
+            else if (audioSource != null && (audioSource.isPlaying || fadeWeight > 0f))
+            {
+                fadeWeight = fadeOutSeconds <= 0.0001f
+                    ? 0f
+                    : Mathf.MoveTowards(fadeWeight, 0f, deltaTime / fadeOutSeconds);
+
+                float baseVolume = cachedData != null ? cachedData.m_volume : 1f;
+                audioSource.volume = baseVolume * fadeWeight;
+
+                if (fadeWeight <= 0f && audioSource.isPlaying)
+                {
+                    audioSource.Stop();
+                }
+            }
+        }
+
+        private bool EnsureLoopSePrepared(string seId, ref AudioSource audioSource, ref SoundData cachedData)
+        {
+            if (audioSource != null && cachedData != null && audioSource.clip != null)
+            {
+                return true;
+            }
+
+            if (AudioManager.Instance == null || string.IsNullOrEmpty(seId))
+            {
+                return false;
+            }
+
+            if (!AudioManager.Instance.TryGetSeSoundData(seId, out SoundData data) || data == null)
+            {
+                return false;
+            }
+
+            AudioClip clip = data.GetClip();
+            if (clip == null)
+            {
+                return false;
+            }
+
+            if (audioSource == null)
+            {
+                audioSource = gameObject.AddComponent<AudioSource>();
+                audioSource.playOnAwake = false;
+            }
+
+            cachedData = data;
+            audioSource.clip = clip;
+            audioSource.loop = true;
+            audioSource.pitch = Mathf.Clamp(data.m_pitch, 0.1f, 3f);
+            audioSource.spatialBlend = data.m_spatialBlend;
+            audioSource.outputAudioMixerGroup = AudioManager.Instance.SeMixerGroup;
+            audioSource.volume = 0f;
+            return true;
+        }
+
+        private void StopAllLoopSeImmediate()
+        {
+            m_candleRoomFadeWeight = 0f;
+            if (m_candleRoomAudioSource != null && m_candleRoomAudioSource.isPlaying)
+            {
+                m_candleRoomAudioSource.Stop();
+                m_candleRoomAudioSource.volume = 0f;
+            }
+
+            m_wallRumbleFadeWeight = 0f;
+            m_wallRumbleAudioActiveFlag = false;
+            if (m_wallRumbleAudioSource != null && m_wallRumbleAudioSource.isPlaying)
+            {
+                m_wallRumbleAudioSource.Stop();
+                m_wallRumbleAudioSource.volume = 0f;
             }
         }
     }
