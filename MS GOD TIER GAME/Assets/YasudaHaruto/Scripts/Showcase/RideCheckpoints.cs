@@ -20,8 +20,13 @@ namespace YasudaHaruto
         [SerializeField] private PageRewardBattle m_maestroSpawn;
         [SerializeField] private WallRoomBranch m_doors;
 
+        [SerializeField, Range(0, .15f)] private float m_wagonLift;
+
         private void Awake()
         {
+            if (m_wagonLift > 0 && m_cart && m_cart.transform.Find("wagon") is Transform wagon)
+                wagon.localPosition += Vector3.up * m_wagonLift;
+
             // 途中開始時は AreaBgmTrigger.Start より先に寝室の自動再生を止める。
             var flow = RideSceneFlow.Instance;
             if (!m_titleLogo || !flow || !(flow.PendingStop >= RideStop.Hall)) return;
@@ -39,7 +44,7 @@ namespace YasudaHaruto
                 if (view)
                 {
                     var seat = view.gameObject.AddComponent<CinemachineCameraOffset>();
-                    seat.Offset = Vector3.up * .069f;
+                    seat.Offset = Vector3.up * (.069f + m_wagonLift * .5f);
                 }
             }
 

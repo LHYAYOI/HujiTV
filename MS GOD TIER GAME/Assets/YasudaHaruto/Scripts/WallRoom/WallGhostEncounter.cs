@@ -20,11 +20,6 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(.1f)] private float m_inkSeconds = 5f;
         [SerializeField] private BookDrippingInk m_screenInk;
         [SerializeField] private Color32 m_waxColor = new Color32(250, 226, 179, 255);
-        [Header("SE")]
-        [SerializeField] private string m_wallCloseSeId = "WallClose_SE";
-        [SerializeField, Min(0f)] private float m_wallCloseSeDelay = 0f;
-        [SerializeField] private string m_wallAttackSeId = "WallAttack_SE";
-        [SerializeField, Min(0f)] private float m_wallAttackSeDelay = 0f;
         private Phase m_phase;
         private int m_fireHits;
         private float Step { get; set; } = 2f - AdvanceStep;
@@ -40,6 +35,13 @@ namespace YasudaHaruto.WallRoom
         }
 
         private void Start() => m_wall.Place(Step);
+
+        private void LateUpdate()
+        {
+            if (gameObject.scene.path != RideSceneFlow.Game) return;
+            if (m_phase == Phase.FirstStep || m_phase == Phase.Defend || m_phase == Phase.Contact)
+                m_ride.UpdateApproachRumble(m_wall.ApproachShakeScale);
+        }
 
         private void Update()
         {
@@ -84,9 +86,8 @@ namespace YasudaHaruto.WallRoom
                     break;
                 case Phase.Contact:
                     if (m_wall.IsMoving) return;
-                    m_ride.StopWallRumbleAudio();
+                    if (gameObject.scene.path == RideSceneFlow.Game) m_ride.UpdateApproachRumble(1f);
                     m_wall.Attack();
-                    PlayWallAttackSe();
                     m_phase = Phase.Attack;
                     break;
                 case Phase.Attack:
@@ -105,7 +106,6 @@ namespace YasudaHaruto.WallRoom
                 case Phase.Retreat:
                     if (m_wall.IsMoving || m_timer > 0f) return;
                     m_wall.StopCeilingDust();
-                    m_ride.StopWallRumbleAudio();
                     m_wall.RevealCorner();
                     m_timer = .85f;
                     m_phase = Phase.Corner;
@@ -147,8 +147,8 @@ namespace YasudaHaruto.WallRoom
             {
                 m_wall.MoveTo(0);
                 m_wall.SetTarget(false);
-                m_ride.RestartWallRumbleAudio();
                 EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.WALL);
+                if (gameObject.scene.path == RideSceneFlow.Game) m_ride.UpdateApproachRumble(1f);
                 m_phase = Phase.Repelled;
                 m_timer = .35f;
             }
@@ -160,28 +160,12 @@ namespace YasudaHaruto.WallRoom
         {
             Step = Mathf.Min(AttackStep, Step + AdvanceStep);
             m_wall.MoveTo(Step);
-            PlayWallCloseSe();
-        }
-
-        private void PlayWallCloseSe()
-        {
-            if (AudioManager.Instance == null || string.IsNullOrEmpty(m_wallCloseSeId)) return;
-            Vector3 sePosition = m_wall != null && m_wall.LookPoint != null ? m_wall.LookPoint.transform.position : transform.position;
-            AudioManager.Instance.PlaySE(m_wallCloseSeId, sePosition, m_wallCloseSeDelay);
-        }
-
-        private void PlayWallAttackSe()
-        {
-            if (AudioManager.Instance == null || string.IsNullOrEmpty(m_wallAttackSeId)) return;
-            Vector3 sePosition = m_wall != null && m_wall.LookPoint != null ? m_wall.LookPoint.transform.position : transform.position;
-            AudioManager.Instance.PlaySE(m_wallAttackSeId, sePosition, m_wallAttackSeDelay);
         }
 
         private void BeginRetreat()
         {
             m_wall.SetTarget(false);
             m_wall.MoveTo(0);
-            m_ride.RestartWallRumbleAudio();
             m_phase = Phase.Retreat;
         }
     }
