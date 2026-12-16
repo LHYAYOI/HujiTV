@@ -16,6 +16,8 @@ namespace YasudaHaruto
         [SerializeField, Min(0f)] private float m_targetPauseSeconds = .8f;
         [SerializeField] private string m_firstLine = "新入りが来たらしいぞ！";
         [SerializeField] private string m_secondLine = "もうにどと家にはかえれないぞ～～～";
+        [SerializeField, Tooltip("絵の中心を見る向きから、会話相手へ振り向く割合。0で元の額縁向き。")]
+        [Range(0f, 1f)] private float m_partnerLookWeight = 0f;
         private MiniGhostEnemy m_first, m_second;
         private Vector3 m_waitPosition, m_fullScale;
         private bool m_played;
@@ -146,6 +148,14 @@ namespace YasudaHaruto
             passage.Play(true);
             // 覗き込む途中で目まで出てしまわないよう、波紋が広がる最初の一瞬は頭頂だけを残す。
             yield return new WaitForSeconds(.45f);
+            Quaternion firstStart = m_first.transform.rotation;
+            Quaternion firstEnd = firstStart;
+            if (m_partnerLookWeight > 0f)
+            {
+                Vector3 painting = picture ? picture.bounds.center : PortraitCenter();
+                firstEnd = ConversationRotation(m_first.transform.position, painting, m_waitPosition, firstStart);
+                watching = ConversationRotation(m_waitPosition, painting, m_first.transform.position, watching);
+            }
             Vector3 exit = m_waitPosition - start;
             Vector3 straight = normal * Vector3.Dot(exit, normal);
             for (float t = 0; t < m_emergeSeconds; t += Time.deltaTime)
@@ -171,8 +181,14 @@ namespace YasudaHaruto
                 }
                 float turn = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.60f, 1f, phase));
                 ghost.rotation = Quaternion.Slerp(headFirst, watching, turn);
+                if (m_partnerLookWeight > 0f && phase > .48f)
+                {
+                    float follow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.48f, .96f, phase));
+                    m_first.transform.rotation = Quaternion.Slerp(firstStart, firstEnd, follow);
+                }
                 yield return null;
             }
+            if (m_partnerLookWeight > 0f) m_first.transform.rotation = firstEnd;
             m_second.transform.SetPositionAndRotation(m_waitPosition, watching);
             m_second.transform.localScale = m_fullScale;
             foreach (var system in particles) system.Stop(false, ParticleSystemStopBehavior.StopEmitting);
@@ -190,6 +206,24 @@ namespace YasudaHaruto
             m_battle.OnStealthStopReached(hit);
         }
 
+
+        private Quaternion ConversationRotation(Vector3 origin, Vector3 painting, Vector3 partner, Quaternion fallback)
+        {
+            Vector3 toPainting = Vector3.ProjectOnPlane(painting - origin, Vector3.up);
+            Vector3 toPartner = Vector3.ProjectOnPlane(partner - origin, Vector3.up);
+            if (toPainting.sqrMagnitude < .0001f || toPartner.sqrMagnitude < .0001f) return fallback;
+
+            // ミニお化けはローカル-Zが正面。絵を見る姿勢を基準に相手側へ少し振る。
+            Quaternion rotation = Quaternion.Slerp(Quaternion.LookRotation(-toPainting),
+                Quaternion.LookRotation(-toPartner), m_partnerLookWeight);
+
+            // 既に横を向いている側は、待機モーションで目が見えない範囲に留める。
+            var camera = Camera.main;
+            if (!camera) return rotation;
+            Vector3 away = Vector3.ProjectOnPlane(origin - camera.transform.position, Vector3.up);
+            if (away.sqrMagnitude < .0001f) return rotation;
+            return Quaternion.RotateTowards(Quaternion.LookRotation(-away), rotation, 52f);
+        }
 
         private static IEnumerator FadeRipple(ParticleSystem ripple)
         {

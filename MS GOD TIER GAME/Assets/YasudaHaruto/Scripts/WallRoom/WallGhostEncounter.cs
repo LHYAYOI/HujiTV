@@ -8,7 +8,7 @@ namespace YasudaHaruto.WallRoom
         public const int AttackStep = 6;
         private const float AdvanceStep = 1f / 3f;
         private const int RequiredFireHits = 5;
-        private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Done }
+        private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Corner, Done }
 
         [SerializeField] private WallRoomRide m_ride;
         [SerializeField] private WallGhostPresentation m_wall;
@@ -24,8 +24,15 @@ namespace YasudaHaruto.WallRoom
         private int m_fireHits;
         private float Step { get; set; } = 2f - AdvanceStep;
         private float m_timer;
-        private bool m_resumed;
         private readonly System.Collections.Generic.HashSet<int> m_countedShots = new();
+
+        internal void StartAtReturn()
+        {
+            m_ride.PlaceAtStop();
+            Step = 0f;
+            m_phase = Phase.Retreat;
+            m_timer = .55f; // チャプターの暗転明けに点灯
+        }
 
         private void Start() => m_wall.Place(Step);
 
@@ -65,6 +72,8 @@ namespace YasudaHaruto.WallRoom
                     }
                     break;
                 case Phase.Repelled:
+                    if (m_timer <= 0f) m_phase = Phase.Retreat;
+                    break;
                 case Phase.Recovery:
                     if (m_timer <= 0f) BeginRetreat();
                     break;
@@ -87,15 +96,16 @@ namespace YasudaHaruto.WallRoom
                     m_phase = Phase.Recovery;
                     break;
                 case Phase.Retreat:
-                    // ☆の手前でカーブへの進路が空いたら、退場完了を待たずに発進。
-                    if (!m_resumed && m_wall.Position <= .5f)
-                    {
-                        m_ride.Resume();
-                        m_wall.RevealCorner();
-                        m_wall.StopCeilingDust();
-                        m_resumed = true;
-                    }
-                    if (!m_wall.IsMoving) m_phase = Phase.Done;
+                    if (m_wall.IsMoving || m_timer > 0f) return;
+                    m_wall.StopCeilingDust();
+                    m_wall.RevealCorner();
+                    m_timer = .85f;
+                    m_phase = Phase.Corner;
+                    break;
+                case Phase.Corner:
+                    if (m_timer > 0f) return;
+                    m_ride.Resume();
+                    m_phase = Phase.Done;
                     break;
             }
         }

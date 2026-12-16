@@ -16,15 +16,47 @@ namespace YasudaHaruto
             new(.01f, -2.53f, -14.3f), new(.01f, -2.53f, -10f), new(.01f, -2.53f, -5f)
         };
         private Mesh m_trackMesh;
+        private Spline m_returnTrack;
         private Vector3[] m_approach = Stops;
         public Vector3 Berth => transform.TransformPoint(m_approach[m_approach.Length - 1]);
         // 待機列の床とレール上面をそろえ、車体だけを約3.6秒周期で上下させる。
         private const float PlatformHeight = -.19f;
         public Vector3 HoverOffset => Vector3.up * (.105f + .065f * Mathf.Sin(Time.time * (2f * Mathf.PI / 3.6f)));
         public Vector3 Departure => -transform.forward;
-        private const float TunnelEntrance = 9f;
-        private const float TunnelLength = 21f;
+        // ホーム端は停車位置から9.35m。入口の縁が手前へ0.9m張り出しても柵の奥に収める。
+        private const float TunnelEntrance = 10.5f;
+        private const float TunnelLength = 30f - TunnelEntrance;
         public const float FadeStart = TunnelEntrance + 1f;
+        private Light[] m_platformLights;
+        private float[] m_baseIntensity;
+        private Light m_exitLight;
+
+        // 上部ゲートからの帰着とタイトルで同じホーム灯を使い、トンネル内は元の照度に戻す。
+        private void PreparePlatformLights()
+        {
+            if (m_platformLights != null) return;
+            m_platformLights = GetComponentsInChildren<Light>();
+            m_baseIntensity = new float[m_platformLights.Length];
+            for (int i = 0; i < m_platformLights.Length; i++)
+                m_baseIntensity[i] = m_platformLights[i].intensity;
+
+            m_exitLight = new GameObject("ホーム出口灯").AddComponent<Light>();
+            m_exitLight.transform.SetParent(transform, false);
+            m_exitLight.transform.localPosition = m_approach[m_approach.Length - 1] + new Vector3(0, 3.8f, -7f);
+            m_exitLight.type = LightType.Point;
+            m_exitLight.color = new Color(1f, .88f, .74f);
+            m_exitLight.range = 10f;
+            SetPlatformBrightness(1f);
+        }
+
+        public void SetPlatformBrightness(float weight)
+        {
+            if (!m_exitLight) return;
+            for (int i = 0; i < m_platformLights.Length; i++)
+                m_platformLights[i].intensity = m_baseIntensity[i] * Mathf.Lerp(1f, 4f, weight);
+            m_exitLight.intensity = 24f * weight;
+            m_exitLight.enabled = weight > 0f;
+        }
 
         // 帰着時も次の出発時もホームの開放端から同じ内壁が見えるようにする。
         private void BuildDepartureTunnel()
@@ -62,6 +94,7 @@ namespace YasudaHaruto
                 new(.01f, PlatformHeight, -3f), new(.01f, PlatformHeight, -5f)
             };
             for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
+            PreparePlatformLights();
         }
 
         public void DockAt(Vector3 mouth, Vector3 heading)
@@ -72,6 +105,16 @@ namespace YasudaHaruto
 
         public void AppendTo(Spline route)
         {
+            // 帰着時だけ、上部ゲートまでの走行点を駅ローカルへ移して同じ軌道に含める。
+            if (m_approach != Stops && route.Count > 0)
+            {
+                m_returnTrack = new Spline();
+                foreach (var knot in route)
+                {
+                    Vector3 local = transform.InverseTransformPoint((Vector3)knot.Position);
+                    m_returnTrack.Add(new BezierKnot((float3)local), TangentMode.AutoSmooth);
+                }
+            }
             foreach (var point in m_approach)
                 route.Add(new BezierKnot((float3)transform.TransformPoint(point)), TangentMode.AutoSmooth);
         }
@@ -79,9 +122,9 @@ namespace YasudaHaruto
         private void Start()
         {
             if (m_approach != Stops) BuildDepartureTunnel();
-            var center = new Spline();
-            // トンネル床のレールが円筒へ向かって下がる前に実体レールを重ねる。
-            if (m_approach != Stops)
+            var center = m_returnTrack ?? new Spline();
+            // タイトル単独時だけ、ゲートの奥に短い引き込み線を作る。
+            if (m_approach != Stops && m_returnTrack == null)
                 center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)), TangentMode.Linear);
             foreach (var point in m_approach) center.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
             // 停車したワゴンの前にも軌道が続いて見えるようにする。

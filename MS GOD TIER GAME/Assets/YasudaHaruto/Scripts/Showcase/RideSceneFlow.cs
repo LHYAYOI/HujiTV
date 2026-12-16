@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 
 namespace YasudaHaruto
 {
-    public enum RideStop { Title = 1, Bedroom, CatchBall, Maestro, Doors, Wall, Result }
+    public enum RideStop { Title = 1, Bedroom, Voices, CatchBall, Hall, HallCrowd, Maestro, Doors, Wall, WallReturned, Result }
 
     /// <summary>上画面専用の移動窓口。シーン読み込み中も暗転とサーバー接続を維持する。</summary>
     public sealed partial class RideSceneFlow : MonoBehaviour
@@ -42,7 +42,8 @@ namespace YasudaHaruto
         private void OnEnable()
         {
             m_jump = new InputAction("上画面の区間選択", InputActionType.Button);
-            for (int i = 1; i <= 7; i++) m_jump.AddBinding($"<Keyboard>/{i}");
+            for (int i = 0; i <= 9; i++) m_jump.AddBinding($"<Keyboard>/{i}");
+            m_jump.AddBinding("<Keyboard>/minus");
             m_jump.performed += OnJump;
             m_jump.Enable();
         }
@@ -58,7 +59,12 @@ namespace YasudaHaruto
             string scene = SceneManager.GetActiveScene().path;
             if (scene != Title && scene != Game && scene != Lobby && scene != Happyou) return;
             if (input.control is KeyControl key)
-                Go((RideStop)((int)key.keyCode - (int)Key.Digit1 + 1));
+                Go(key.keyCode switch
+                {
+                    Key.Minus => RideStop.Result,
+                    Key.Digit0 => RideStop.WallReturned,
+                    _ => (RideStop)((int)key.keyCode - (int)Key.Digit1 + 1)
+                });
         }
 
         public void Go(RideStop stop)

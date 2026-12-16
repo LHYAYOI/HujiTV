@@ -37,6 +37,14 @@ namespace YasudaHaruto
             m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
                 pose.position, pose.rotation);
             m_platform.UseUpperGate();
+            // 初期カメラが廊下の判定に入る前に、ホームで使われる最終照明を適用する。
+            // 再読込時に紫色の初期照明から4秒かけて変化するのを防ぐ。
+            foreach (var mood in LightMood.All)
+            {
+                if (mood.gameObject.scene != cart.gameObject.scene || mood.name != "HallwayLightingProfile") continue;
+                mood.Apply(0f);
+                break;
+            }
             var rail = new GameObject("出発線").AddComponent<SplineContainer>();
             rail.transform.SetParent(m_platform.transform, true);
             var spline = new Spline();
@@ -187,9 +195,12 @@ namespace YasudaHaruto
             m_logoAlpha = 0;
             for (float distance = 3.1f; distance < TerminalTrack.FadeStart; distance += 4f * Time.deltaTime)
             {
+                // 入口から暗転開始までの1mでホームの増灯分を落とす。
+                m_platform.SetPlatformBrightness(Mathf.SmoothStep(0f, 1f, TerminalTrack.FadeStart - distance));
                 m_cart.transform.position = start + m_platform.Departure * distance;
                 yield return null;
             }
+            m_platform.SetPlatformBrightness(0f);
             yield return RideThroughDarkness(camera, setSway);
         }
 
@@ -282,11 +293,11 @@ namespace YasudaHaruto
         private IEnumerator BlendView(float seconds)
         {
             var arrival = m_view;
-            float settleUntil = Time.unscaledTime + 3f;
+            var lighting = FindFirstObjectByType<LightMoodDirector>();
             while (m_view == arrival && m_viewAlpha > 0)
             {
                 if (!m_atTitle) break;
-                if (Time.unscaledTime < settleUntil)
+                if (lighting && lighting.IsBlending)
                 {
                     yield return null;
                     continue;
