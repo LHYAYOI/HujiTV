@@ -1,5 +1,7 @@
 # Project Status
 
+- 2026-12-16　ゲームシーンの起動・チャプター・リザルト帰還・本サーバー維持を BattleManager の RideCheckpoints で判定。Start At Title は既定オン。Use Observatory Presentation は YasudaGameScene でオン（宇宙、帰着トンネル、壁追加演出）。単独ロビー・旧タイトルの初回移動先は従来どおり。検証コピーで別フォルダ・別名の RideRenameCheck を起動し、タイトル→リザルト指定→帰着・再読込→寝室→廊下指定まで同じシーンと通信オブジェクトを維持。Logs/RenameRideFinal/run.txt と compare.jpg。実機通信・ビルド・壁戦は未確認。
+
 - 2026-12-16　YasudaGameScene に origin/Develop a59ef001 の Assets/WatanabeKaito/Scenes/Watanabe_Sound.unity から廊下の音・扉・水平注視・群れ・指揮者戦の停車とカメラ設定を統合。承認済みの共通スクリプト、AudioManager、音源も反映。壁の位置・レール・接近時の揺れはYasuda版を維持。5キーで寝室出口と同じBGM、6は大量登場直前、7は扉手前50.5mから。検証コピーで廊下冒頭から大量登場、扉、指揮者戦の時間切れと戦闘完了後の走行まで確認。壁は別途チャプター移動で接近音を確認。Missing Script 0。Logs/HallSoundThrough/run.txt、Logs/HallSoundTest/sheet.jpg。実音のバランス、実機操作、全編通しは未確認。
 
 - 2026-12-16　YasudaGameScene の BedroomWakeUpEntry を有効化し Forward Start をオン。見回しは無効のまま、明転の終端で停止、0.65秒後に1.1秒で0.7m/sまで滑らかに発進。開始地点の速度ギミックの上書きを避け、距離補間後に通常走行へ戻す。検証コピーのタイトル出発から寝室でFPSCameraのまま0.845m停止→1.23mで通常走行に復帰を確認。Logs/BedroomStartForward。

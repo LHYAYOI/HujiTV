@@ -43,7 +43,7 @@ namespace YasudaHaruto.WallRoom
 
         private void LateUpdate()
         {
-            if (gameObject.scene.path != RideSceneFlow.Game) return;
+            if (!RideSceneFlow.UsesObservatory(gameObject.scene)) return;
             if (m_phase == Phase.FirstStep || m_phase == Phase.Defend || m_phase == Phase.Contact)
                 m_ride.UpdateApproachRumble(m_wall.ApproachShakeScale);
         }
@@ -91,7 +91,7 @@ namespace YasudaHaruto.WallRoom
                     break;
                 case Phase.Contact:
                     if (m_wall.IsMoving) return;
-                    if (gameObject.scene.path == RideSceneFlow.Game) m_ride.UpdateApproachRumble(1f);
+                    if (RideSceneFlow.UsesObservatory(gameObject.scene)) m_ride.UpdateApproachRumble(1f);
                     m_ride.StopWallRumbleAudio();
                     m_wall.Attack();
                     PlayWallAttackSe();
@@ -157,7 +157,7 @@ namespace YasudaHaruto.WallRoom
                 m_wall.SetTarget(false);
                 m_ride.RestartWallRumbleAudio();
                 EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.WALL);
-                if (gameObject.scene.path == RideSceneFlow.Game) m_ride.UpdateApproachRumble(1f);
+                if (RideSceneFlow.UsesObservatory(gameObject.scene)) m_ride.UpdateApproachRumble(1f);
                 m_phase = Phase.Repelled;
                 m_timer = .35f;
             }

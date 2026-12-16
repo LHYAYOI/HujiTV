@@ -101,7 +101,7 @@ namespace YasudaHaruto
             // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
             while (m_logoAlpha < 1f) yield return null;
             yield return new WaitForEndOfFrame();
-            var load = Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == Game ? Game : Happyou);
+            var load = Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path);
             if (load != null)
             {
                 yield return load;

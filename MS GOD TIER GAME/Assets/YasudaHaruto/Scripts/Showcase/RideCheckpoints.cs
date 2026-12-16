@@ -11,6 +11,12 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController m_cart;
         [SerializeField] private Texture2D m_titleLogo;
+        [SerializeField] private bool m_startAtTitle = true;
+        [Tooltip("宇宙のターミナル、帰着トンネル、壁お化けの追加演出を使う")]
+        [SerializeField] private bool m_useObservatoryPresentation;
+
+        internal bool StartsAtTitle => m_startAtTitle && m_titleLogo && m_cart && m_bedroom;
+        internal bool UseObservatoryPresentation => m_useObservatoryPresentation;
         [SerializeField] private BedroomWakeUpEntry m_wakeUp;
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private SplineController2 m_hall;
@@ -51,7 +57,7 @@ namespace YasudaHaruto
             }
 
             var flow = RideSceneFlow.Instance;
-            if (flow && m_titleLogo)
+            if (flow && StartsAtTitle)
             {
                 flow.StationLogo = m_titleLogo;
                 if (!flow.PendingStop.HasValue)

@@ -98,7 +98,7 @@ namespace YasudaHaruto
                 spline.Add(new BezierKnot((float3)points[i]), TangentMode.AutoSmooth);
             }
             int mouthIndex = spline.Count;
-            bool upperGate = !bedroom && RideSceneFlow.IsPresentation(gameObject.scene.path);
+            bool upperGate = !bedroom && RideSceneFlow.IsPresentation(gameObject.scene);
             if (bedroom)
                 spline.Add(new BezierKnot((float3)end), TangentMode.AutoSmooth);
             else
@@ -199,7 +199,7 @@ namespace YasudaHaruto
                 }
                 var camera = Camera.main;
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = RideSceneFlow.IsPresentation(gameObject.scene.path)
+                camera.backgroundColor = RideSceneFlow.IsPresentation(gameObject.scene)
                     ? Color.black : new Color(.065f, .085f, .14f);
             }
             if (remaining <= .03f && m_readyToPark)
@@ -223,7 +223,7 @@ namespace YasudaHaruto
         {
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
-            if (RideSceneFlow.IsPresentation(gameObject.scene.path))
+            if (RideSceneFlow.IsPresentation(gameObject.scene))
                 RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
         }

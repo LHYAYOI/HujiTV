@@ -52,7 +52,7 @@ namespace YasudaHaruto.WallRoom
         {
             get
             {
-                if (gameObject.scene.path != RideSceneFlow.Game) return 1f;
+                if (!RideSceneFlow.UsesObservatory(gameObject.scene)) return 1f;
                 float t = Mathf.InverseLerp(2f, WallGhostEncounter.AttackStep, Position);
                 return Mathf.Lerp(.35f, 2.5f, t * Mathf.Sqrt(t));
             }
@@ -130,7 +130,7 @@ namespace YasudaHaruto.WallRoom
             if (step >= Position) StopRetreatDust();
             if (step < Position && !continuingRetreat)
             {
-                if (gameObject.scene.path == RideSceneFlow.Game && m_stepDust)
+                if (RideSceneFlow.UsesObservatory(gameObject.scene) && m_stepDust)
                 {
                     m_retreatDust = new GameObject("後退中の土煙").transform;
                     m_retreatDust.SetParent(m_wall, false);
@@ -280,7 +280,7 @@ namespace YasudaHaruto.WallRoom
                 spill.GetComponent<Renderer>().sharedMaterial = m_cornerGlow;
                 spill.transform.SetParent(lamp.transform, true);
             }
-            bool timed = gameObject.scene.path == RideSceneFlow.Game;
+            bool timed = RideSceneFlow.UsesObservatory(gameObject.scene);
             float elapsed = 0f;
             float weight = 0f;
             shaft.m_scattering = 0f;
