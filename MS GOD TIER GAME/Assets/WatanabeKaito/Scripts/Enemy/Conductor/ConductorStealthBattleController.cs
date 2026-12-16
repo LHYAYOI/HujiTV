@@ -85,6 +85,10 @@ public class ConductorStealthBattleController : MonoBehaviour
     [Tooltip("Fog の Density 遷移にかける時間（秒）")]
     [SerializeField, Min(0f)] private float m_fogTransitionDuration = 2.0f;
 
+    [Header("ステルス照準ビネット設定（SoftEdgePulse）")]
+    [Tooltip("照準有効中に表示するソフトビネット用シェーダー（Swarm_StealthBattle と同一）")]
+    [SerializeField] private Shader m_softEdgeVignetteShader;
+
     [Header("イベントフック")]
     [SerializeField] private UnityEvent m_onDetectedByMaestro;
     [SerializeField] private UnityEvent m_onCleared;
@@ -99,6 +103,8 @@ public class ConductorStealthBattleController : MonoBehaviour
     private Coroutine m_lookTargetMoveCoroutine;
     private Coroutine m_fogTransitionCoroutine;
     private bool m_fogTransitionStartedFlag = false;
+    private SoftEdgePulse m_softEdgeVignette;
+    private bool m_softEdgeVignetteShowingFlag = false;
     private GameObject m_runtimeLookTargetObject;
     private bool m_hasRegisteredLookTargetFlag = false;
     private bool m_hasPassedThroughFlag = false;
@@ -136,6 +142,7 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         StopLookTargetMove();
         StopCompletionFogTransition();
+        HideSoftEdgeVignette();
         m_hasRegisteredLookTargetFlag = false;
     }
 
@@ -145,6 +152,12 @@ public class ConductorStealthBattleController : MonoBehaviour
         {
             Destroy(m_runtimeLookTargetObject);
             m_runtimeLookTargetObject = null;
+        }
+
+        if (m_softEdgeVignette != null)
+        {
+            Destroy(m_softEdgeVignette.gameObject);
+            m_softEdgeVignette = null;
         }
     }
 
@@ -348,6 +361,7 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         // マエストロ本体（火）と右タンス上段（閉める）の照準を有効化
         m_conductorManager.SetStealthTargetsEnabled(true);
+        ShowSoftEdgeVignette();
 
         float battleElapsed = 0f;
         while (m_stateType == CONDUCTOR_STEALTH_STATE_TYPE.STEALTH_BATTLE)
@@ -373,6 +387,11 @@ public class ConductorStealthBattleController : MonoBehaviour
             {
                 BeginClearSequence();
                 yield break;
+            }
+
+            if (m_conductorManager.IsBothResolvedOrClosingFlag())
+            {
+                HideSoftEdgeVignette();
             }
 
             bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
@@ -404,6 +423,7 @@ public class ConductorStealthBattleController : MonoBehaviour
 
         m_stealthMovingActiveFlag = false;
         m_stateType = CONDUCTOR_STEALTH_STATE_TYPE.CLEARING;
+        HideSoftEdgeVignette();
 
         if (m_conductorManager != null)
         {
@@ -466,6 +486,8 @@ public class ConductorStealthBattleController : MonoBehaviour
     private void EndStealthForTimeout()
     {
         // 時間切れ：照準とビネット・ズームを消し、右引き出しの湧き出し停止＋移動中オバケの退散を行う
+        HideSoftEdgeVignette();
+
         if (m_conductorManager != null)
         {
             m_conductorManager.SetStealthTargetsEnabled(false);
@@ -564,6 +586,8 @@ public class ConductorStealthBattleController : MonoBehaviour
 
     private void CompleteWithoutEnemy()
     {
+        HideSoftEdgeVignette();
+
         if (m_stealthBattleController != null)
         {
             m_stealthBattleController.EndStealthPresentation();
@@ -948,5 +972,40 @@ public class ConductorStealthBattleController : MonoBehaviour
         }
 
         m_fogTransitionCoroutine = null;
+    }
+
+    private void ShowSoftEdgeVignette()
+    {
+        if (m_softEdgeVignetteShowingFlag || m_softEdgeVignetteShader == null)
+        {
+            return;
+        }
+
+        if (m_softEdgeVignette == null)
+        {
+            Camera mainCamera = Camera.main;
+            if (mainCamera == null)
+            {
+                return;
+            }
+
+            GameObject canvasObject = new GameObject("Conductor stealth aim vignette", typeof(RectTransform), typeof(Canvas));
+            canvasObject.transform.SetParent(transform, false);
+            m_softEdgeVignette = canvasObject.AddComponent<SoftEdgePulse>();
+            m_softEdgeVignette.Configure(mainCamera, m_softEdgeVignetteShader);
+        }
+
+        m_softEdgeVignetteShowingFlag = true;
+        m_softEdgeVignette.Play();
+    }
+
+    private void HideSoftEdgeVignette()
+    {
+        m_softEdgeVignetteShowingFlag = false;
+
+        if (m_softEdgeVignette != null)
+        {
+            m_softEdgeVignette.Clear();
+        }
     }
 }
