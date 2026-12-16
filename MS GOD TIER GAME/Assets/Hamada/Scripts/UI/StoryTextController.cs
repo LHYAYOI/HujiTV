@@ -20,7 +20,7 @@ public class StoryTextController : MonoBehaviour
 
     [Header("波打ち移動（地点A・Bを両方指定すると有効）")]
 
-    [SerializeField] bool m_enableWaveMotion = false;
+    [SerializeField] bool m_enableLerp = false;
     [Tooltip("表示開始時のテキストのピボット位置")]
     [SerializeField] Transform m_pointA;
     [Tooltip("移動後のテキストのピボット位置")]
@@ -110,7 +110,7 @@ public class StoryTextController : MonoBehaviour
             m_textEffectController.Play();
         }
 
-        if (m_enableWaveMotion && m_pointA && m_pointB)
+        if (m_enableLerp && m_pointA && m_pointB)
             m_motion = StartCoroutine(MoveWithWave());
     }
 
@@ -130,38 +130,27 @@ public class StoryTextController : MonoBehaviour
 
     private IEnumerator MoveWithWave()
     {
-        Transform target = m_text.transform;
-        Transform parent = target.parent;
-        // Canvasが動いても同じ経路をたどれるよう、表示開始時に親の座標系で記録する。
-        Vector3 a = parent ? parent.InverseTransformPoint(m_pointA.position) : m_pointA.position;
-        Vector3 b = parent ? parent.InverseTransformPoint(m_pointB.position) : m_pointB.position;
-        m_restPosition = target.localPosition;
-        m_hasRestPosition = true;
+        float elapsedTime = 0f;
 
-        StoryTextWallPassEffect wallPassEffect = ResolveWallPassEffect();
-        Vector2 localMin = Vector2.zero;
-        Vector2 localMax = Vector2.zero;
-        bool hasLocalTextBounds = wallPassEffect != null && TryMeasureLocalTextBounds(out localMin, out localMax);
-
-        float duration = Mathf.Max(0.01f, m_moveDuration);
-        for (float elapsed = 0f; elapsed < duration; elapsed += Time.deltaTime)
+        while (elapsedTime < m_moveDuration)
         {
-            float t = elapsed / duration;
-            float wave = Mathf.Sin(2f * Mathf.PI * m_waveCycles * t);
-            float offset = m_waveAmplitude * wave * Mathf.Sin(Mathf.PI * t);
-            target.localPosition = Vector3.Lerp(a, b, Mathf.SmoothStep(0f, 1f, t)) + Vector3.up * offset;
+            elapsedTime += Time.deltaTime;
 
-            if (hasLocalTextBounds && wallPassEffect != null)
-            {
-                Vector3 travelDirWorld = parent ? parent.TransformDirection(b - a) : (b - a);
-                UpdateWallPassEffect(wallPassEffect, target, localMin, localMax, travelDirWorld);
-            }
+            float t = Mathf.Clamp01(elapsedTime / m_moveDuration);
+
+            float rate = Easing.EaseOutCubic(t);
+
+            Vector3 position = Vector3.Lerp(m_pointA.position, m_pointB.position, rate);
+            Quaternion rotation = Quaternion.Slerp(m_pointA.rotation, m_pointB.rotation, rate);
+
+            transform.position = position;
+            transform.rotation = rotation;
 
             yield return null;
         }
-        target.localPosition = b;
-        StopWallPassEffect();
-        m_motion = null;
+
+        transform.position = m_pointB.position;
+        transform.rotation = m_pointB.rotation;
     }
 
     private bool TryMeasureLocalTextBounds(out Vector2 localMin, out Vector2 localMax)
