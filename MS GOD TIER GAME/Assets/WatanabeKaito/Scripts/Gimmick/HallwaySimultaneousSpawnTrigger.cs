@@ -200,6 +200,12 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     [Tooltip("出現タイミングで廊下 BGM に切り替える AreaBgmTrigger")]
     [SerializeField] private AreaBgmTrigger m_hallwayBgmTrigger;
 
+    [Tooltip("廊下突入時（OnHallwayEntryHit）に奥からの漏れ音プレビューを自動開始するか")]
+    [SerializeField] private bool m_enableBgmPreviewOnEntryFlag = false;
+
+    [Tooltip("廊下突入から漏れ音プレビュー開始までの待ち時間（秒）")]
+    [SerializeField, Min(0f)] private float m_bgmPreviewDelayOnEntry = 2.0f;
+
     [Header("重複発火防止")]
     [SerializeField] private bool m_triggerOnceFlag = true;
 
@@ -211,6 +217,7 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
 
     private Coroutine m_prewarmCoroutine;
     private Coroutine m_staggerRevealCoroutine;
+    private Coroutine m_bgmPreviewDelayCoroutine;
     private ConductorGhostManager m_prewarmedConductorManager;
     private bool m_hasStartedPrewarmFlag = false;
     private bool m_hasTriggeredFlag = false;
@@ -249,6 +256,12 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
             m_staggerRevealCoroutine = null;
         }
 
+        if (m_bgmPreviewDelayCoroutine != null)
+        {
+            StopCoroutine(m_bgmPreviewDelayCoroutine);
+            m_bgmPreviewDelayCoroutine = null;
+        }
+
         FinalizeAllPopInAnimations();
         ClearUnusedParticlePool();
     }
@@ -257,6 +270,39 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
     public void OnHallwayEntryHit(HitData hitData)
     {
         StartPrewarm();
+        StartHallwayBgmPreviewOnEntry();
+    }
+
+    private void StartHallwayBgmPreviewOnEntry()
+    {
+        if (!m_enableBgmPreviewOnEntryFlag || m_hasTriggeredFlag || m_hallwayBgmTrigger == null)
+        {
+            return;
+        }
+
+        if (m_bgmPreviewDelayCoroutine != null)
+        {
+            return;
+        }
+
+        if (m_bgmPreviewDelayOnEntry <= 0f)
+        {
+            m_hallwayBgmTrigger.TriggerBgmPreview();
+            return;
+        }
+
+        m_bgmPreviewDelayCoroutine = StartCoroutine(DelayedBgmPreviewRoutine());
+    }
+
+    private IEnumerator DelayedBgmPreviewRoutine()
+    {
+        yield return new WaitForSeconds(m_bgmPreviewDelayOnEntry);
+
+        m_bgmPreviewDelayCoroutine = null;
+        if (!m_hasTriggeredFlag && m_hallwayBgmTrigger != null)
+        {
+            m_hallwayBgmTrigger.TriggerBgmPreview();
+        }
     }
 
     // 複数フレームへ分散して非表示事前生成（プリウォーム）を開始する
@@ -286,6 +332,12 @@ public class HallwaySimultaneousSpawnTrigger : GimmickSpline
         }
 
         m_hasTriggeredFlag = true;
+
+        if (m_bgmPreviewDelayCoroutine != null)
+        {
+            StopCoroutine(m_bgmPreviewDelayCoroutine);
+            m_bgmPreviewDelayCoroutine = null;
+        }
 
         if (m_prewarmCoroutine != null)
         {

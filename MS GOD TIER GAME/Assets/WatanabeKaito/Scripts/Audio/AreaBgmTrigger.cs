@@ -17,6 +17,35 @@ public class AreaBgmTrigger : MonoBehaviour
     [Tooltip("ON にすると再生ではなく現在再生中の BGM をフェードアウト停止する")]
     [SerializeField] private bool m_stopBgmModeFlag = false;
 
+    [Header("クロスフェード詳細設定")]
+    [Tooltip("クロスフェード方式（EQUAL_POWER：無音なしの滑らかな同時クロスフェード／DIP_LOGARITHMIC：重なり調整＋対数カーブ）")]
+    [SerializeField] private BGM_CROSSFADE_MODE_TYPE m_crossFadeModeType = BGM_CROSSFADE_MODE_TYPE.EQUAL_POWER;
+
+    [Tooltip("DIP_LOGARITHMIC 時の新旧BGM重なり率（1=全期間同時、0=重なりなし、負の値=静寂の間を挟む）")]
+    [SerializeField, Range(-0.5f, 1f)] private float m_overlapRatio = 1.0f;
+
+    [Tooltip("DIP_LOGARITHMIC 時の対数（dB）フェード下限値")]
+    [SerializeField, Range(-80f, -20f)] private float m_minFadeDecibels = -40f;
+
+    [Tooltip("フェード中にローパスフィルタで旧曲をこもらせ、新曲を開けながら立ち上げるか")]
+    [SerializeField] private bool m_useLowPassFilterFlag = true;
+
+    [Tooltip("ローパスフィルタで最もこもるカットオフ周波数（Hz）")]
+    [SerializeField, Range(200f, 5000f)] private float m_lowPassMinCutoffHz = 1000f;
+
+    [Header("2段階アトラクション遷移（漏れ音プレビュー → 本開け）")]
+    [Tooltip("漏れ音プレビューへ切り替える際のフェード時間（秒）")]
+    [SerializeField, Min(0f)] private float m_previewFadeDuration = 4.0f;
+
+    [Tooltip("漏れ音プレビュー時の音量倍率（元音量の 0.05〜1.0 倍）")]
+    [SerializeField, Range(0.05f, 1f)] private float m_previewVolumeMultiplier = 0.28f;
+
+    [Tooltip("漏れ音プレビュー時のこもりカットオフ周波数（Hz）")]
+    [SerializeField, Range(200f, 3000f)] private float m_previewLowPassCutoffHz = 550f;
+
+    [Tooltip("本開け時のローパス開けカーブ（1.0=均等、1.4前後=前半こもり維持→後半で一気に開く）")]
+    [SerializeField, Range(0.5f, 3f)] private float m_revealLowPassCurvePower = 1.4f;
+
     [Header("発火条件")]
     [Tooltip("Start() で自動的に BGM を切り替えるか（開始エリア用）")]
     [SerializeField] private bool m_playOnStartFlag = false;
@@ -25,6 +54,7 @@ public class AreaBgmTrigger : MonoBehaviour
     [SerializeField] private bool m_triggerOnceFlag = true;
 
     private bool m_hasTriggeredFlag = false;
+    private bool m_hasPreviewTriggeredFlag = false;
 
     private void Start()
     {
@@ -62,7 +92,67 @@ public class AreaBgmTrigger : MonoBehaviour
             return;
         }
 
-        AudioManager.Instance.PlayBGMCrossFade(m_bgmId, m_fadeDuration);
+        BgmCrossFadeOptions options = new BgmCrossFadeOptions
+        {
+            FadeModeType = m_crossFadeModeType,
+            OverlapRatio = m_overlapRatio,
+            MinFadeDecibels = m_minFadeDecibels,
+            UseLowPassFilterFlag = m_useLowPassFilterFlag,
+            LowPassMinCutoffHz = m_lowPassMinCutoffHz,
+            TargetVolumeMultiplier = 1f,
+            TargetLowPassCutoffHz = 22000f,
+            LowPassOpenCurvePower = m_revealLowPassCurvePower
+        };
+
+        AudioManager.Instance.PlayBGMCrossFade(m_bgmId, m_fadeDuration, options);
+    }
+
+    // 第1段階：旧曲から「奥からうっすら漏れ聞こえる」小音量＆こもり状態で新BGMを先行開始する
+    public void TriggerBgmPreview()
+    {
+        if (m_stopBgmModeFlag)
+        {
+            return;
+        }
+
+        if (m_triggerOnceFlag && (m_hasPreviewTriggeredFlag || m_hasTriggeredFlag))
+        {
+            return;
+        }
+
+        if (AudioManager.Instance == null)
+        {
+            Debug.LogWarning("[AreaBgmTrigger] AudioManager.Instance が見つかりません。", this);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(m_bgmId))
+        {
+            Debug.LogWarning("[AreaBgmTrigger] m_bgmId が空です。", this);
+            return;
+        }
+
+        m_hasPreviewTriggeredFlag = true;
+
+        BgmCrossFadeOptions previewOptions = new BgmCrossFadeOptions
+        {
+            FadeModeType = m_crossFadeModeType,
+            OverlapRatio = m_overlapRatio,
+            MinFadeDecibels = m_minFadeDecibels,
+            UseLowPassFilterFlag = true,
+            LowPassMinCutoffHz = m_previewLowPassCutoffHz,
+            TargetVolumeMultiplier = m_previewVolumeMultiplier,
+            TargetLowPassCutoffHz = m_previewLowPassCutoffHz,
+            LowPassOpenCurvePower = 1f
+        };
+
+        AudioManager.Instance.PlayBGMCrossFade(m_bgmId, m_previewFadeDuration, previewOptions);
+    }
+
+    // HitReceiverController.m_onHit（HitData 引数）接続用：第1段階プレビュー
+    public void TriggerBgmPreviewOnHit(HitData hitData)
+    {
+        TriggerBgmPreview();
     }
 
     // HitReceiverController.m_onHit（HitData 引数）接続用
@@ -75,5 +165,6 @@ public class AreaBgmTrigger : MonoBehaviour
     public void ResetTriggerFlag()
     {
         m_hasTriggeredFlag = false;
+        m_hasPreviewTriggeredFlag = false;
     }
 }
