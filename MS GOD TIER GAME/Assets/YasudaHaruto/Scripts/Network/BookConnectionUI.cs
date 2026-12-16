@@ -34,7 +34,6 @@ public class BookConnectionUI : MonoBehaviour
     private bool m_ipEdited;
     private bool m_connectAfterDiscovery;
 
-    [SerializeField] private TMP_Text m_vibrationTestLabel;
     private bool m_shouldLoadBookScene;
 
 
@@ -262,14 +261,6 @@ public class BookConnectionUI : MonoBehaviour
 
                 break;
         }
-    }
-
-
-    public void OnVibrationTestButtonPressed()
-    {
-        string result = BookHaptics.TestPulse();
-        if (m_vibrationTestLabel != null)
-            m_vibrationTestLabel.text = result;
     }
 
 

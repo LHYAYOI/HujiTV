@@ -9,6 +9,9 @@ namespace YasudaHaruto.BookValidation
     internal sealed class BookPageTabs : MonoBehaviour
     {
         private Button m_catalogTab;
+        private Material m_tabLight;
+        private bool m_lightingTabs;
+        private static readonly int s_lightAmount = Shader.PropertyToID("_LightAmount");
         private BookTabPaperClip m_catalogClip;
         // The shared renderer exposes turn progress, but keeps the fold geometry private.
         // Read the same fold state its shader uses so manual drags and automatic turns agree.
@@ -54,6 +57,8 @@ namespace YasudaHaruto.BookValidation
             m_catalogTab.image.rectTransform.anchorMin = m_catalogTab.image.rectTransform.anchorMax = Vector2.zero;
             m_catalogTab.image.rectTransform.pivot = new Vector2(0f, 0f);
             m_catalogTab.onClick.AddListener(m_book.SwitchCatalog);
+            var shader = Resources.Load<Shader>("BookTabs/TabLight");
+            if (shader) m_tabLight = new Material(shader);
         }
 
         private void LateUpdate()
@@ -75,7 +80,8 @@ namespace YasudaHaruto.BookValidation
             float left = Mathf.Clamp(rect.xMin, 6f, Screen.width - 6f);
             float right = Mathf.Clamp(rect.xMax, left, Screen.width - 6f);
             float spine = Mathf.Clamp(rect.center.x, left, right);
-            float size = Mathf.Clamp(Screen.height * 0.062f, 32f, 76f);
+            // 11インチ端末でも見開きと同じ比率で拡大し、横幅は下で栞の枚数に合わせる。
+            float size = Mathf.Max(32f, (right - left) * .036f);
             float spineGap = Mathf.Min(size * 0.15f, (right - left) * 0.05f);
             float inserted = (size - 2f) * .5f;
             float bottom = rect.yMax - inserted;
@@ -84,7 +90,7 @@ namespace YasudaHaruto.BookValidation
             var view = m_book.BookView;
             var flip = view.FlipView;
             // 描画側はめくりの確定フレームで更新される。コントローラーの見開き番号はその後で変わる。
-            int spread = s_progressIndex?.GetValue(flip) is int progress ? progress : view.CurrentSpread;
+            int spread = s_progressIndex?.GetValue(flip) is int progress ? progress + view.FirstSpread : view.CurrentSpread;
             // The current spread's left page belongs to the stack of pages already turned.
             int leftCount = view.IsClosed
                 ? (view.CoverState == BookCoverState.BackCover ? m_tabs.Count : 0)
@@ -110,6 +116,14 @@ namespace YasudaHaruto.BookValidation
             float catalogOffset = inserted - size * .16f;
             m_catalogTab.image.rectTransform.anchoredPosition = new Vector2(left - spine, Mathf.Min(catalogY + catalogOffset, Screen.height - bottom - catalogWidth));
             m_catalogTab.image.rectTransform.sizeDelta = new Vector2(catalogWidth, catalogWidth);
+
+            // Use the same envelope as the page, keeping the transparent gaps between bookmarks.
+            float light = view.CatalogLightAmount;
+            var material = light > 0f ? m_tabLight : null;
+            if (material) material.SetFloat(s_lightAmount, light);
+            bool updateLight = light > 0f || m_lightingTabs;
+            m_lightingTabs = light > 0f;
+            if (updateLight) m_catalogTab.image.material = material;
 
             int turningIndex = -1;
             float turnSide = 0f;
@@ -137,6 +151,11 @@ namespace YasudaHaruto.BookValidation
             for (int i = 0; i < m_tabs.Count; i++)
             {
                 var button = m_tabs[i];
+                if (updateLight)
+                {
+                    button.image.material = material;
+                    m_icons[i].canvasRenderer.SetAlpha(1f - light);
+                }
                 var tab = (RectTransform)button.transform;
                 bool onLeft = i < leftCount;
                 float distance = spineGap + (i + 0.5f) * width;
@@ -190,8 +209,13 @@ namespace YasudaHaruto.BookValidation
                 // explicitly while the cover conceals the tab body.
                 m_icons[i].gameObject.SetActive(coverAmount < 0.15f);
                 bool current = !view.IsClosed && view.CurrentSpread == i + 1;
-                button.interactable = canSelect && !current;
+                button.interactable = canSelect && (!current || m_book.TurningToTab);
             }
+        }
+
+        private void OnDestroy()
+        {
+            if (m_tabLight) Destroy(m_tabLight);
         }
 
         private void Rebuild(IReadOnlyList<PageInstance> pages)

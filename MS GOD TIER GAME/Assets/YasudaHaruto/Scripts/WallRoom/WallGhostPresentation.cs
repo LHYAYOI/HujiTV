@@ -6,6 +6,7 @@ namespace YasudaHaruto.WallRoom
     public sealed class WallGhostPresentation : MonoBehaviour
     {
         [SerializeField] private Transform m_star;
+        [SerializeField, Min(0f)] private float m_cornerLightIntensity = 135f;
         [SerializeField] private Transform m_attackPoint;
         [SerializeField] private Transform m_wall;
         [SerializeField] private Animator m_animator;
@@ -15,8 +16,14 @@ namespace YasudaHaruto.WallRoom
         private TargetLockOnUIManager m_reticleCanvas;
         private readonly System.Collections.Generic.List<LockOnTargetController> m_reticles = new();
         [SerializeField] private GameObject m_stepDust;
+        [Tooltip("顔と指からロウが垂れるボーン。左右で異なる形を交互に使う。")]
+        [SerializeField] private Transform[] m_waxTips;
+        [SerializeField] private WallWaxFlow.Settings m_wax = new();
+        private WallWaxFlow m_flow;
+        private bool m_meshSelected;
+        private Transform[] m_waxEffects;
         [SerializeField, Min(0f)] private float m_ceilingDustPerSecond = 3f;
-        private GameObject m_ceilingDust;
+        private WallCeilingDust m_ceilingDust;
         [SerializeField] private CameraShake m_shake;
         [SerializeField, Min(0f)] private float m_pushShake = .45f;
         [SerializeField, Min(0f)] private float m_playerHitShake = 1.8f;
@@ -50,6 +57,57 @@ namespace YasudaHaruto.WallRoom
             m_elapsed = m_duration = 0f;
             SetPosition(step);
             SetTarget(false);
+            if (m_waxTips is { Length: > 0 }) SetupWax();
+        }
+
+        private void SetupWax()
+        {
+            m_meshSelected = m_wax.m_useMesh;
+            if (m_meshSelected && m_flow == null)
+            {
+                var material = Resources.Load<Material>("WallWax/wall");
+                if (material) m_flow = new WallWaxFlow(transform, m_waxTips, material, m_wax);
+            }
+            bool useMesh = m_meshSelected && m_flow != null;
+            if (!useMesh)
+            {
+                m_flow?.Hide();
+                if (m_waxEffects == null) CreateWax();
+            }
+            if (m_waxEffects != null)
+                foreach (var effect in m_waxEffects)
+                    if (effect) effect.gameObject.SetActive(!useMesh);
+        }
+
+        private Material m_cornerGlow;
+        private void OnDestroy()
+        {
+            m_flow?.Release();
+            if (m_cornerGlow) Destroy(m_cornerGlow);
+        }
+
+        private void CreateWax()
+        {
+            var longDrop = Resources.Load<GameObject>("WallWax/EFF_wall_L01");
+            var shortDrop = Resources.Load<GameObject>("WallWax/EFF_wall_L02");
+            m_waxEffects = new Transform[m_waxTips.Length];
+            for (int i = 0; i < m_waxTips.Length; i++)
+            {
+                if (!m_waxTips[i]) continue;
+                var effect = Instantiate(i % 2 == 0 ? longDrop : shortDrop, m_wall);
+                effect.transform.localRotation = Quaternion.Euler(0, 90, 0);
+                m_waxEffects[i] = effect.transform;
+                foreach (var system in effect.GetComponentsInChildren<ParticleSystem>())
+                {
+                    system.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    var main = system.main;
+                    main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    // 元素材の回転カーブを保ち、左右同時に垂れ始めないようずらす。
+                    if (main.loop) main.duration = 3.6f;
+                    system.Simulate(i * .9f, false);
+                    system.Play(false);
+                }
+            }
         }
 
         public void MoveTo(float step)
@@ -129,51 +187,98 @@ namespace YasudaHaruto.WallRoom
 
         public void StartCeilingDust()
         {
-            if (m_ceilingDust || !m_stepDust || m_ceilingDustPerSecond <= 0f) return;
-            // プレイヤーが見ている廊下の天井に固定し、壁が遠いときも手前に砂埃が落ちるようにする。
+            if (m_ceilingDust || m_ceilingDustPerSecond <= 0f) return;
+
+            // 壁が遠ざかっても、天井の発生位置はワゴンの前に固定する。
             Vector3 source = m_attackPoint.position + m_wall.forward * 1.5f + m_wall.up * 4.8f;
-            m_ceilingDust = Instantiate(m_stepDust, source, m_wall.rotation, transform);
-            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
-            {
-                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = particles.main;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.loop = true;
-                main.startSpeed = 0f;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 3.2f);
-                main.startSize = new ParticleSystem.MinMaxCurve(.12f, .34f);
-                main.gravityModifier = .07f;
-                var limit = particles.limitVelocityOverLifetime;
-                limit.enabled = false;
-                var velocity = particles.velocityOverLifetime;
-                velocity.space = ParticleSystemSimulationSpace.World;
-                velocity.x = new ParticleSystem.MinMaxCurve(-.18f, .18f);
-                velocity.y = new ParticleSystem.MinMaxCurve(-.9f, -.55f);
-                velocity.z = new ParticleSystem.MinMaxCurve(-.12f, .12f);
-                var shape = particles.shape;
-                shape.scale = new Vector3(3.8f, .08f, 1.2f);
-                var emission = particles.emission;
-                emission.SetBursts(System.Array.Empty<ParticleSystem.Burst>());
-                emission.rateOverTime = m_ceilingDustPerSecond;
-                particles.Play(false);
-            }
+            m_ceilingDust = WallCeilingDust.Create(transform, source, m_wall, m_ceilingDustPerSecond);
         }
 
         public void StopCeilingDust()
         {
             if (!m_ceilingDust) return;
-            foreach (var particles in m_ceilingDust.GetComponentsInChildren<ParticleSystem>())
-                particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(m_ceilingDust, 3.3f);
+            m_ceilingDust.Stop();
             m_ceilingDust = null;
         }
 
         private void OnDisable() => StopCeilingDust();
 
+        public void RevealCorner()
+        {
+            if (m_cornerLightIntensity > 0f) StartCoroutine(ShineFromCorner());
+        }
+
+        private System.Collections.IEnumerator ShineFromCorner()
+        {
+            // 壁の正面はワゴン側。退避先を基準に、乗客から見て右の通路から床を斜めに照らす。
+            Vector3 corner = m_star.position + m_wall.forward * 2.8f;
+            Vector3 right = -m_wall.right;
+            var lamp = new GameObject("曲がり角からの光").AddComponent<Light>();
+            lamp.transform.SetParent(transform, false);
+            // 右通路から交差部の床まで光の中心を届かせる。
+            lamp.transform.position = corner + right * 3.8f + Vector3.up * 2.8f;
+            lamp.transform.LookAt(corner + m_wall.forward * .85f + right * .4f);
+            lamp.type = LightType.Spot;
+            lamp.color = new Color(1f, .90f, .72f);
+            lamp.intensity = 0f;
+            lamp.range = 6.8f;
+            lamp.spotAngle = 57f;
+            lamp.innerSpotAngle = 35f;
+            var shaft = lamp.gameObject.AddComponent<LightShaftLab.LightShaftEmitter>();
+            shaft.m_blockByWallsFlag = true;
+            shaft.m_edgeSoftness = .9f;
+
+            // 停車中から明るくし、カーブを曲がったら視界に光源が残らないよう消す。
+            var camera = Camera.main;
+            // 遠景の霧でも右の開口が読めるよう、壁の手前に奥行き判定付きの光を一枚だけ置く。
+            var shader = Resources.Load<Shader>("WallCornerLight");
+            if (shader)
+            {
+                m_cornerGlow = new Material(shader);
+                var spill = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                spill.name = "右通路の光";
+                var collider = spill.GetComponent<Collider>();
+                collider.enabled = false;
+                Destroy(collider);
+                spill.transform.SetPositionAndRotation(corner + right * .85f + Vector3.up * 2.45f,
+                    Quaternion.LookRotation(-m_wall.forward));
+                spill.transform.localScale = new Vector3(6f, 5f, 1f);
+                spill.GetComponent<Renderer>().sharedMaterial = m_cornerGlow;
+                spill.transform.SetParent(lamp.transform, true);
+            }
+            float weight = 0f;
+            while (camera && Vector3.Dot(camera.transform.position - corner, right) < 1.5f)
+            {
+                // 光の中へ入る直前に霧の散乱だけを弱め、床と壁の照明は残す。
+                float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
+                shaft.m_scattering = Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
+                weight = Mathf.MoveTowards(weight, 1f, Time.deltaTime / .58f);
+                float brightness = Mathf.SmoothStep(0f, 1f, weight);
+                lamp.intensity = m_cornerLightIntensity * brightness;
+                if (m_cornerGlow) m_cornerGlow.SetFloat("_Strength", brightness * Mathf.SmoothStep(0f, 1.8f,
+                    Mathf.InverseLerp(4f, 20f, distance)));
+                yield return null;
+            }
+            while (weight > 0f)
+            {
+                weight = Mathf.MoveTowards(weight, 0f, Time.deltaTime / .65f);
+                lamp.intensity = m_cornerLightIntensity * Mathf.SmoothStep(0f, 1f, weight);
+                yield return null;
+            }
+            Destroy(lamp.gameObject);
+            if (m_cornerGlow) Destroy(m_cornerGlow);
+        }
+
         private void ShowStepDust()
         {
             if (!m_stepDust) return;
-            Destroy(Instantiate(m_stepDust, m_wall.position + m_wall.forward, m_wall.rotation), 4f);
+            var floor = Instantiate(m_stepDust, m_wall.position + m_wall.forward, m_wall.rotation);
+            foreach (var particles in floor.GetComponentsInChildren<ParticleSystem>())
+            {
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                PlayDust(particles, 70, 1f);
+            }
+            Destroy(floor, 4f);
             // 下辺は従来の床煙と両端の小煙を維持し、残り3辺は細い帯に少量ずつ出す。
             ShowDustStrip(0f, 4.85f, 180f, 4.65f, 8);
             for (int side = -1; side <= 1; side += 2)
@@ -193,13 +298,44 @@ namespace YasudaHaruto.WallRoom
                 particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var shape = particles.shape;
                 shape.scale = new Vector3(width, .22f, .35f);
-                var main = particles.main;
-                main.startSizeMultiplier *= .55f;
-                var emission = particles.emission;
-                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, count) });
-                particles.Play(false);
+                PlayDust(particles, count, .55f);
             }
             Destroy(cloud, 4f);
+        }
+
+        private static void AddDrift(ParticleSystem particles)
+        {
+            particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Resources.Load<Material>("RideSilt");
+            var noise = particles.noise;
+            noise.enabled = true;
+            noise.quality = ParticleSystemNoiseQuality.Medium;
+            noise.strength = .24f;
+            noise.frequency = 1.35f;
+            noise.scrollSpeed = .38f;
+        }
+
+        private static void PlayDust(ParticleSystem particles, short count, float scale)
+        {
+            // 衝撃の細粒と、少し遅れて広がる煙を同じ発生器から出す。
+            var main = particles.main;
+            main.startSize = new ParticleSystem.MinMaxCurve(.18f * scale, 1.25f * scale);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(.65f, 1.65f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            AddDrift(particles);
+            var emission = particles.emission;
+            emission.SetBursts(new[] {
+                new ParticleSystem.Burst(0f, count),
+                new ParticleSystem.Burst(.12f, (short)(count / 2))
+            });
+            particles.Play(false);
+            var grit = new ParticleSystem.EmitParams
+            {
+                startSize = .12f * scale,
+                startLifetime = .55f,
+                startColor = new Color(.86f, .73f, .56f, .9f),
+                applyShapeToPosition = true
+            };
+            particles.Emit(grit, count / 2);
         }
 
         private void SetPosition(float step)
@@ -218,6 +354,14 @@ namespace YasudaHaruto.WallRoom
 
         private void LateUpdate()
         {
+            // Play 中の比較用。選択が変わったときだけ切り替え、生成済みの表面を再利用する。
+            if (m_waxTips is { Length: > 0 } && m_meshSelected != m_wax.m_useMesh) SetupWax();
+            if (m_meshSelected) m_flow?.Tick(m_star.position.y, m_wall.forward);
+            // アニメーション後の位置だけを追う。手首が回ってもロウは下へ垂らす。
+            if (m_waxEffects != null)
+                for (int i = 0; i < m_waxEffects.Length; i++)
+                    if (m_waxEffects[i]) m_waxEffects[i].position = m_waxTips[i].position;
+
             // 共通UIの追従後に表示だけを下げる。注視点と魔法の着弾点は動かさない。
             if (!m_reticleCanvas || m_reticleDrop <= 0f || !m_target) return;
             m_reticleCanvas.GetComponentsInChildren(false, m_reticles);

@@ -44,7 +44,7 @@ public class RuneTraceController
 
     private const float MIN_POINT_DISTANCE = 0.005f;
     // Only the initial touch competes with page turning. Keep tracing tolerance independent.
-    private const float MAX_ENDPOINT_TOUCH_RADIUS = 0.04f;
+    private const float MAX_ENDPOINT_TOUCH_RADIUS = 0.06f;
     private const float END_TOLERANCE = 0.025f;
     private const float SAMPLE_INTERVAL = 0.005f;
 

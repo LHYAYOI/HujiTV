@@ -6,6 +6,8 @@ namespace YasudaHaruto
     {
         [SerializeField, Min(1f)] private float m_stopDistance = 4f;
         [SerializeField, Min(0.1f)] private float m_departureSeconds = 0.55f;
+        [Tooltip("扉の中心から上にずらす注視点の高さ。0なら進入時の視点を維持する。")]
+        [SerializeField, Min(0f)] private float m_lookHeight;
         [SerializeField] private DoorAutoOpen m_door;
         [SerializeField] private SplineController2 m_hallway;
         [SerializeField] private CartController m_cart;
@@ -57,6 +59,17 @@ namespace YasudaHaruto
                 m_waiting = true;
                 GetComponent<BoxCollider>().enabled = true;
                 m_target.SetTargetable(true);
+                // 照準と当たり判定は扉の中央に残し、停車中の注視点だけを上げる。
+                var cameras = CameraManager.Instance;
+                if (m_lookHeight > 0f && cameras)
+                {
+                    var focus = new GameObject("Bedroom door focus");
+                    focus.transform.SetParent(transform, false);
+                    focus.transform.position = transform.position + Vector3.up * m_lookHeight;
+                    cameras.SwitchCamera("BattleCamera");
+                    cameras.RegisterLookTarget(focus);
+                    cameras.SetLookTarget(.65f);
+                }
             }
         }
 

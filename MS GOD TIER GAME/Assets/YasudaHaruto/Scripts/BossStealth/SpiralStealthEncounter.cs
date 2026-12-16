@@ -78,9 +78,9 @@ namespace YasudaHaruto
         private void PauseStairEffects()
         {
             if (!view.enabled) return;
-            lantern.enabled = false;
-            portrait.gameObject.SetActive(false);
-            m_lighting.enabled = false;
+            if (lantern) lantern.enabled = false;
+            if (portrait) portrait.gameObject.SetActive(false);
+            if (m_lighting) m_lighting.enabled = false;
             view.enabled = false;
         }
 

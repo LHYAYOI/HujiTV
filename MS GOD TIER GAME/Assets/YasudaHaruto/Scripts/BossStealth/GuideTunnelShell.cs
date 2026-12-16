@@ -36,6 +36,8 @@ namespace YasudaHaruto
                 {
                     float angle = j * (Mathf.PI * 2f / sides);
                     var offset = new Vector3(3.6f * Mathf.Sin(angle), 2.4f - 2.7f * Mathf.Cos(angle), 0);
+                    // 左右のレールと枕木の端が丸い床に埋まらないよう、帰着側の底だけを下げる。
+                    if (upperGate) offset.y -= .24f * Mathf.Max(0f, Mathf.Cos(angle));
                     offset = Vector3.Lerp(offset, new Vector3(2.32f * Mathf.Sin(angle),
                         .41f - 2.32f * Mathf.Cos(angle), 0), narrow);
                     vertices.Add(transform.InverseTransformPoint(pos + rot * offset));
@@ -48,7 +50,35 @@ namespace YasudaHaruto
             }
             if (closeEnd)
             {
+                // 出発側の先頭リングを共有し、ホームの開放端までベル状に広げる。
+                // UV.y の負側は入口の縁と石積み。ワゴンの通路を塞がない。
+                int previous = 0;
+                void Flare(float radius, float height, float depth, float distance)
+                {
+                    int ring = vertices.Count;
+                    for (int j = 0; j <= sides; j++)
+                    {
+                        float angle = j * (Mathf.PI * 2f / sides);
+                        Vector3 point = vertices[j];
+                        point.x -= (radius - 3.6f) * Mathf.Sin(angle);
+                        point.y -= (height - 2.7f) * Mathf.Cos(angle);
+                        point.z += depth;
+                        vertices.Add(point);
+                        uv.Add(new Vector2(j / (float)sides, -distance));
+                        if (j == 0) continue;
+                        triangles.Add(previous + j - 1); triangles.Add(ring + j - 1); triangles.Add(ring + j);
+                        triangles.Add(previous + j - 1); triangles.Add(ring + j); triangles.Add(previous + j);
+                    }
+                    previous = ring;
+                }
                 int rim = vertices.Count - sides - 1;
+                Flare(3.72f, 2.82f, .48f, .5f);
+                Flare(4.1f, 3.2f, .85f, 1f);
+                Flare(4.38f, 3.48f, .9f, 1.3f);
+                Flare(4.5f, 3.6f, .8f, 1.45f);
+                // 外周はホームの側壁と本棚の奥へ返し、手前に張り出させない。
+                Flare(7f, 5.8f, -.65f, 4f);
+                Flare(12f, 10f, -1.5f, 9f);
                 for (int j = 1; j < sides - 1; j++)
                     triangles.AddRange(new[] { rim, rim + j, rim + j + 1 });
             }
@@ -56,6 +86,7 @@ namespace YasudaHaruto
             m_mesh.SetVertices(vertices); m_mesh.SetUVs(0, uv); m_mesh.SetTriangles(triangles, 0);
             gameObject.AddComponent<MeshFilter>().sharedMesh = m_mesh;
             m_material = new Material(Resources.Load<Shader>("GuideReturnTunnel"));
+            if (upperGate) m_material.SetFloat("_TrackMesh", 1f);
             if (closeEnd) m_material.SetFloat("_TunnelLength", length);
             gameObject.AddComponent<MeshRenderer>().sharedMaterial = m_material;
         }

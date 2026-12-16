@@ -1,3 +1,4 @@
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Splines;
 using YasudaHaruto.WallRoom;
@@ -23,13 +24,25 @@ namespace YasudaHaruto
         {
             // 途中開始時は AreaBgmTrigger.Start より先に寝室の自動再生を止める。
             var flow = RideSceneFlow.Instance;
-            if (!m_titleLogo || !flow || !(flow.PendingStop >= RideStop.Maestro)) return;
+            if (!m_titleLogo || !flow || !(flow.PendingStop >= RideStop.Hall)) return;
             var bedroomMusic = m_bedroom.GetComponentInParent<AreaBgmTrigger>();
             if (bedroomMusic) bedroomMusic.enabled = false;
         }
 
         private void Start()
         {
+            // 発表シーンの通常乗車カメラだけ目線を上げる。車体・当たり判定と専用カメラは動かさない。
+            // 正面の本まで約37cm、縦画角60度で画面下の占有率が約32%から16%になる。
+            if (m_titleLogo && CameraManager.Instance)
+            {
+                var view = CameraManager.Instance.GetCameraByName("FPSCamera").GetCamera();
+                if (view)
+                {
+                    var seat = view.gameObject.AddComponent<CinemachineCameraOffset>();
+                    seat.Offset = Vector3.up * .069f;
+                }
+            }
+
             var flow = RideSceneFlow.Instance;
             if (flow && m_titleLogo)
             {
@@ -43,9 +56,9 @@ namespace YasudaHaruto
             if (!flow || !flow.PendingStop.HasValue) return;
             var stop = flow.PendingStop.Value;
             flow.ConsumeStop();
-            if (m_titleLogo && stop >= RideStop.Maestro)
+            if (m_titleLogo && stop >= RideStop.Hall)
             {
-                // 通常は廊下進入時に再生し、分岐への SwitchPoint で停止する。
+                // 廊下の途中からでも一斉出現のトリガーが鳴らす。そこを飛ばす指揮者戦だけ先に再生。
                 if (stop == RideStop.Maestro)
                 {
                     var spawn = m_hall.GetComponentInChildren<HallwaySimultaneousSpawnTrigger>(true);
@@ -62,12 +75,22 @@ namespace YasudaHaruto
                 case RideStop.Bedroom:
                     Place(m_bedroom, 0f);
                     break;
+                case RideStop.Voices:
+                    // 「…話し声？」の Enter は寝室の12.5m。暗転が明けてから通過する。
+                    Place(m_bedroom, 10f);
+                    break;
                 case RideStop.CatchBall:
                     // 距離で検出する1戦目マーカーは通過済み。2戦目の出現と注視は通常進行に任せる。
                     m_firstEncounter.enabled = false;
                     // 遮蔽物を抜けた注視範囲の内側から開始し、停止・照準は通常のマーカーに任せる。
                     Place(m_bedroom, m_catchBallStop.GimmickPoint - .8f);
                     m_bedClearance.BeginPass();
+                    break;
+                case RideStop.Hall:
+                case RideStop.HallCrowd:
+                    var crowd = m_hall.GetComponentInChildren<HallwaySimultaneousSpawnTrigger>(true);
+                    Place(m_hall.Spline, stop == RideStop.HallCrowd && crowd ? crowd.GimmickPoint - 3f : 0f);
+                    if (crowd) crowd.StartPrewarm();
                     break;
                 case RideStop.Maestro:
                     Place(m_hall.Spline, m_maestroSpawn.GimmickPoint - 5f);
@@ -76,6 +99,9 @@ namespace YasudaHaruto
                 case RideStop.Wall:
                     Place(m_doors.Spline, 0f);
                     if (stop == RideStop.Wall) m_doors.SetRoute(1);
+                    break;
+                case RideStop.WallReturned:
+                    m_doors.BeginWallReturn();
                     break;
                 case RideStop.Result:
                     var result = gameObject.AddComponent<GuideReturnRide>();

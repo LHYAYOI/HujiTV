@@ -279,12 +279,33 @@ namespace YasudaHaruto.WallRoom
                 if (route.m_target) route.m_target.SetTargetable(available);
         }
 
-        public void PlaceAtWallExit(CartController cart)
+        private Route ActivateWallRoom()
         {
             var wall = m_routes[1];
+            foreach (var route in m_routes)
+                if (route != wall)
+                    foreach (var item in route.m_objects) item.gameObject.SetActive(false);
             m_rooms.position = wall.m_position;
             foreach (var item in wall.m_objects) item.gameObject.SetActive(true);
-            var rail = wall.m_toSpline.Spline;
+            return wall;
+        }
+
+        internal void BeginWallReturn()
+        {
+            var wall = ActivateWallRoom();
+            foreach (var item in wall.m_objects)
+            {
+                var encounter = item.GetComponentInChildren<WallGhostEncounter>(true);
+                if (!encounter) continue;
+                encounter.StartAtReturn();
+                return;
+            }
+            Debug.LogError("壁オバケの開始地点が見つかりません。", this);
+        }
+
+        public void PlaceAtWallExit(CartController cart)
+        {
+            var rail = ActivateWallRoom().m_toSpline.Spline;
             cart.SetSpline(rail, rail.CalculateLength(), false, true);
             cart.SetSpeed(0f);
         }

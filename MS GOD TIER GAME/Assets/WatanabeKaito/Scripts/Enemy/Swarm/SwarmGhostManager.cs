@@ -104,6 +104,9 @@ public class SwarmGhostManager : EnemyBase
     [SerializeField] private float m_disperseUpMax = 4.5f;
     [SerializeField] private float m_battleFinishDelayOnDisperse = 1.8f;
 
+    [Header("撃破・退散時セリフ設定")]
+    [SerializeField] private Vector3 m_deathTextOffset = new Vector3(0f, 1.0f, 0f);
+
 
     private List<SwarmGhost> m_activeSwarmGhostList = new List<SwarmGhost>(); // 現在出現している群れお化け
 
@@ -148,6 +151,8 @@ public class SwarmGhostManager : EnemyBase
     private float m_lastEmergeParticleTime = -10f; // 湧き煙パーティクルの間引きタイマー
 
     private float m_directEmergeAccumulator = 0f; // 直接移動割合の均等振り分け累積値
+
+    private bool m_hasPlayedDeathTextFlag = false; // 撃破・退散時セリフの重複表示防止フラグ
 
     private void Start()
     {
@@ -1526,6 +1531,11 @@ public class SwarmGhostManager : EnemyBase
     // すべての群れお化けを削除する
     public void RemoveAllSwarmGhosts()
     {
+        if (m_activeSwarmGhostList.Count > 0)
+        {
+            PlaySwarmDeathTextOnce(m_activeSwarmGhostList);
+        }
+
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {
             SwarmGhost swarmGhost = m_activeSwarmGhostList[i];
@@ -1557,6 +1567,37 @@ public class SwarmGhostManager : EnemyBase
     public int GetResidentCount()
     {
         return m_activeSwarmGhostList.Count;
+    }
+
+    // 群れの中心位置へ撃破・退散時のセリフを 1 回だけ表示する
+    private void PlaySwarmDeathTextOnce(List<SwarmGhost> targetGhosts)
+    {
+        if (m_hasPlayedDeathTextFlag)
+        {
+            return;
+        }
+
+        Vector3 sumPosition = Vector3.zero;
+        int validCount = 0;
+        if (targetGhosts != null)
+        {
+            for (int i = 0; i < targetGhosts.Count; i++)
+            {
+                if (targetGhosts[i] != null)
+                {
+                    sumPosition += targetGhosts[i].transform.position;
+                    validCount++;
+                }
+            }
+        }
+
+        if (validCount == 0)
+        {
+            return;
+        }
+
+        m_hasPlayedDeathTextFlag = true;
+        PlayDeathTextAt((sumPosition / validCount) + m_deathTextOffset);
     }
 
     public void SetCurrentHealth(int health)

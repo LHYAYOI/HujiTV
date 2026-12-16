@@ -15,6 +15,8 @@ namespace YasudaHaruto
         private float m_length;
         private float m_cruiseSpeed;
         private float m_gateDistance = float.PositiveInfinity;
+        private TerminalTrack m_platform;
+        private Light m_trackLight;
         private bool m_readyToPark;
         private bool m_leftStage;
         public bool HasArrived { get; private set; }
@@ -59,6 +61,18 @@ namespace YasudaHaruto
             cart.SetSpline(m_route, offset, false, !enteringFromWall);
             m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
             if (!enteringFromWall) cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
+            if (m_platform)
+            {
+                m_trackLight = new GameObject("帰還線の足元灯").AddComponent<Light>();
+                m_trackLight.transform.SetParent(m_route.transform, false);
+                m_trackLight.type = LightType.Spot;
+                m_trackLight.color = new Color(1f, .81f, .58f);
+                m_trackLight.range = 12f;
+                m_trackLight.spotAngle = 105f;
+                m_trackLight.innerSpotAngle = 62f;
+                m_trackLight.shadows = LightShadows.None;
+                m_trackLight.intensity = 0f;
+            }
             StartCoroutine(ShowResults(defeated));
         }
 
@@ -90,7 +104,11 @@ namespace YasudaHaruto
             else
             {
                 var station = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
-                if (upperGate) station.UseUpperGate();
+                if (upperGate)
+                {
+                    station.UseUpperGate();
+                    m_platform = station;
+                }
                 station.DockAt(end, arrival);
                 station.AppendTo(spline);
             }
@@ -133,7 +151,31 @@ namespace YasudaHaruto
 
         private void LateUpdate()
         {
-            if (!m_cart || HasArrived) return;
+            if (!m_cart) return;
+            float remaining = m_length - m_cart.SplineOffset;
+            // 最後の水平区間で浮き始め、停車後もタイトルと同じ高さに保つ。
+            if (m_platform && remaining < 2f)
+            {
+                Vector3 position = m_cart.transform.position;
+                position.y = m_platform.Berth.y + m_platform.HoverOffset.y * Mathf.SmoothStep(0f, 1f, 1f - remaining / 2f);
+                m_cart.transform.position = position;
+            }
+            if (HasArrived) return;
+            // 暗い谷間でも枕木が読めるように進行方向を照らし、ホーム灯の手前で消す。
+            if (m_trackLight && m_trackLight.enabled)
+            {
+                float t = Mathf.Clamp01(m_cart.SplineOffset / m_length);
+                Vector3 forward = m_route.EvaluateTangent(t);
+                if (forward.sqrMagnitude > .0001f)
+                {
+                    var frame = Quaternion.LookRotation(forward, Vector3.up);
+                    m_trackLight.transform.SetPositionAndRotation(m_cart.transform.position + frame * Vector3.up * 2.2f,
+                        frame * Quaternion.Euler(38f, 0f, 0f));
+                }
+                float distance = m_gateDistance - m_cart.SplineOffset;
+                m_trackLight.intensity = 12f * Mathf.SmoothStep(0f, 1f, distance / 7f);
+                if (distance <= 0f) m_trackLight.enabled = false;
+            }
             if (!m_bedroom && !m_leftStage && m_cart.SplineOffset > 9f)
             {
                 // 出口がトンネルの背後に隠れた時点で元の舞台を片づける。
@@ -151,7 +193,6 @@ namespace YasudaHaruto
                 camera.backgroundColor = gameObject.scene.path == RideSceneFlow.Happyou
                     ? Color.black : new Color(.065f, .085f, .14f);
             }
-            float remaining = m_length - m_cart.SplineOffset;
             if (remaining <= .03f && m_readyToPark)
             {
                 m_cart.SetSpeed(0f);
@@ -174,7 +215,7 @@ namespace YasudaHaruto
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
             if (gameObject.scene.path == RideSceneFlow.Happyou)
-                RideSceneFlow.Instance.ShowArrival();
+                RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
         }
     }

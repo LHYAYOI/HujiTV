@@ -26,12 +26,16 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
     [Header("指揮者お化け")]
     [SerializeField] private ConductorGhost m_conductorGhost;
 
+    [Header("撃破時セリフ設定")]
+    [SerializeField] private Vector3 m_maestroDeathTextOffset = new Vector3(0f, 1.55f, 0f);
+
     private bool m_battleStartFlag = false; // 戦闘（照準）開始フラグ
     private bool m_stealthControlledFlag = false; // 外部ステルス戦闘コントローラー制御中フラグ
     private CONDUCTOR_HIT_TARGET_TYPE m_pendingHitTargetType = CONDUCTOR_HIT_TARGET_TYPE.MAESTRO_BODY; // 魔法判定対象
     private bool m_clearingFlag = false; // クリア退散演出中フラグ
     private bool m_battleEndFlag = false; // 戦闘終了フラグ
     private bool m_wasDefeatedFlag = false; // 撃破完了フラグ
+    private bool m_hasPlayedDeathTextFlag = false; // 撃破時セリフの重複表示防止フラグ
 
     public bool WasDefeated => m_wasDefeatedFlag;
     public ConductorGhost ConductorGhost => m_conductorGhost;
@@ -293,6 +297,7 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
                 if (eventMagicType == MAGIC_TYPE.FIRE && m_conductorGhost.CanHitMaestroWithFireFlag())
                 {
                     m_conductorGhost.TriggerFireRetreat();
+                    PlayMaestroDeathTextOnce();
                     return true;
                 }
                 break;
@@ -363,5 +368,18 @@ public class ConductorGhostManager : EnemyBase, IMagicReceiver
             m_pendingHitTargetType = CONDUCTOR_HIT_TARGET_TYPE.RIGHT_LOWER;
             HandleMagicBulletHit(hitData);
         }
+    }
+
+    // マエストロ撃破（火当て引っ込み開始）時のセリフを 1 回だけ表示する
+    private void PlayMaestroDeathTextOnce()
+    {
+        if (m_hasPlayedDeathTextFlag)
+        {
+            return;
+        }
+
+        m_hasPlayedDeathTextFlag = true;
+        Vector3 basePosition = m_conductorGhost != null ? m_conductorGhost.transform.position : transform.position;
+        PlayDeathTextAt(basePosition + m_maestroDeathTextOffset);
     }
 }

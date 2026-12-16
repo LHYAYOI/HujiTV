@@ -35,6 +35,10 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [Tooltip("時間切れ後に前進して停止する GimmickSplineStop")]
     [SerializeField] private GimmickSplineStop m_detectedStop;
 
+    [Header("ステルス中の継続移動設定")]
+    [Tooltip("Stealth 到達時に停止せず、時間切れと同時刻に Detected 位置へ到達するよう移動し続けるか")]
+    [SerializeField] private bool m_moveDuringStealthFlag = true;
+
     [Header("シャンデリア参照")]
     [SerializeField] private TargetableObject m_chandelierTargetable;
     [SerializeField] private ChandelierBreakable m_chandelierBreakable;
@@ -138,12 +142,22 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     [SerializeField] private UnityEvent m_onDetectedByGhosts;
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
+    [Header("撃破時セリフ設定")]
+    [Tooltip("シャンデリア落下で群れを撃破した際に表示するセリフデータ")]
+    [SerializeField] private DeathTextData m_deathTextData;
+    [SerializeField] private Vector3 m_deathTextOffset = new Vector3(0f, 1.0f, 0f);
+
+    private const float DETECTED_ARRIVAL_EPSILON = 0.05f;
+    private const float DETECTED_EARLY_TRIGGER_TOLERANCE = 0.25f;
+
     private readonly List<SwarmGhost> m_spawnedGhosts = new List<SwarmGhost>();
     private readonly List<Quaternion> m_prewarmedRotations = new List<Quaternion>();
 
     private SWARM_STEALTH_STATE_TYPE m_stateType = SWARM_STEALTH_STATE_TYPE.NONE;
     private Coroutine m_activeCoroutine;
+    private Coroutine m_lookTargetMoveCoroutine;
     private GameObject m_runtimeLookTargetObject;
+    private bool m_hasRegisteredLookTargetFlag = false;
     private bool m_hasChandelierBrokenFlag = false;
     private bool m_hasBoundChandelierBreakFlag = false;
     private bool m_hasEnabledChandelierTargetFlag = false;
@@ -155,6 +169,13 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     private float m_prewarmMaxSpawnY;
     private Quaternion m_prewarmBaseRotation;
     private List<SwarmGhost> m_prewarmValidPrefabs;
+    private CartController m_activeCart;
+    private float m_savedCartSpeed = 0f;
+    private bool m_hasSavedCartSpeedFlag = false;
+    private bool m_stealthMovingActiveFlag = false;
+    private float m_detectedTargetSplineOffset = 0f;
+    private bool m_reachedDetectedColliderFlag = false;
+    private float m_stealthRemainingTime = 0f;
 
     public SWARM_STEALTH_STATE_TYPE StateType => m_stateType;
     public IReadOnlyList<SwarmGhost> SpawnedGhosts => m_spawnedGhosts;
@@ -193,6 +214,9 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             StopCoroutine(m_activeCoroutine);
             m_activeCoroutine = null;
         }
+
+        StopLookTargetMove();
+        m_hasRegisteredLookTargetFlag = false;
     }
 
     private void OnDestroy()
@@ -491,6 +515,8 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             return;
         }
 
+        CaptureCartAndSavedSpeed(hitData);
+
         if (m_hasDefeatedSwarmFlag || CountAliveGhosts() == 0)
         {
             CompleteByChandelierImmediate();
@@ -498,6 +524,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         }
 
         m_stateType = SWARM_STEALTH_STATE_TYPE.STEALTH_BATTLE;
+        ConfigureStealthMovementStart(hitData);
 
         // 少し上を向いてシャンデリア＋群れオバケを視界に収める（図4）
         LookAtStealthChandelierView();
@@ -521,6 +548,34 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     {
         RevealAllRemainingSwarmGhosts();
 
+        if (m_activeCart == null && hitData != null)
+        {
+            CaptureCartAndSavedSpeed(hitData);
+        }
+
+        // ステルス継続移動中に Detected コライダーへ到達した場合の同期処理
+        if (m_stateType == SWARM_STEALTH_STATE_TYPE.STEALTH_BATTLE && m_stealthMovingActiveFlag)
+        {
+            if (IsChandelierTriggeredOrSwarmDefeated() || CountAliveGhosts() == 0)
+            {
+                return;
+            }
+
+            m_reachedDetectedColliderFlag = true;
+            if (m_stealthRemainingTime <= DETECTED_EARLY_TRIGGER_TOLERANCE)
+            {
+                EndStealthVisualsForTimeout();
+                StartDetectedChargeSequence(hitData);
+            }
+            else
+            {
+                // 残り時間がまだある場合は Detected 位置で静止して時間切れを待つ
+                StopCartImmediately();
+            }
+
+            return;
+        }
+
         // シャンデリア落下で既に撃破済みならバレ停止点を通過する
         if (m_stateType != SWARM_STEALTH_STATE_TYPE.MOVING_TO_DETECTED)
         {
@@ -530,29 +585,20 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         if (m_hasDefeatedSwarmFlag || CountAliveGhosts() == 0)
         {
             m_stateType = SWARM_STEALTH_STATE_TYPE.COMPLETED;
+            RestoreSavedCartSpeed();
             m_onEncounterCompleted?.Invoke();
             return;
         }
 
-        m_stateType = SWARM_STEALTH_STATE_TYPE.DETECTED_CHARGE;
-
-        if (m_detectedStop != null && hitData != null)
-        {
-            m_detectedStop.StopHit(hitData);
-        }
-
-        if (m_activeCoroutine != null)
-        {
-            StopCoroutine(m_activeCoroutine);
-        }
-
-        m_activeCoroutine = StartCoroutine(DetectedChargeRoutine());
+        StartDetectedChargeSequence(hitData);
     }
 
     private IEnumerator StealthBattleRoutine()
     {
         m_hasEnabledChandelierTargetFlag = false;
 
+        float totalStealthDuration = GetTotalStealthDuration();
+        float totalElapsed = 0f;
         float delayElapsed = 0f;
         while (delayElapsed < m_targetAppearDelay)
         {
@@ -562,7 +608,14 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
                 yield break;
             }
 
-            delayElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            delayElapsed += dt;
+            totalElapsed += dt;
+            if (m_stealthMovingActiveFlag)
+            {
+                m_stealthRemainingTime = Mathf.Max(0f, totalStealthDuration - totalElapsed);
+                UpdateStealthCartSpeed(m_stealthRemainingTime);
+            }
             yield return null;
         }
 
@@ -583,7 +636,15 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         while (m_stateType == SWARM_STEALTH_STATE_TYPE.STEALTH_BATTLE)
         {
             yield return null;
-            battleElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            battleElapsed += dt;
+            totalElapsed += dt;
+
+            if (m_stealthMovingActiveFlag)
+            {
+                m_stealthRemainingTime = Mathf.Max(0f, totalStealthDuration - totalElapsed);
+                UpdateStealthCartSpeed(m_stealthRemainingTime);
+            }
 
             if (IsChandelierTriggeredOrSwarmDefeated())
             {
@@ -594,7 +655,8 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             bool hasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
             if (hasTimeLimitFlag && battleElapsed >= m_battleData.BattleTime)
             {
-                BeginMoveToDetectedPosition();
+                m_activeCoroutine = null;
+                HandleStealthTimeUp();
                 yield break;
             }
         }
@@ -658,6 +720,8 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             m_stealthBattleController.EndStealthPresentation();
             if (m_returnToFpsCameraOnDefeatFlag)
             {
+                StopLookTargetMove();
+                m_hasRegisteredLookTargetFlag = false;
                 m_stealthBattleController.ReturnCameraToFrontSmoothly();
             }
         }
@@ -665,7 +729,7 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         m_stateType = SWARM_STEALTH_STATE_TYPE.COMPLETED;
         m_activeCoroutine = null;
 
-        m_stealthStop?.Move();
+        RestoreSavedCartSpeed();
         m_onEncounterCompleted?.Invoke();
     }
 
@@ -678,17 +742,19 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null && m_returnToFpsCameraOnDefeatFlag)
         {
+            StopLookTargetMove();
+            m_hasRegisteredLookTargetFlag = false;
             m_stealthBattleController.ReturnCameraToFrontSmoothly();
         }
 
         m_stateType = SWARM_STEALTH_STATE_TYPE.COMPLETED;
-        m_stealthStop?.Move();
+        RestoreSavedCartSpeed();
         m_onEncounterCompleted?.Invoke();
     }
 
-    private void BeginMoveToDetectedPosition()
+    private void EndStealthVisualsForTimeout()
     {
-        // 時間切れ：シャンデリア照準とビネット・ズームを解除し、図5の位置まで前進する
+        // 時間切れ：シャンデリア照準とビネット・ズームを解除し、群れオバケ方向へカメラを向ける
         if (m_chandelierTargetable != null)
         {
             m_chandelierTargetable.SetTargetable(false);
@@ -700,11 +766,57 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         }
 
         LookAtSwarmGhosts();
+    }
 
+    private void HandleStealthTimeUp()
+    {
+        EndStealthVisualsForTimeout();
+
+        if (m_stealthMovingActiveFlag)
+        {
+            bool reachedDetectedPositionFlag = m_reachedDetectedColliderFlag
+                || m_activeCart == null
+                || (m_detectedTargetSplineOffset - m_activeCart.SplineOffset) <= DETECTED_ARRIVAL_EPSILON;
+
+            if (reachedDetectedPositionFlag)
+            {
+                StartDetectedChargeSequence(null);
+                return;
+            }
+        }
+
+        BeginMoveToDetectedPosition();
+    }
+
+    private void BeginMoveToDetectedPosition()
+    {
+        m_stealthMovingActiveFlag = false;
         m_stateType = SWARM_STEALTH_STATE_TYPE.MOVING_TO_DETECTED;
         m_activeCoroutine = null;
 
-        m_stealthStop?.Move();
+        RestoreSavedCartSpeed();
+    }
+
+    private void StartDetectedChargeSequence(HitData hitData)
+    {
+        m_stealthMovingActiveFlag = false;
+        m_stateType = SWARM_STEALTH_STATE_TYPE.DETECTED_CHARGE;
+
+        if (m_activeCart != null)
+        {
+            StopCartImmediately();
+        }
+        else if (m_detectedStop != null && hitData != null)
+        {
+            m_detectedStop.StopHit(hitData);
+        }
+
+        if (m_activeCoroutine != null)
+        {
+            StopCoroutine(m_activeCoroutine);
+        }
+
+        m_activeCoroutine = StartCoroutine(DetectedChargeRoutine());
     }
 
     private IEnumerator DetectedChargeRoutine()
@@ -785,10 +897,12 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         if (m_stealthBattleController != null && m_returnToFpsCameraAfterChargeFlag)
         {
+            StopLookTargetMove();
+            m_hasRegisteredLookTargetFlag = false;
             m_stealthBattleController.ReturnCameraToFrontSmoothly();
         }
 
-        m_detectedStop?.Move();
+        RestoreSavedCartSpeed();
         m_onEncounterCompleted?.Invoke();
     }
 
@@ -922,6 +1036,11 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
         }
 
         m_hasDefeatedSwarmFlag = true;
+
+        if (m_deathTextData != null && CountAliveGhosts() > 0)
+        {
+            EnemyDeathTextHub.RequestPlayText(GetCurrentSwarmCenterPosition() + m_deathTextOffset, m_deathTextData);
+        }
 
         for (int i = 0; i < m_spawnedGhosts.Count; i++)
         {
@@ -1093,6 +1212,17 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
             return;
         }
 
+        bool alreadyBattleCameraFlag = CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera";
+
+        // 既に BattleCamera で同一の注視オブジェクトを見ている場合は、オブジェクト位置を滑らかに補間移動させる
+        if (alreadyBattleCameraFlag && m_runtimeLookTargetObject != null && m_hasRegisteredLookTargetFlag)
+        {
+            StartLookTargetMove(worldPosition, duration);
+            return;
+        }
+
+        StopLookTargetMove();
+
         if (m_runtimeLookTargetObject == null)
         {
             m_runtimeLookTargetObject = new GameObject($"{gameObject.name}_LookTarget");
@@ -1100,7 +1230,6 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         m_runtimeLookTargetObject.transform.position = worldPosition;
 
-        bool alreadyBattleCameraFlag = CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera";
         if (!alreadyBattleCameraFlag)
         {
             CameraManager.Instance.ResetCameraOrientation();
@@ -1108,11 +1237,69 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
 
         CameraManager.Instance.RegisterLookTarget(m_runtimeLookTargetObject);
         CameraManager.Instance.SetLookTarget(duration);
+        m_hasRegisteredLookTargetFlag = true;
 
         if (!alreadyBattleCameraFlag)
         {
             CameraManager.Instance.SwitchCamera("BattleCamera");
         }
+    }
+
+    private void StartLookTargetMove(Vector3 targetWorldPosition, float duration)
+    {
+        StopLookTargetMove();
+
+        if (m_runtimeLookTargetObject == null)
+        {
+            return;
+        }
+
+        if (duration <= 0f)
+        {
+            m_runtimeLookTargetObject.transform.position = targetWorldPosition;
+            return;
+        }
+
+        m_lookTargetMoveCoroutine = StartCoroutine(MoveLookTargetRoutine(targetWorldPosition, duration));
+    }
+
+    private void StopLookTargetMove()
+    {
+        if (m_lookTargetMoveCoroutine != null)
+        {
+            StopCoroutine(m_lookTargetMoveCoroutine);
+            m_lookTargetMoveCoroutine = null;
+        }
+    }
+
+    private IEnumerator MoveLookTargetRoutine(Vector3 targetWorldPosition, float duration)
+    {
+        Vector3 startPosition = m_runtimeLookTargetObject.transform.position;
+        float elapsed = 0f;
+
+        while (elapsed < duration)
+        {
+            if (m_runtimeLookTargetObject == null)
+            {
+                m_lookTargetMoveCoroutine = null;
+                yield break;
+            }
+
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            float eased = t < 0.5f
+                ? 4f * t * t * t
+                : 1f - Mathf.Pow(-2f * t + 2f, 3f) * 0.5f;
+            m_runtimeLookTargetObject.transform.position = Vector3.Lerp(startPosition, targetWorldPosition, eased);
+            yield return null;
+        }
+
+        if (m_runtimeLookTargetObject != null)
+        {
+            m_runtimeLookTargetObject.transform.position = targetWorldPosition;
+        }
+
+        m_lookTargetMoveCoroutine = null;
     }
 
     private void BindChandelierBreakEvent()
@@ -1141,5 +1328,148 @@ public class SwarmGhostStealthBattleController : MonoBehaviour
     {
         m_hasChandelierBrokenFlag = true;
         DefeatAllSwarmGhosts();
+    }
+
+    private void CaptureCartAndSavedSpeed(HitData hitData)
+    {
+        CartController cart = hitData != null ? hitData.GetHitObjectComponent<CartController>() : null;
+        if (cart == null)
+        {
+            cart = m_activeCart;
+        }
+
+        if (cart == null)
+        {
+            return;
+        }
+
+        m_activeCart = cart;
+        if (m_hasSavedCartSpeedFlag)
+        {
+            return;
+        }
+
+        float currentSpeed = cart.Speed;
+        // 既存シーンで GimmickSplineStop.StopHit が先行実行されていた場合は進入前速度を復元して取得する
+        if (Mathf.Abs(currentSpeed) <= 0.0001f && m_stealthStop != null)
+        {
+            m_stealthStop.Move();
+            currentSpeed = cart.Speed;
+        }
+
+        if (Mathf.Abs(currentSpeed) <= 0.0001f)
+        {
+            currentSpeed = cart.BaseSpeed;
+        }
+
+        m_savedCartSpeed = currentSpeed;
+        m_hasSavedCartSpeedFlag = true;
+    }
+
+    private void ConfigureStealthMovementStart(HitData hitData)
+    {
+        m_reachedDetectedColliderFlag = false;
+
+        float totalDuration = GetTotalStealthDuration();
+        bool canContinuousMoveFlag = m_moveDuringStealthFlag
+            && HasValidTimeLimitFlag()
+            && totalDuration > 0f
+            && m_detectedStop != null
+            && m_activeCart != null;
+
+        if (!canContinuousMoveFlag)
+        {
+            m_stealthMovingActiveFlag = false;
+            if (m_activeCart != null)
+            {
+                StopCartImmediately();
+            }
+            else if (m_stealthStop != null && hitData != null)
+            {
+                m_stealthStop.StopHit(hitData);
+            }
+            return;
+        }
+
+        m_stealthMovingActiveFlag = true;
+        m_detectedTargetSplineOffset = ComputeDetectedTargetSplineOffset(m_activeCart);
+        m_stealthRemainingTime = totalDuration;
+        UpdateStealthCartSpeed(m_stealthRemainingTime);
+    }
+
+    private bool HasValidTimeLimitFlag()
+    {
+        return m_battleData != null && m_battleData.HasTimeLimit && m_battleData.BattleTime > 0f;
+    }
+
+    private float GetTotalStealthDuration()
+    {
+        float battleTime = m_battleData != null ? Mathf.Max(0f, m_battleData.BattleTime) : 0f;
+        return Mathf.Max(0f, m_targetAppearDelay) + battleTime;
+    }
+
+    private float ComputeDetectedTargetSplineOffset(CartController cart)
+    {
+        float targetOffset = m_detectedStop.GimmickPoint;
+        float hitMargin = 0f;
+
+        SphereCollider detectedSphere = m_detectedStop.GetComponent<SphereCollider>();
+        if (detectedSphere != null)
+        {
+            Vector3 lossyScale = m_detectedStop.transform.lossyScale;
+            float maxScale = Mathf.Max(Mathf.Abs(lossyScale.x), Mathf.Max(Mathf.Abs(lossyScale.y), Mathf.Abs(lossyScale.z)));
+            hitMargin += detectedSphere.radius * maxScale;
+        }
+
+        BoxCollider cartBox = cart.GetComponent<BoxCollider>();
+        if (cartBox != null)
+        {
+            hitMargin += cartBox.size.z * 0.5f * Mathf.Abs(cart.transform.lossyScale.z);
+        }
+
+        float adjustedOffset = targetOffset - hitMargin;
+        return adjustedOffset > cart.SplineOffset ? adjustedOffset : targetOffset;
+    }
+
+    private void UpdateStealthCartSpeed(float remainingTime)
+    {
+        if (!m_stealthMovingActiveFlag || m_activeCart == null || m_reachedDetectedColliderFlag)
+        {
+            return;
+        }
+
+        float remainingDistance = m_detectedTargetSplineOffset - m_activeCart.SplineOffset;
+        if (remainingDistance <= 0f)
+        {
+            m_activeCart.SetSpeed(0f);
+            return;
+        }
+
+        float safeTime = Mathf.Max(remainingTime, Time.deltaTime, 0.0001f);
+        float desiredSpeed = remainingDistance / safeTime;
+        float maxSpeed = Mathf.Max(Mathf.Abs(m_savedCartSpeed), 1f);
+        m_activeCart.SetSpeed(Mathf.Clamp(desiredSpeed, 0f, maxSpeed));
+    }
+
+    private void StopCartImmediately()
+    {
+        if (m_activeCart != null)
+        {
+            m_activeCart.SetSpeed(0f);
+        }
+    }
+
+    private void RestoreSavedCartSpeed()
+    {
+        m_stealthMovingActiveFlag = false;
+
+        if (m_activeCart != null && m_hasSavedCartSpeedFlag)
+        {
+            m_activeCart.SetSpeed(m_savedCartSpeed);
+            return;
+        }
+
+        m_stealthStop?.Move();
+        m_detectedStop?.Move();
     }
 }
