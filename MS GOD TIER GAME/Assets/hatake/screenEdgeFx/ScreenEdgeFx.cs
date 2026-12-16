@@ -6,7 +6,8 @@ using UnityEngine.Rendering.Universal;
 namespace Hatake.ScreenFx
 {
     /// <summary>
-    /// 画面全体の縁取り演出(紫の星空ともや / ざらついた縁の暗がり)。
+    /// 画面全体の縁取り演出(紫の星空ともや / ざらついた縁の暗がり / 白い霧)。
+    /// 霧は決まった秒数(Loop Seconds)ごとにまったく同じ絵へ戻るので、つなぎ目なしでループする。
     /// シーンに 1 つ置くだけで動く。URP のレンダラー設定は変更しない(実行時にパスを差し込む)。
     /// 強さが 0 の間はパスを差し込まないので負荷は掛からない。
     /// </summary>
@@ -81,6 +82,52 @@ namespace Hatake.ScreenFx
             [Range(0f, 1f)] public float jitter = 0.06f;
         }
 
+        [Serializable]
+        public sealed class MistSettings
+        {
+            [Range(0f, 1f)] public float weight = 0f;
+
+            [Header("縁の形")]
+            [Tooltip("霧の内側の縁(画面中央 = 0、端 = 1)。左・右・下・上の順。小さいほど霧が厚い")]
+            [Range(0f, 0.95f)] public float left = 0.34f;
+            [Range(0f, 0.95f)] public float right = 0.34f;
+            [Range(0f, 0.95f)] public float bottom = 0.08f;
+            [Range(0f, 0.95f)] public float top = 0.45f;
+            [Tooltip("霧が出始める距離(内側の縁 = 0、画面の端 = 1)。Noise Amount の半分 + Breathe より大きくすると、中央は必ず霧なしになり、その分の計算も省ける")]
+            [Range(0f, 1.5f)] public float start = 0.45f;
+            [Tooltip("霧が最も濃くなる距離")]
+            [Range(0f, 2f)] public float end = 0.85f;
+            [Tooltip("縁の境目をノイズで崩す量")]
+            [Range(0f, 1.5f)] public float noiseAmount = 0.65f;
+
+            [Header("色")]
+            [Tooltip("厚いところの色。アルファが濃さ")]
+            public Color color = new Color(0.88f, 0.89f, 0.92f, 0.97f);
+            [Tooltip("薄いところの色")]
+            public Color shadowColor = new Color(0.42f, 0.43f, 0.46f, 1f);
+
+            [Header("雲")]
+            [Tooltip("大きな雲の倍率(小さいほど大きな雲)")]
+            public float scale = 0.5f;
+            [Tooltip("細かい雲の倍率")]
+            public float detailScale = 1.05f;
+            [Tooltip("渦巻かせるゆがみの倍率と量")]
+            public float warpScale = 0.35f;
+            [Range(0f, 1f)] public float warp = 0.3f;
+
+            [Header("ループ")]
+            [Tooltip("この秒数ごとに同じ絵へ戻る(つなぎ目なし)。長いほどゆっくり動く")]
+            [Min(1f)] public float loopSeconds = 16f;
+            [Tooltip("1 ループで大きな雲が流れる量(ノイズの枚数。整数なのでループの終わりが始めとつながる)")]
+            public Vector2Int scaleTiles = new Vector2Int(1, 0);
+            [Tooltip("1 ループで細かい雲が流れる量")]
+            public Vector2Int detailTiles = new Vector2Int(-1, 1);
+            [Tooltip("1 ループでゆがみが流れる量")]
+            public Vector2Int warpTiles = new Vector2Int(0, 1);
+            [Tooltip("霧が寄せては引く幅(1 ループで 1 往復)")]
+            [Range(0f, 0.3f)] public float breathe = 0.06f;
+        }
+
         [SerializeField] private Shader m_shader;
         [Tooltip("空なら実行時に作る。差し替える場合は R:もや G:ざらつき B:星 のリピート可能なテクスチャ")]
         [SerializeField] private Texture2D m_noiseTexture;
@@ -88,7 +135,7 @@ namespace Hatake.ScreenFx
         [SerializeField] private Camera m_targetCamera;
         [Tooltip("掛ける位置。既定の AfterRendering は最後の画面へ直接描く(追加のコピーが起きない)。AfterRenderingPostProcessing にすると Render Scale の解像度で描くが、URP が画面のコピーを 1 回足すことがある")]
         [SerializeField] private RenderPassEvent m_passEvent = RenderPassEvent.AfterRendering;
-        [Tooltip("モバイルではテクスチャ読みを 5 回から 3 回に減らす")]
+        [Tooltip("モバイルではテクスチャ読みを減らす(星空 5 → 3 回、霧 3 → 2 回)")]
         [SerializeField] private bool m_liteOnMobile = true;
         [Tooltip("Time.timeScale を無視して動かす")]
         [SerializeField] private bool m_useUnscaledTime = false;
@@ -97,6 +144,7 @@ namespace Hatake.ScreenFx
 
         [SerializeField] private NebulaSettings m_nebula = new NebulaSettings();
         [SerializeField] private GrungeSettings m_grunge = new GrungeSettings();
+        [SerializeField] private MistSettings m_mist = new MistSettings();
 
         private const int k_noiseSize = 256;
         private const string k_liteKeyword = "_EDGEFX_LITE";
@@ -122,6 +170,14 @@ namespace Hatake.ScreenFx
         private static readonly int s_gruSt1Id = Shader.PropertyToID("_GruSt1");
         private static readonly int s_gruColorId = Shader.PropertyToID("_GruColor");
         private static readonly int s_gruParamsId = Shader.PropertyToID("_GruParams");
+        private static readonly int s_mistSidesId = Shader.PropertyToID("_MistSides");
+        private static readonly int s_mistSidesInvId = Shader.PropertyToID("_MistSidesInv");
+        private static readonly int s_mistMaskId = Shader.PropertyToID("_MistMask");
+        private static readonly int s_mistSt0Id = Shader.PropertyToID("_MistSt0");
+        private static readonly int s_mistSt1Id = Shader.PropertyToID("_MistSt1");
+        private static readonly int s_mistSt2Id = Shader.PropertyToID("_MistSt2");
+        private static readonly int s_mistColorId = Shader.PropertyToID("_MistColor");
+        private static readonly int s_mistShadowId = Shader.PropertyToID("_MistShadow");
 
         private ScreenEdgeFxPass m_pass;
         private Material m_material;
@@ -134,9 +190,36 @@ namespace Hatake.ScreenFx
         private float m_nebulaFadeSpeed;
         private float m_grungeFadeTarget;
         private float m_grungeFadeSpeed;
+        private float m_mistFadeTarget;
+        private float m_mistFadeSpeed;
 
         public NebulaSettings Nebula => m_nebula;
         public GrungeSettings Grunge => m_grunge;
+        public MistSettings Mist => m_mist;
+
+        /// <summary>白い霧の強さ(0〜1)。</summary>
+        public float MistWeight
+        {
+            get => m_mist.weight;
+            set
+            {
+                m_mist.weight = Mathf.Clamp01(value);
+                m_mistFadeSpeed = 0f;
+            }
+        }
+
+        /// <summary>白い霧を seconds 秒かけて target の強さにする。</summary>
+        public void FadeMist(float target, float seconds)
+        {
+            m_mistFadeTarget = Mathf.Clamp01(target);
+            if (seconds <= 0f)
+            {
+                MistWeight = m_mistFadeTarget;
+                return;
+            }
+
+            m_mistFadeSpeed = Mathf.Abs(m_mistFadeTarget - m_mist.weight) / seconds;
+        }
 
         /// <summary>星空ともやの強さ(0〜1)。</summary>
         public float NebulaWeight
@@ -267,15 +350,25 @@ namespace Hatake.ScreenFx
                     m_grungeFadeSpeed = 0f;
                 }
             }
+
+            if (m_mistFadeSpeed > 0f)
+            {
+                m_mist.weight = Mathf.MoveTowards(m_mist.weight, m_mistFadeTarget, m_mistFadeSpeed * dt);
+                if (Mathf.Approximately(m_mist.weight, m_mistFadeTarget))
+                {
+                    m_mistFadeSpeed = 0f;
+                }
+            }
         }
 
         private void OnBeginCameraRendering(ScriptableRenderContext context, Camera cam)
         {
             bool drawNebula = m_nebula.weight > 0.001f;
             bool drawGrunge = m_grunge.weight > 0.001f;
+            bool drawMist = m_mist.weight > 0.001f;
 
             // 強さが 0 なら何も差し込まない
-            if ((!drawNebula && !drawGrunge) || !IsTargetCamera(cam))
+            if ((!drawNebula && !drawGrunge && !drawMist) || !IsTargetCamera(cam))
             {
                 return;
             }
@@ -285,11 +378,11 @@ namespace Hatake.ScreenFx
                 return;
             }
 
-            UpdateMaterial(cam, drawNebula, drawGrunge);
-            UpdateMesh(drawNebula, drawGrunge);
+            UpdateMaterial(cam, drawNebula, drawGrunge, drawMist);
+            UpdateMesh(drawNebula, drawGrunge, drawMist);
 
             m_pass.renderPassEvent = m_passEvent;
-            m_pass.Setup(m_mesh, m_material, drawNebula, drawGrunge);
+            m_pass.Setup(m_mesh, m_material, drawNebula, drawGrunge, drawMist);
             cam.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(m_pass);
         }
 
@@ -357,13 +450,14 @@ namespace Hatake.ScreenFx
             return true;
         }
 
-        private void UpdateMaterial(Camera cam, bool drawNebula, bool drawGrunge)
+        private void UpdateMaterial(Camera cam, bool drawNebula, bool drawGrunge, bool drawMist)
         {
             float time = Application.isPlaying ? (m_useUnscaledTime ? Time.unscaledTime : Time.time) : 0f;
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear;
 
             m_material.SetTexture(s_noiseTexId, m_noiseTexture != null ? m_noiseTexture : m_generatedNoise);
-            m_material.SetVector(s_aspectId, new Vector4(cam.aspect, 0f, 0f, 0f));
+            // y は上下の向き(パスを記録するときに決まる。既定は 1)
+            m_material.SetVector(s_aspectId, new Vector4(cam.aspect, 1f, 0f, 0f));
 
             bool lite = m_liteOnMobile && Application.isMobilePlatform;
             if (lite != m_material.IsKeywordEnabled(k_liteKeyword))
@@ -415,6 +509,36 @@ namespace Hatake.ScreenFx
                 m_material.SetColor(s_gruColorId, ToShaderColor(s.color, linear));
                 m_material.SetVector(s_gruParamsId, new Vector4(s.grain, 0f, 0f, 0f));
             }
+
+            if (drawMist)
+            {
+                MistSettings s = m_mist;
+
+                // ループの中の位置(0〜1)。ずらしはノイズの整数枚ぶんなので、1 のときの絵は 0 のときと同じ。
+                // 長く遊んでも精度が落ちないよう、時間は double で折り返す
+                double loop = Mathf.Max(s.loopSeconds, 1f);
+                double clock = Application.isPlaying ? (m_useUnscaledTime ? Time.unscaledTimeAsDouble : Time.timeAsDouble) : 0.0;
+                float phase = (float)((clock % loop) / loop);
+                float breathe = s.breathe * Mathf.Sin(phase * Mathf.PI * 2f);
+                float start = s.start + breathe;
+
+                Vector4 sides = MistSides(s);
+                m_material.SetVector(s_mistSidesId, sides);
+                m_material.SetVector(s_mistSidesInvId, new Vector4(1f / (1f - sides.x), 1f / (1f - sides.y), 1f / (1f - sides.z), 1f / (1f - sides.w)));
+                m_material.SetVector(s_mistMaskId, new Vector4(start, InvRange(s.start, s.end), Mathf.Max(s.noiseAmount, 0f), s.weight));
+                m_material.SetVector(s_mistSt0Id, ScaleOffset(s.scale, s.scale, s.scaleTiles.x * phase, s.scaleTiles.y * phase));
+                m_material.SetVector(s_mistSt1Id, ScaleOffset(s.detailScale, s.detailScale, 0.31f + s.detailTiles.x * phase, 0.57f + s.detailTiles.y * phase));
+                m_material.SetVector(s_mistSt2Id, ScaleOffset(s.warpScale, s.warpScale, 0.73f + s.warpTiles.x * phase, 0.19f + s.warpTiles.y * phase));
+                m_material.SetColor(s_mistColorId, ToShaderColor(s.color, linear));
+                Color shadow = ToShaderColor(s.shadowColor, linear);
+                shadow.a = s.warp;
+                m_material.SetColor(s_mistShadowId, shadow);
+            }
+        }
+
+        private static Vector4 MistSides(MistSettings s)
+        {
+            return new Vector4(Mathf.Clamp(s.left, 0f, 0.95f), Mathf.Clamp(s.right, 0f, 0.95f), Mathf.Clamp(s.bottom, 0f, 0.95f), Mathf.Clamp(s.top, 0f, 0.95f));
         }
 
         private static Vector4 BoxVector(Vector2 box)
@@ -482,7 +606,7 @@ namespace Hatake.ScreenFx
             return mesh;
         }
 
-        private void UpdateMesh(bool drawNebula, bool drawGrunge)
+        private void UpdateMesh(bool drawNebula, bool drawGrunge, bool drawMist)
         {
             Vector2 hole = new Vector2(1f, 1f);
             if (drawNebula)
@@ -498,6 +622,16 @@ namespace Hatake.ScreenFx
             {
                 GrungeSettings s = m_grunge;
                 hole = Vector2.Min(hole, HoleHalf(s.boxSize, s.start - 0.5f * Mathf.Max(s.noiseAmount, 0f)));
+            }
+
+            if (drawMist)
+            {
+                // 左右・上下で縁が違うので、狭いほうで見積もる(穴が小さくなるだけで、霧は欠けない)
+                MistSettings s = m_mist;
+                Vector4 sides = MistSides(s);
+                Vector2 box = new Vector2(Mathf.Min(sides.x, sides.y), Mathf.Min(sides.z, sides.w));
+                float e0 = s.start - Mathf.Abs(s.breathe) - 0.5f * Mathf.Max(s.noiseAmount, 0f);
+                hole = Vector2.Min(hole, HoleHalf(box, e0));
             }
 
             // 少し内側に取って、境目の欠けを防ぐ
