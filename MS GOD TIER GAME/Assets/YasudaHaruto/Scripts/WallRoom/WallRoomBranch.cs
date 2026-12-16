@@ -112,6 +112,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private MagicData m_openMagic;
         [SerializeField, Range(0f, 1f), Tooltip("入力待ちの全扉の発光強度。0で従来の順送り")]
         private float m_idlePulseStrength;
+        [Header("SE")]
+        [SerializeField] private string m_doorCreakSeId = "DoorCreakBig_SE";
+        [SerializeField, Min(0f)] private float m_doorCreakSeDelay = 0f;
         private BookNetworkServer m_server;
         private float m_visitStart;
         private bool m_castThisFrame;
@@ -345,6 +348,11 @@ namespace YasudaHaruto.WallRoom
             front.speed = speed * .32f;
             if (route.m_roomDoorAnimator) route.m_roomDoorAnimator.speed = roomSpeed * .32f;
             route.m_openDoors.Play();
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_doorCreakSeId))
+            {
+                Vector3 sePosition = route.m_hinge != null ? route.m_hinge.position : transform.position;
+                AudioManager.Instance.PlaySE(m_doorCreakSeId, sePosition, m_doorCreakSeDelay);
+            }
             // 選択が停車より早い場合も、停止ギミックがワゴンを受け取ってから再発進する。
             bool opened = false;
             while (m_cart.CurrentSpline == Spline)

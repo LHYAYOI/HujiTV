@@ -23,6 +23,9 @@ namespace YasudaHaruto.WallRoom
             new Keyframe(.31f, 1f),
             new Keyframe(.44f, 1f),
             new Keyframe(.94f, 0f));
+        [Header("SE")]
+        [SerializeField] private string m_thunderSeId = "Thunder_SE";
+        [SerializeField, Min(0f)] private float m_thunderSeDelay = 0f;
 
         private Light m_fill;
         private Light m_flash;
@@ -62,6 +65,10 @@ namespace YasudaHaruto.WallRoom
                 if (!m_flash) CreateLight();
                 m_flash.gameObject.SetActive(true);
                 m_elapsed = 0f;
+                if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_thunderSeId))
+                {
+                    AudioManager.Instance.PlaySE(m_thunderSeId, m_window, m_thunderSeDelay);
+                }
             }
 
             if (!m_flash || !m_flash.gameObject.activeSelf) return;

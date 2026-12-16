@@ -682,6 +682,12 @@ public class AudioManager : MonoBehaviour
     // SE再生（位置指定あり）
     public void PlaySE(string id, Vector3 position)
     {
+        PlaySE(id, position, 0f);
+    }
+
+    // SE再生（位置・追加遅延指定あり）
+    public void PlaySE(string id, Vector3 position, float extraDelaySeconds)
+    {
         if (!m_seDictionary.TryGetValue(id, out SoundData data))
         {
             return;
@@ -700,15 +706,16 @@ public class AudioManager : MonoBehaviour
         AudioClip clipToPlay = data.GetClip();
         if (clipToPlay == null) return;
 
-        StartCoroutine(PlaySECoroutine(data, clipToPlay, position));
+        StartCoroutine(PlaySECoroutine(data, clipToPlay, position, Mathf.Max(0f, extraDelaySeconds)));
     }
 
     // SE再生のコルーチン
-    private IEnumerator PlaySECoroutine(SoundData data, AudioClip clip, Vector3 position)
+    private IEnumerator PlaySECoroutine(SoundData data, AudioClip clip, Vector3 position, float extraDelaySeconds)
     {
-        if (data.m_delay > 0f)
+        float totalDelay = Mathf.Max(0f, data.m_delay) + extraDelaySeconds;
+        if (totalDelay > 0f)
         {
-            yield return new WaitForSeconds(data.m_delay);
+            yield return new WaitForSeconds(totalDelay);
         }
 
         GameObject seObj = new GameObject($"SE_{data.m_id}");
@@ -751,5 +758,19 @@ public class AudioManager : MonoBehaviour
 
         // Exposeしたパラメータ名 "SE_Volume" を指定して適用
         m_audioMixer.SetFloat("SE_Volume", decibel);
+    }
+
+    public AudioMixerGroup SeMixerGroup => m_seGroup;
+
+    // 登録済みの SE 用 SoundData を ID から取得する（ループ SE 再生コンポーネント等向け）
+    public bool TryGetSeSoundData(string id, out SoundData soundData)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            soundData = null;
+            return false;
+        }
+
+        return m_seDictionary.TryGetValue(id, out soundData);
     }
 }

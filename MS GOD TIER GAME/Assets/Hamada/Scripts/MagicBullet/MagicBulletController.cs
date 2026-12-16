@@ -26,9 +26,16 @@ public class MagicBulletController : MonoBehaviour
 
     [SerializeField] List<BezierControlPoint> m_bezierControlPoints;
 
+    [Header("着弾SE")]
+    [SerializeField] private string m_hitGhostSeId = "MagicDefeat_SE";
+    [SerializeField] private string m_hitFurnitureSeId = "MagicHitFurniture_SE";
+    [SerializeField] private string m_doorOpenSeId = "DoorOpen_SE";
+
     TargetHitUIManager m_hitUIManager;
 
     Vector3 m_controlPoint;
+
+    private bool m_hasHitFlag = false;
 
     public GameObject GetKiranEffect() 
     {
@@ -124,10 +131,14 @@ public class MagicBulletController : MonoBehaviour
 
     public void HitProcess(HitData hitData) 
     {
-        if (hitData == null) 
+        if (hitData == null || m_hasHitFlag) 
         {
             return;
         }
+
+        m_hasHitFlag = true;
+
+        PlayHitSe(hitData.GetHitObject);
 
         //ヒットUI
         if (m_hitUIManager) 
@@ -147,5 +158,59 @@ public class MagicBulletController : MonoBehaviour
         Instantiate(m_hitEffect, transform.position, quaternion.identity);
 
         Destroy(gameObject);
+    }
+
+    private void PlayHitSe(GameObject hitObject)
+    {
+        if (AudioManager.Instance == null)
+        {
+            return;
+        }
+
+        string seId = ResolveHitSeId(hitObject);
+        if (!string.IsNullOrEmpty(seId))
+        {
+            AudioManager.Instance.PlaySE(seId, transform.position);
+        }
+    }
+
+    private string ResolveHitSeId(GameObject hitObject)
+    {
+        if (hitObject != null && IsDoorTarget(hitObject))
+        {
+            bool openMagicFlag = m_magicData != null && m_magicData.MagicType == MAGIC_TYPE.OPEN;
+            return openMagicFlag ? m_doorOpenSeId : m_hitFurnitureSeId;
+        }
+
+        if (hitObject != null && IsGhostTarget(hitObject))
+        {
+            return m_hitGhostSeId;
+        }
+
+        return m_hitFurnitureSeId;
+    }
+
+    private static bool IsDoorTarget(GameObject hitObject)
+    {
+        return hitObject.GetComponentInParent<YasudaHaruto.BedroomDoorSpellGate>() != null
+            || hitObject.GetComponentInParent<YasudaHaruto.WallRoom.BranchDoorTarget>() != null
+            || hitObject.GetComponentInParent<DoorAutoOpen>() != null
+            || hitObject.GetComponentInParent<Room4DoorUnlockController>() != null;
+    }
+
+    private static bool IsGhostTarget(GameObject hitObject)
+    {
+        return hitObject.GetComponentInParent<MiniGhostEnemy>() != null
+            || hitObject.GetComponentInParent<ConductorGhost>() != null
+            || hitObject.GetComponentInParent<SwarmGhostManager>() != null
+            || hitObject.GetComponentInParent<SwarmGhost>() != null
+            || hitObject.GetComponentInParent<OyoguSwarmGhost>() != null
+            || hitObject.GetComponentInParent<KeyGhostManager>() != null
+            || hitObject.GetComponentInParent<PoltergeistController>() != null
+            || hitObject.GetComponentInParent<SpiderController>() != null
+            || hitObject.GetComponentInParent<SpiderHitColliderController>() != null
+            || hitObject.GetComponentInParent<CrushingWallEnemy>() != null
+            || hitObject.GetComponentInParent<YasudaHaruto.WallRoom.WallGhostEncounter>() != null
+            || hitObject.GetComponentInParent<RunAwayPortraitController>() != null;
     }
 }

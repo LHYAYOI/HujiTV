@@ -107,6 +107,12 @@ public class SwarmGhostManager : EnemyBase
     [Header("撃破・退散時セリフ設定")]
     [SerializeField] private Vector3 m_deathTextOffset = new Vector3(0f, 1.0f, 0f);
 
+    [Header("突撃 SE 設定")]
+    [Tooltip("群れオバケの突撃開始時に再生する SE ID")]
+    [SerializeField] private string m_chargeSeId = "GhostCharge_SE";
+    [Tooltip("突撃開始から SE 再生までの遅延（秒）")]
+    [SerializeField, Min(0f)] private float m_chargeSeDelay = 0f;
+
 
     private List<SwarmGhost> m_activeSwarmGhostList = new List<SwarmGhost>(); // 現在出現している群れお化け
 
@@ -1041,6 +1047,8 @@ public class SwarmGhostManager : EnemyBase
             };
 
             // 残存定位置オバケがいれば通常突撃
+            PlayChargeSe(convergeCenter);
+
             float minDelay = Mathf.Max(0f, m_timeoutChargeMinDelay);
             float maxDelay = Mathf.Max(minDelay, m_timeoutChargeMaxDelay);
             for (int i = 0; i < residentChargers.Count; i++)
@@ -1228,6 +1236,11 @@ public class SwarmGhostManager : EnemyBase
         float minDelay = Mathf.Max(0f, m_timeoutChargeMinDelay);
         float maxDelay = Mathf.Max(minDelay, m_timeoutChargeMaxDelay);
 
+        if (chargers.Count > 0)
+        {
+            PlayChargeSe(transform.position);
+        }
+
         for (int i = 0; i < chargers.Count; i++)
         {
             SwarmGhost ghost = chargers[i];
@@ -1333,13 +1346,28 @@ public class SwarmGhostManager : EnemyBase
     // 全ての群れお化けを突撃させる
     private void AttackAllSwarmGhosts()
     {
+        bool launchedAnyFlag = false;
         for (int i = 0; i < m_activeSwarmGhostList.Count; i++)
         {
             SwarmGhost swarmGhost = m_activeSwarmGhostList[i];
             if (swarmGhost != null && !swarmGhost.GetEmergeMoveFlag() && !swarmGhost.GetDisperseFlag())
             {
                 swarmGhost.StartCharge();
+                launchedAnyFlag = true;
             }
+        }
+
+        if (launchedAnyFlag)
+        {
+            PlayChargeSe(transform.position);
+        }
+    }
+
+    private void PlayChargeSe(Vector3 position)
+    {
+        if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_chargeSeId))
+        {
+            AudioManager.Instance.PlaySE(m_chargeSeId, position, m_chargeSeDelay);
         }
     }
 

@@ -37883,6 +37883,7 @@ MonoBehaviour:
   m_targetPauseSeconds: 0.8
   m_firstLine: "\u65B0\u5165\u308A\u304C\u6765\u305F\u3089\u3057\u3044\u305E\uFF01"
   m_secondLine: "\u3082\u3046\u306B\u3069\u3068\u5BB6\u306B\u306F\u304B\u3048\u308C\u306A\u3044\u305E\uFF5E\uFF5E\uFF5E"
+  m_partnerLookWeight: 0
 --- !u!1001 &771317837
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -40889,7 +40890,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 2019704239}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -78496,6 +78497,26 @@ MonoBehaviour:
     grain: 0.7
     stepsPerSecond: 2
     jitter: 0.06
+  m_mist:
+    weight: 0
+    left: 0.34
+    right: 0.34
+    bottom: 0.08
+    top: 0.45
+    start: 0.45
+    end: 0.85
+    noiseAmount: 0.65
+    color: {r: 0.88, g: 0.89, b: 0.92, a: 0.97}
+    shadowColor: {r: 0.42, g: 0.43, b: 0.46, a: 1}
+    scale: 0.5
+    detailScale: 1.05
+    warpScale: 0.35
+    warp: 0.3
+    loopSeconds: 16
+    scaleTiles: {x: 1, y: 0}
+    detailTiles: {x: -1, y: 1}
+    warpTiles: {x: 0, y: 1}
+    breathe: 0.06
 --- !u!1001 &1670029305
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -80834,6 +80855,26 @@ MonoBehaviour:
     grain: 0.7
     stepsPerSecond: 10
     jitter: 0.06
+  m_mist:
+    weight: 0
+    left: 0.34
+    right: 0.34
+    bottom: 0.08
+    top: 0.45
+    start: 0.45
+    end: 0.85
+    noiseAmount: 0.65
+    color: {r: 0.88, g: 0.89, b: 0.92, a: 0.97}
+    shadowColor: {r: 0.42, g: 0.43, b: 0.46, a: 1}
+    scale: 0.5
+    detailScale: 1.05
+    warpScale: 0.35
+    warp: 0.3
+    loopSeconds: 16
+    scaleTiles: {x: 1, y: 0}
+    detailTiles: {x: -1, y: 1}
+    warpTiles: {x: 0, y: 1}
+    breathe: 0.06
 --- !u!4 &1725422302 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8440594338838369172, guid: 6707081ebc96a814a9f995fde340993a, type: 3}
@@ -91575,6 +91616,7 @@ MonoBehaviour:
   - {fileID: 1999427062}
   m_enemies: {fileID: 1222777544}
   m_hallwayBattle: {fileID: 1232227329}
+  m_conductorBattle: {fileID: 0}
   m_chandelier: {fileID: 1434117462}
   m_shader: {fileID: 4800000, guid: 699d4538aabe4a33b64d69b5124f42b3, type: 3}
 --- !u!1 &2040913130
@@ -94827,6 +94869,76 @@ MonoBehaviour:
   m_portrait: {x: -3.33, y: 1.89, z: -25.9}
   m_passDistance: 10
   m_intensity: 3200
+  m_leftFill: 125
+  m_flashPulse:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.78
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.08
+      value: 0.78
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.16
+      value: 0.02
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.27
+      value: 0.02
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.31
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.44
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.94
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!114 &6220000101
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -17,6 +17,10 @@ public class MiniGhostEnemyBullet : MonoBehaviour
     [Header("最大回転速度 (度/秒)")]
     [SerializeField] private float m_maxRotationSpeed = 1000f;
 
+    [Header("ヒット SE 設定")]
+    [Tooltip("投げたものがプレイヤーへ当たった時に鳴らす SE ID")]
+    [SerializeField] private string m_hitSeId = "GhostThrowHit_SE";
+
     private Vector3 m_randomRotationAxis; // ランダムな回転軸
     private float m_randomRotationSpeed; // ランダムな回転速度
 
@@ -97,6 +101,11 @@ public class MiniGhostEnemyBullet : MonoBehaviour
     {
         if (data.GetHitObject.CompareTag("Player")) 
         {
+            if (!string.IsNullOrEmpty(m_hitSeId) && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySE(m_hitSeId, transform.position);
+            }
+
             PlayerController.Instance.TakeDamage(1);
 
             Destroy(gameObject);

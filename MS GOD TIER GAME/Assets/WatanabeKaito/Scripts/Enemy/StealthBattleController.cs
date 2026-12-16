@@ -120,6 +120,15 @@ public class StealthBattleController : MonoBehaviour
     [Tooltip("発射位置未設定時の手元オフセット")]
     [SerializeField] private Vector3 m_catchBallFallbackHandOffset = new Vector3(0f, 0.85f, 0f);
 
+    [Tooltip("キャッチボールでボールを投げる時に鳴らす SE ID")]
+    [SerializeField] private string m_catchBallThrowSeId = "GhostCatchBallThrow_SE";
+
+    [Tooltip("キャッチボールでボールをキャッチした時に鳴らす SE ID")]
+    [SerializeField] private string m_catchBallCatchSeId = "GhostCatch_SE";
+
+    [Tooltip("投擲リリース正規化時刻よりどれだけ前に投擲SEを先行再生するか（音声立ち上がり補正用）")]
+    [SerializeField, Range(0f, 0.35f)] private float m_catchBallThrowSeLeadNormalizedTime = 0.12f;
+
     [Header("出現・待機設定")]
     [SerializeField] private List<StealthGhostSpawnConfig> m_spawnConfigs = new List<StealthGhostSpawnConfig>();
 
@@ -183,6 +192,22 @@ public class StealthBattleController : MonoBehaviour
     [SerializeField] private UnityEvent m_onAllDefeated;
     [SerializeField] private UnityEvent m_onEncounterCompleted;
 
+    [Header("ステルス時計SE設定")]
+    [Tooltip("ステルス制限時間中に繰り返し鳴らす時計音の SE ID")]
+    [SerializeField] private string m_watchTickSeId = "Watch_SE";
+
+    [Tooltip("ステルス時間切れの瞬間に鳴らす SE ID")]
+    [SerializeField] private string m_timeUpSeId = "ClockTimeUp_SE";
+
+    [Tooltip("ステルス開始直後の時計音の鳴動間隔（秒）")]
+    [SerializeField, Min(0.05f)] private float m_watchStartInterval = 1.0f;
+
+    [Tooltip("時間切れ直前の時計音の鳴動間隔（秒）")]
+    [SerializeField, Min(0.05f)] private float m_watchEndInterval = 0.2f;
+
+    [Tooltip("時間切れに近づくほど速くする加速カーブの指数（1=線形、値が大きいほど終盤に急加速）")]
+    [SerializeField, Range(0.5f, 4.0f)] private float m_watchAccelerationPower = 1.8f;
+
     private readonly List<MiniGhostEnemy> m_ghosts = new List<MiniGhostEnemy>();
     private readonly List<Vector3> m_lastPositions = new List<Vector3>();
 
@@ -204,6 +229,10 @@ public class StealthBattleController : MonoBehaviour
     private bool m_allSpawnedFlag;
     private GameObject m_detectedLookTargetObject;
     private bool m_trackingDetectedLookTargetFlag;
+    private bool m_watchTickActiveFlag;
+    private bool m_watchFirstTickPendingFlag;
+    private float m_watchTickTimer;
+    private bool m_timeUpSePlayedFlag;
 
     public STEALTH_BATTLE_STATE_TYPE StateType => m_stateType;
 
@@ -245,6 +274,7 @@ public class StealthBattleController : MonoBehaviour
             m_zoomCoroutine = null;
         }
         StopCatchBallRoutine();
+        StopStealthWatchTick();
         RestoreStealthCameraZoomImmediate();
         if (m_stealthEdgeFx != null)
         {
@@ -499,11 +529,18 @@ public class StealthBattleController : MonoBehaviour
             }
         }
 
+        bool initialHasTimeLimitFlag = m_battleData != null && m_battleData.HasTimeLimit;
+        if (initialHasTimeLimitFlag)
+        {
+            BeginStealthWatchTick();
+        }
+
         float battleElapsed = 0f;
         while (m_ghosts.Count > 0)
         {
             yield return null;
-            battleElapsed += Time.deltaTime;
+            float dt = Time.deltaTime;
+            battleElapsed += dt;
 
             if (PruneDefeatedGhosts(out Vector3 latestDefeatPos))
             {
@@ -522,12 +559,18 @@ public class StealthBattleController : MonoBehaviour
                 BeginMoveToDetectedPosition();
                 yield break;
             }
+
+            if (hasTimeLimitFlag)
+            {
+                UpdateStealthWatchTick(battleElapsed, m_battleData.BattleTime, dt);
+            }
         }
     }
 
     private void CompleteByAllDefeated(Vector3 lastDefeatPosition)
     {
         StopCatchBallRoutine();
+        StopStealthWatchTick();
 
         if (m_allSpawnedFlag && m_rewards != null && m_rewardPage != null)
         {
@@ -558,6 +601,7 @@ public class StealthBattleController : MonoBehaviour
     private void BeginMoveToDetectedPosition()
     {
         StopCatchBallRoutine();
+        PlayStealthTimeUpSe();
 
         // 時間切れ：照準と黒ビネットを消してワゴンをバレ位置まで進める
         foreach (MiniGhostEnemy ghost in m_ghosts)
@@ -1388,6 +1432,8 @@ public class StealthBattleController : MonoBehaviour
             float safetyTimeout = Mathf.Max(m_catchBallReleaseDelay, 1.8f) + 1.5f;
             float releaseElapsed = throwerPreTriggerElapsed;
             bool enteredThrowStateFlag = false;
+            bool throwSePlayedFlag = false;
+            float throwSeTriggerNormTime = Mathf.Max(0f, m_catchBallReleaseNormalizedTime - m_catchBallThrowSeLeadNormalizedTime);
 
             while (releaseElapsed < safetyTimeout)
             {
@@ -1402,6 +1448,12 @@ public class StealthBattleController : MonoBehaviour
                 if (thrower.TryGetStealthThrowNormalizedTime(out float throwNormTime))
                 {
                     enteredThrowStateFlag = true;
+                    if (!throwSePlayedFlag && throwNormTime >= throwSeTriggerNormTime)
+                    {
+                        throwSePlayedFlag = true;
+                        PlayCatchBallSe(m_catchBallThrowSeId, ResolveCatchBallHandPosition(thrower));
+                    }
+
                     if (throwNormTime >= m_catchBallReleaseNormalizedTime)
                     {
                         break;
@@ -1424,6 +1476,10 @@ public class StealthBattleController : MonoBehaviour
 
             // リリース瞬間に手ボーンから切り離し、その時点の手座標から相手の手ボーンへ放物線飛行
             Vector3 startPos = ResolveCatchBallHandPosition(thrower);
+            if (!throwSePlayedFlag)
+            {
+                PlayCatchBallSe(m_catchBallThrowSeId, startPos);
+            }
             DetachCatchBallFromHand(ball);
             if (ball != null)
             {
@@ -1489,6 +1545,7 @@ public class StealthBattleController : MonoBehaviour
             }
 
             AttachCatchBallToHand(ball, catcher);
+            PlayCatchBallSe(m_catchBallCatchSeId, ResolveCatchBallHandPosition(catcher));
 
             throwerIndex = 1 - throwerIndex;
             throwerAlreadyTriggeredFlag = catcherPreTriggeredFlag;
@@ -1496,5 +1553,90 @@ public class StealthBattleController : MonoBehaviour
         }
 
         StopCatchBallRoutine();
+    }
+
+    // ステルス制限時間カウント開始時に時計音ループを開始する
+    public void BeginStealthWatchTick()
+    {
+        m_watchTickActiveFlag = true;
+        m_watchFirstTickPendingFlag = true;
+        m_watchTickTimer = 0f;
+        m_timeUpSePlayedFlag = false;
+    }
+
+    // ステルス制限時間の経過に応じて時計音を鳴らし、時間切れが近づくほど間隔を短くする
+    public void UpdateStealthWatchTick(float elapsedSeconds, float totalDuration, float deltaTime)
+    {
+        if (!m_watchTickActiveFlag || totalDuration <= 0.001f)
+        {
+            return;
+        }
+
+        if (m_watchFirstTickPendingFlag)
+        {
+            m_watchFirstTickPendingFlag = false;
+            m_watchTickTimer = 0f;
+            PlayStealthSe(m_watchTickSeId);
+            return;
+        }
+
+        float progress = Mathf.Clamp01(elapsedSeconds / totalDuration);
+        float curvedProgress = Mathf.Pow(progress, m_watchAccelerationPower);
+        float startInterval = Mathf.Max(0.05f, m_watchStartInterval);
+        float endInterval = Mathf.Clamp(m_watchEndInterval, 0.05f, startInterval);
+        float currentInterval = Mathf.Lerp(startInterval, endInterval, curvedProgress);
+
+        m_watchTickTimer += deltaTime;
+        if (m_watchTickTimer >= currentInterval)
+        {
+            m_watchTickTimer -= currentInterval;
+            if (m_watchTickTimer > currentInterval)
+            {
+                m_watchTickTimer = 0f;
+            }
+
+            PlayStealthSe(m_watchTickSeId);
+        }
+    }
+
+    // ステルス時計音を停止する
+    public void StopStealthWatchTick()
+    {
+        m_watchTickActiveFlag = false;
+        m_watchFirstTickPendingFlag = false;
+        m_watchTickTimer = 0f;
+    }
+
+    // ステルス時間切れの瞬間に時計音を止めて時間切れSEを1回再生する
+    public void PlayStealthTimeUpSe()
+    {
+        StopStealthWatchTick();
+        if (m_timeUpSePlayedFlag)
+        {
+            return;
+        }
+
+        m_timeUpSePlayedFlag = true;
+        PlayStealthSe(m_timeUpSeId);
+    }
+
+    private static void PlayStealthSe(string seId)
+    {
+        if (string.IsNullOrEmpty(seId) || AudioManager.Instance == null)
+        {
+            return;
+        }
+
+        AudioManager.Instance.PlaySE(seId);
+    }
+
+    private static void PlayCatchBallSe(string seId, Vector3 position)
+    {
+        if (string.IsNullOrEmpty(seId) || AudioManager.Instance == null)
+        {
+            return;
+        }
+
+        AudioManager.Instance.PlaySE(seId, position);
     }
 }
