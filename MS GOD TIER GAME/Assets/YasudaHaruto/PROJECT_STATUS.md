@@ -1,5 +1,33 @@
 # Project Status
 
+- 2026-12-16　YasudaGameScene の BedroomWakeUpEntry を有効化し Forward Start をオン。見回しは無効のまま、明転の終端で停止、0.65秒後に1.1秒で0.7m/sまで滑らかに発進。開始地点の速度ギミックの上書きを避け、距離補間後に通常走行へ戻す。検証コピーのタイトル出発から寝室でFPSCameraのまま0.845m停止→1.23mで通常走行に復帰を確認。Logs/BedroomStartForward。
+
+- 2026-12-16　YasudaGameSceneの冒頭のBedroomWakeUpEntryとBedRoomWakeUpLookAroundを無効化。明転中は0.65→1m/sに加速し、見回しと停車を省略。Bedroom to Wall.assetは走行Splineの高低差とバンク（最大約44度）を含めて幅40%で再生成。壁奥の光は点灯1.7秒・維持0.6秒・消灯1.6秒。検証コピーでタイトルから寝室、19.45m地点へ移動してカーブを1.9m/sで走行、壁復帰チャプターの光を確認。Logs/BedroomRollCheck/BedroomRail.mp4、生成用 Logs/BedroomBankBake.cs.txt はローカル。戦闘込みの通しは未確認。
+
+- 2026-12-16　YasudaGameScene の帰還トンネル・タイトル・出発線は RailStraight 幅60%の Terminal Rail Tile と通常線の材質を共用。その他の線路は幅40%に再生成（15メッシュ、口手前、Spider Room Exit 40）。壁の曲がり角は1.7秒で点灯、1秒維持、2秒で消灯。検証コピーでリザルト帰着・タイトル・壁復帰・寝室の乗車映像と光量を確認。Logs/TracksFinal40/Rails.mp4 と run.txt。分岐・コースター全線は今回未走行。生成記録 Logs/RideRailsBake40.cs.txt はローカルのみ。
+
+- 2026-12-16　上画面全体の白飛び・黒転の調査。WindowsStandaloneSupport 切替後に Unity Editor.log で追加ライト・影の配列が256→32に制限される警告が連発。再起動後の YasudaGameScene 読込時には同警告なし。別起動の RideRailCheck 498フレームでは全面白・黒は未再現。再起動後のユーザー環境で症状解消は未確認。描画設定・シーン変更なし。
+
+- 2026-12-16　YasudaGameScene のルートに Data/YasudaTracks/Ride Rails.prefab を配置。寝室・廊下・分岐〜中央の既存線を連結し、左右の扉にも分岐線を敷設。幅60%、走行Splineと停車位置は変更なし。急カーブを平滑化した生成済みMeshで、自動追従なし。生成用コードはローカル Logs/RideRailsBake.cs.txt。検証コピーの乗車視点で話し声手前、廊下冒頭、分岐〜F2中央扉通過をチャプター別に確認（Logs/RideRailCheck/RideRails.mp4）。左右の入室と全編連続走行は未確認。
+
+- 2026-12-16　YasudaGameScene の壁の後退中は床・両側・上辺から連続で土煙を出す。角の光は1.7秒で点灯、1.6秒保持、2秒で消灯。Unity検証コピーにて攻撃後の退避から再発進まで録画（Logs/WallSmoke60/Wall.mp4）。火の連射は未試走。ターミナル前後、Data/YasudaTracks の専用メッシュ12本、口手前と出口のレールを元幅の60%に変更。出口は専用Variantでレール19本と枕木5本の寸法確認。全ルート通しの試走は未実施。
+
+- 2026-12-16　YasudaGameScene の吊り本棚は天窓の帰着フェードから独立。6〜26mで遠景の光を補正し遮蔽は深度判定を維持。検証コピーで帰着・タイトル・再出発を録画確認（Logs/ShelfDistance/StationRide.mp4）。
+
+- 2026-12-16　YasudaGameScene の吊り本棚6か所に底面からの光を追加。ターミナルのレール中心間隔を1.395m、枕木幅を1.8375mに縮小。壁の接近時は Position 2〜6に沿って踏み込みと地響きを従来の0.35〜2.5倍に補正。検証コピーで出発を録画し壁戦を攻撃位置まで確認（Logs/ShelfAndWall/StationRide.mp4、run.txt）。火で押し返すケースは未実走。
+
+- 2026-12-16　YasudaGameScene の帰着時のみ TerminalGateLining で石壁の明るさをトンネルに合わせ、下り坂では既存の足元灯を滑らかに戻す。リザルトチャプターからタイトルまで検証（Logs/GateBlend/StationRide.mp4、Compare.jpg 左が変更前）。352フレームで上部70%の平均輝度22→48。ボスからの通し・実機ビルドは未確認。
+
+- 2026-12-16　YasudaGameScene 往復ホームの灯りを5.8m間隔で配置し、ゲートの白飛びを抑制。出発時は照度の急減を廃止し、揺れを収めてから車体のみの絵を保持し寝室へ明転。検証コピーでリザルトチャプター→帰着→タイトル→再出発→寝室を録画（Logs/RoundLightC/StationRide.mp4）。画面下15%の平均輝度は帰着370〜448フレームで80〜208→92〜110、出発680〜830で67〜193→94〜111。ボス撃破からの通し・実機ビルドは未確認。
+
+- 2026-12-16　YasudaGameScene の帰着口は GuideTunnelShell の末端を36cm延長し駅の内壁と全周で重ねた。星空はゲート通過後に天窓の光と同期して戻す。検証コピーでリザルトからタイトルまで確認（Logs/StationSeal/Arrival.mp4、compare.jpg 左が修正前）。
+
+- 2026-12-16　YasudaGameScene 帰着時の天窓4か所は円形ゲート通過まで光柱・スポットライトを非表示。駅ローカル Z=3.65→-2.5 で滑らかに復帰。検証コピーでリザルトチャプターからトンネル・停車・タイトル再表示まで録画確認（Logs/ArrivalShaftFinal/Arrival.mp4、compare.jpg 左が修正前）。通常のボス撃破からの通しは未確認。
+
+- 2026-12-16　YasudaGameScene の天窓の光を上方へ1.8m延長。TerminalShaft は深度テクスチャで壁の手前までを12点積算。PC用 URP の検証コピーで停車・出発を再生、Logs/ShaftCheck/view140.jpg で左右の光の横切れ解消を確認。帰着時は未確認。
+
+- 2026-12-16　MS-197/Fix/Terminal の Happyou を YasudaGameScene に複製、旧 Yasuda_GameScene の GUID を維持。旧版退避 Logs/YasudaBeforeSpace_20261216161822.unity。Yasuda のみ TerminalTrack.Observatory で FBX を Z=-14.3025m で反転接続。出発側の煉瓦アーチを生成せず、上り線・天窓の光・星空と流星を生成。RideCheckpoints の Wagon Lift 0.06m、FPS 視点追加 0.03m。C# コンパイルと FBX 投影・シーン複製差分確認済み。Unity でのシェーダー・実走・帰着は未確認。
+
 - 2026-12-16　Happyou 中央扉は WallBranchRoom を0.67m下げ、専用メッシュ HappyouHallway / HappyouWallEntrance で床面をY=-1.64mに調整。Wagon route の先頭7ノットをローカルY=0.37に変更（レールに対して+18cm）、最終点は0.19を維持。検証コピーでF2入室から壁戦停車・照準表示まで確認（Logs/WallFloorRide）。撃破後の出口走行は未確認。
 
 - 2026-12-16　Happyouのシーン配置SplineContainerを48→44に整理。単独のSpline (2)、寝室Spline (1)、旧Sp_Bunki_Door2 (1)一式、SwarmGhostEventSplineの配置のみ削除。元Prefabは維持。Logs/SplineAudit/BeforeCleanup.unityに退避。Unityで再読込後、残存オブジェクトのMonoBehaviourからのシーン内参照2092件が一致（Logs/SplineAfter）。通し走行は未確認。F2はSp_Bunki_Door2→Room4_Odoriba/WallBranchRoom/Wagon route。壁側の固定物はStraight hallway、可動物はMoving wallの子へ。

@@ -13,8 +13,9 @@ namespace YasudaHaruto
     public sealed partial class RideSceneFlow : MonoBehaviour
     {
         public const string Title = "Assets/YasudaHaruto/Scenes/Yasuda_Terminal.unity";
-        public const string Game = "Assets/YasudaHaruto/Scenes/Yasuda_GameScene.unity";
+        public const string Game = "Assets/YasudaHaruto/Scenes/YasudaGameScene.unity";
         public const string Happyou = "Assets/Main/Main_Game_Scene_Happyou.unity";
+        public static bool IsPresentation(string path) => path == Happyou || path == Game;
         private const string Lobby = "Assets/YasudaHaruto/Scenes/BookServerLobby.unity";
         public static RideSceneFlow Instance { get; private set; }
         public RideStop? PendingStop { get; private set; }
@@ -73,7 +74,7 @@ namespace YasudaHaruto
             m_history.Clear();
             string scene = SceneManager.GetActiveScene().path;
             bool presentation = scene == Happyou || scene == Lobby;
-            if (scene == Happyou && m_atTitle && stop <= RideStop.Bedroom)
+            if (IsPresentation(scene) && m_atTitle && stop <= RideStop.Bedroom)
             {
                 if (stop == RideStop.Bedroom) Depart();
                 return;
@@ -84,7 +85,7 @@ namespace YasudaHaruto
             if (!StartsNewSession && stop > RideStop.Bedroom)
                 m_history.AddRange(EncounterDefeatRecord.DefeatOrder);
             PendingStop = stop == RideStop.Title ? null : stop;
-            StartCoroutine(Change(presentation ? Happyou : stop == RideStop.Title ? Title : Game));
+            StartCoroutine(Change(scene == Game ? Game : presentation ? Happyou : stop == RideStop.Title ? Title : Game));
         }
 
         // Startの実行順をStageSplineと寝室の見回しの間に置いた受け側が一度だけ消費する。

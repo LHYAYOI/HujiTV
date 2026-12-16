@@ -85,13 +85,18 @@ namespace YasudaHaruto.WallRoom
             m_camera.SetRateOnTrolleyShake(1f);
             // Happyou のワゴン内 BattleCamera は通常の揺れがゼロ。
             // 壁戦だけ、倍率を掛ける前の Perlin の標準値を使う。
-            if (gameObject.scene.path != RideSceneFlow.Happyou) return;
+            if (!RideSceneFlow.IsPresentation(gameObject.scene.path)) return;
             var battle = m_camera.GetCameraByName("BattleCamera").GetCamera();
             if (!battle || !battle.TryGetComponent(out CinemachineBasicMultiChannelPerlin noise)) return;
             if (noise.AmplitudeGain != 0f || noise.FrequencyGain != 0f) return;
             m_wallNoise = noise;
             noise.AmplitudeGain = .1f;
             noise.FrequencyGain = 1f;
+        }
+
+        internal void UpdateApproachRumble(float scale)
+        {
+            if (m_wallNoise) m_wallNoise.AmplitudeGain = .1f * scale;
         }
 
         private void StopWallRumble()
