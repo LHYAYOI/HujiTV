@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4322275794457871445
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7430936461852123426}
+  - component: {fileID: 4096183140209637247}
+  - component: {fileID: 1715315696896216547}
+  m_Layer: 0
+  m_Name: PlayerManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7430936461852123426
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4322275794457871445}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4096183140209637247
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4322275794457871445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3249cf2e4a772aa41a63ce31571e3a8c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
+  m_bulletManager: {fileID: 0}
+  m_instantMagicManager: {fileID: 0}
+  m_magicDatabase: {fileID: 11400000, guid: 8ab0e86e510f7be4ea46c0342f735645, type: 2}
+  m_targetSelector: {fileID: 1715315696896216547}
+  m_screenEffectManager: {fileID: 0}
+  magicDataLeft: {fileID: 11400000, guid: 5ff605f81a8f6af449fc06d505dc1d87, type: 2}
+  magicDataCenter: {fileID: 11400000, guid: 38cb0a8d56613874a99e28dc7e7bb5e4, type: 2}
+  magicDataRight: {fileID: 11400000, guid: 1fc6fe6d07825934aa2aa07117f42783, type: 2}
+  m_usePlayer2DebugKey: 1
+  m_player2FireLeftKey: 49
+  m_player2FireCenterKey: 50
+  m_player2FireRightKey: 51
+--- !u!114 &1715315696896216547
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4322275794457871445}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59d42cbe032e1204089a777e389e5df8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AimScript
+  m_targetRange: 30
+  m_reticlePositionX: 0.5
+  m_player2ReticlePositionX: 0.5
+  m_switchHysteresis: 0.03
+  m_sameXThreshold: 0.03
+  m_drawDebugReticle: 0
+  m_debugReticleColor: {r: 1, g: 0, b: 0, a: 1}
+  m_player2DebugReticleColor: {r: 0, g: 1, b: 1, a: 1}
+  m_useMouseDebug: 1
+  m_useKeyDebug: 0
+  m_debugKeyMoveSpeed: 0.8
+  m_forceEnablePlayer2ForDebug: 0
+  m_player2DebugLeftKey: 44
+  m_player2DebugRightKey: 46

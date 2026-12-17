@@ -44,8 +44,19 @@ public class GimmickSpeedChangeHamada : GimmickSpline
 
         if (!m_hasStartSpeed)
         {
+            // 既に停止中のカートは無理に動かさない
+            if (Mathf.Approximately(cart.Speed, 0.0f))
+            {
+                return;
+            }
+
             m_startSpeed = cart.Speed;
             m_hasStartSpeed = true;
+        }
+        else if (Mathf.Approximately(cart.Speed, 0.0f) && !Mathf.Approximately(m_targetSpeed, 0.0f))
+        {
+            // 減速範囲の途中で GimmickSplineStop 等により停止された場合は速度を上書きしない
+            return;
         }
 
         float sign = Mathf.Sign(m_startSpeed);

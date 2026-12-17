@@ -118,7 +118,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.3, y: 0.3, z: 0.3}
+  m_Size: {x: 0.4, y: 0.35, z: 0.3}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &1123300887978146551
 GameObject:
@@ -706,7 +706,7 @@ MonoBehaviour:
   m_amplitudeGain: 0.01
   m_frequencyGain: 1
   m_syncTrolleyShakeWithSpeed: 1
-  m_cartController: {fileID: 0}
+  m_cartController: {fileID: 1431370856330892349}
   m_minShakeSpeed: 0
   m_maxShakeSpeed: 1
   m_speedShakeCurve:
@@ -1572,15 +1572,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 5c819b16313b1e247b137bc134815198, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -0.002
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5c819b16313b1e247b137bc134815198, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0.064
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5c819b16313b1e247b137bc134815198, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -0.083
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 5c819b16313b1e247b137bc134815198, type: 3}
       propertyPath: m_LocalRotation.w

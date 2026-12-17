@@ -234,6 +234,25 @@ public class CameraManager : MonoBehaviour
         zoom.ChangeFOV010(duration, maxFOV);
     }
 
+    public bool IsBattleCameraLookingAtTarget()
+    {
+        CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
+
+        if (battleCamera == null)
+        {
+            return false;
+        }
+
+        CameraLookTargetChanger lookTargetChanger = battleCamera.GetComponent<CameraLookTargetChanger>();
+
+        if (lookTargetChanger != null)
+        {
+            return lookTargetChanger.HasLookTarget();
+        }
+
+        return battleCamera.LookAt != null;
+    }
+
     public void ResetCameraOrientation() 
     {
         CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();

@@ -159,7 +159,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8959542264079582052}
   - {fileID: 7604692704754568514}
   - {fileID: 8018822348592657025}
   - {fileID: 4230615318380201651}
@@ -285,6 +284,8 @@ MonoBehaviour:
   m_throwBulletDelay: 1.7
   m_postShootDelay: 2
   m_turnDuration: 1
+  m_throwSeId: GhostThrow_SE
+  m_throwSeLeadTime: 0.35
 --- !u!114 &1547004853171550175
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -343,6 +344,9 @@ MonoBehaviour:
   m_popOutDistance: 0.22
   m_holdDuration: 0.32
   m_fadeOutDuration: 0.15
+  m_playAlertSeFlag: 1
+  m_alertSeId: GhostSurprised_SE
+  m_alertSeMinInterval: 0.06
 --- !u!1 &5143687044252112668
 GameObject:
   m_ObjectHideFlags: 0
@@ -448,12 +452,12 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5213084385458866402}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.62, z: 0}
+  m_LocalRotation: {x: 0.1800994, y: -0.68378663, z: 0.1800994, w: 0.68378663}
+  m_LocalPosition: {x: 0.285, y: 0.029, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
-  m_Father: {fileID: 7850703199708027995}
+  m_Father: {fileID: 6892106026488537020}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4359766249631539556
 MonoBehaviour:
@@ -468,7 +472,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TargetableObject
   m_IsTargetableFlag: 0
-  m_targetUIScale: 1
+  m_targetUIScale: 1.2
 --- !u!23 &6636270158319155016
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -852,7 +856,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -5231070708292597034, guid: 08cca77502391a84abdbda9af029b1a2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8959542264079582052}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 08cca77502391a84abdbda9af029b1a2, type: 3}
       insertIndex: -1
@@ -874,6 +881,11 @@ SkinnedMeshRenderer:
 --- !u!137 &5652422522770018237 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 2788675242186676951, guid: 08cca77502391a84abdbda9af029b1a2, type: 3}
+  m_PrefabInstance: {fileID: 7548645462411662698}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6892106026488537020 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5231070708292597034, guid: 08cca77502391a84abdbda9af029b1a2, type: 3}
   m_PrefabInstance: {fileID: 7548645462411662698}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &7206679541990058043 stripped

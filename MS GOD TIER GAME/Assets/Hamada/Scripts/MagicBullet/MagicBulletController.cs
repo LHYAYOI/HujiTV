@@ -24,6 +24,26 @@ public class MagicBulletController : MonoBehaviour
 
     [SerializeField] float m_moveSpeed;
 
+    [Header("加速設定")]
+    [SerializeField, Min(0.0f)] float m_acceleration = 8.0f;
+    [SerializeField, Min(0.0f)] float m_distanceAccelerationRate = 1.2f;
+    [SerializeField, Min(0.0f)] float m_maxMoveSpeed = 60.0f;
+
+    private struct ScaleTargetInfo
+    {
+        public Transform m_transform;
+        public Vector3 m_initialLocalScale;
+    }
+
+    [Header("着弾前スケール拡大設定")]
+    [SerializeField, Range(0.0f, 1.0f)] float m_scaleUpStartRate = 0.6f;
+    [SerializeField, Range(0.0f, 1.0f)] float m_scaleUpEndRate = 0.95f;
+    [SerializeField, Min(0.0f)] float m_targetUIScaleMultiplier = 1.0f;
+    [SerializeField, Min(0.01f)] float m_minFinalScale = 1.0f;
+    [SerializeField, Min(0.01f)] float m_maxFinalScale = 10.0f;
+    [SerializeField, Min(1.0f)] float m_glowExtraScaleMultiplier = 2.0f;
+    [SerializeField, Min(0.5f)] float m_maxParticleSize = 5.0f;
+
     [SerializeField] List<BezierControlPoint> m_bezierControlPoints;
 
     [Header("着弾SE")]
@@ -35,7 +55,115 @@ public class MagicBulletController : MonoBehaviour
 
     Vector3 m_controlPoint;
 
+    Transform m_scaleTarget;
+    Vector3 m_initialVisualScale = Vector3.one;
+    readonly List<ScaleTargetInfo> m_glowScaleTargets = new List<ScaleTargetInfo>();
+
     private bool m_hasHitFlag = false;
+
+    private const float PostArrivalHitWaitDuration = 0.25f;
+
+    private void Awake()
+    {
+        InitializeVisualScaleTarget();
+    }
+
+    private void InitializeVisualScaleTarget()
+    {
+        if (m_scaleTarget != null)
+        {
+            return;
+        }
+
+        Transform visual = transform.Find("Visual");
+        m_scaleTarget = visual != null ? visual : transform;
+        m_initialVisualScale = m_scaleTarget.localScale;
+        m_glowScaleTargets.Clear();
+
+        List<Transform> trailRoots = CollectTrailRoots();
+
+        // 親のスケール変更を子パーティクルへ反映させ、描画サイズ上限も引き上げる
+        ParticleSystem[] particleSystems = m_scaleTarget.GetComponentsInChildren<ParticleSystem>(true);
+        foreach (ParticleSystem ps in particleSystems)
+        {
+            if (ps == null)
+            {
+                continue;
+            }
+
+            ParticleSystem.MainModule main = ps.main;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+
+            ParticleSystemRenderer psRenderer = ps.GetComponent<ParticleSystemRenderer>();
+            if (psRenderer != null)
+            {
+                psRenderer.maxParticleSize = Mathf.Max(psRenderer.maxParticleSize, m_maxParticleSize);
+            }
+
+            if (IsMainGlowParticle(ps.transform, trailRoots))
+            {
+                m_glowScaleTargets.Add(new ScaleTargetInfo
+                {
+                    m_transform = ps.transform,
+                    m_initialLocalScale = ps.transform.localScale
+                });
+            }
+        }
+    }
+
+    private List<Transform> CollectTrailRoots()
+    {
+        List<Transform> trailRoots = new List<Transform>();
+        if (m_particles == null)
+        {
+            return trailRoots;
+        }
+
+        foreach (ParticleController particle in m_particles)
+        {
+            if (particle != null && particle.GetParticleType() == ParticleController.PARTICLE_TYPE.TRAIL)
+            {
+                trailRoots.Add(particle.transform);
+            }
+        }
+
+        return trailRoots;
+    }
+
+    private static bool IsMainGlowParticle(Transform target, List<Transform> trailRoots)
+    {
+        if (target == null)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < trailRoots.Count; i++)
+        {
+            if (trailRoots[i] != null && target.IsChildOf(trailRoots[i]))
+            {
+                return false;
+            }
+        }
+
+        string lowerName = target.name.ToLowerInvariant();
+        return lowerName.Contains("glow") && !lowerName.Contains("mini");
+    }
+
+    private void ResetVisualScale()
+    {
+        if (m_scaleTarget != null)
+        {
+            m_scaleTarget.localScale = m_initialVisualScale;
+        }
+
+        for (int i = 0; i < m_glowScaleTargets.Count; i++)
+        {
+            if (m_glowScaleTargets[i].m_transform != null)
+            {
+                m_glowScaleTargets[i].m_transform.localScale = m_glowScaleTargets[i].m_initialLocalScale;
+            }
+        }
+    }
 
     public GameObject GetKiranEffect() 
     {
@@ -59,15 +187,16 @@ public class MagicBulletController : MonoBehaviour
             return;
         }
 
+        InitializeVisualScaleTarget();
+        ResetVisualScale();
+
         Vector3 centerPoint = Vector3.Lerp(transform.position, target.transform.position, 0.5f);
 
         CalculateControlPoint(centerPoint, direction);
 
-        float distance = (target.transform.position - transform.position).magnitude;
+        float initialDistance = (target.transform.position - transform.position).magnitude;
 
-        float duration = distance / m_moveSpeed;
-
-        StartCoroutine(HomingRoutine(target, duration));
+        StartCoroutine(HomingRoutine(target, initialDistance));
     }
 
     private void CalculateControlPoint(Vector3 centerPoint,MAGIC_CAST_DIRECTION direction) 
@@ -80,13 +209,17 @@ public class MagicBulletController : MonoBehaviour
         m_controlPoint = centerPoint + Vector3.up * curveHeight + Vector3.right * curveWidth;
     }
 
-    private IEnumerator HomingRoutine(TargetableObject target, float duration)
+    private IEnumerator HomingRoutine(TargetableObject target, float initialDistance)
     {
         Vector3 startPosition = transform.position;
+        float totalDistance = Mathf.Max(0.01f, initialDistance);
+        float targetHitRadius = EstimateTargetHitRadius(target);
 
-        float deltaTime = 0;
+        float currentSpeed = Mathf.Max(0.01f, m_moveSpeed);
+        float traveledDistance = 0.0f;
+        float rate = 0.0f;
 
-        while (deltaTime < duration)
+        while (rate < 1.0f && !m_hasHitFlag)
         {
             if (target == null || !target.gameObject.activeSelf) 
             {
@@ -94,16 +227,110 @@ public class MagicBulletController : MonoBehaviour
                 yield break;
             }
 
-            deltaTime += Time.deltaTime;
+            float dt = Time.deltaTime;
+            float currentDistance = Vector3.Distance(transform.position, target.transform.position);
+            float referenceDistance = Mathf.Max(initialDistance, currentDistance);
+            float acceleration = m_acceleration + referenceDistance * m_distanceAccelerationRate;
 
-            float rate = deltaTime / duration;
+            currentSpeed += acceleration * dt;
+            if (m_maxMoveSpeed > 0.0f)
+            {
+                currentSpeed = Mathf.Min(currentSpeed, m_maxMoveSpeed);
+            }
 
-            rate = Mathf.Clamp01(rate);
+            traveledDistance += currentSpeed * dt;
+            rate = Mathf.Clamp01(traveledDistance / totalDistance);
 
             transform.position = CalculateBezier(startPosition, m_controlPoint, target.transform.position, rate);
+            UpdateBulletScale(target, totalDistance, targetHitRadius, rate);
 
             yield return null;
         }
+
+        // 高速到達時に FixedUpdate の当たり判定が完了するまでターゲット位置へ追従して待機する
+        float waitElapsed = 0.0f;
+        while (!m_hasHitFlag && waitElapsed < PostArrivalHitWaitDuration)
+        {
+            if (target == null || !target.gameObject.activeSelf)
+            {
+                TargetUnExistProcess();
+                yield break;
+            }
+
+            waitElapsed += Time.deltaTime;
+            transform.position = target.transform.position;
+            UpdateBulletScale(target, totalDistance, targetHitRadius, 1.0f);
+
+            yield return null;
+        }
+
+        if (!m_hasHitFlag)
+        {
+            TargetUnExistProcess();
+        }
+    }
+
+    private void UpdateBulletScale(TargetableObject target, float totalDistance, float targetHitRadius, float rate)
+    {
+        if (m_scaleTarget == null || target == null)
+        {
+            return;
+        }
+
+        float targetUIScale = target.GetTargetUIScale();
+        float minScale = Mathf.Min(m_minFinalScale, m_maxFinalScale);
+        float maxScale = Mathf.Max(m_minFinalScale, m_maxFinalScale);
+        float finalScaleMultiplier = Mathf.Clamp(targetUIScale * m_targetUIScaleMultiplier, minScale, maxScale);
+
+        float effectiveHitRate = Mathf.Clamp((totalDistance - targetHitRadius) / totalDistance, 0.35f, 1.0f);
+        float endRate = Mathf.Min(m_scaleUpEndRate, effectiveHitRate);
+        float startRate = Mathf.Min(m_scaleUpStartRate * effectiveHitRate, endRate);
+
+        float scaleProgress;
+        if (endRate > startRate)
+        {
+            scaleProgress = Mathf.InverseLerp(startRate, endRate, rate);
+        }
+        else
+        {
+            scaleProgress = rate >= endRate ? 1.0f : 0.0f;
+        }
+
+        float eased = Easing.EaseInQuad(scaleProgress);
+        float currentScaleMultiplier = Mathf.Lerp(1.0f, finalScaleMultiplier, eased);
+        m_scaleTarget.localScale = m_initialVisualScale * currentScaleMultiplier;
+
+        float currentGlowExtraMultiplier = Mathf.Lerp(1.0f, m_glowExtraScaleMultiplier, eased);
+        for (int i = 0; i < m_glowScaleTargets.Count; i++)
+        {
+            Transform glowTransform = m_glowScaleTargets[i].m_transform;
+            if (glowTransform != null)
+            {
+                glowTransform.localScale = m_glowScaleTargets[i].m_initialLocalScale * currentGlowExtraMultiplier;
+            }
+        }
+    }
+
+    private static float EstimateTargetHitRadius(TargetableObject target)
+    {
+        if (target == null)
+        {
+            return 0.0f;
+        }
+
+        Collider targetCollider = target.GetComponent<Collider>();
+        if (targetCollider == null)
+        {
+            targetCollider = target.GetComponentInChildren<Collider>();
+        }
+
+        if (targetCollider == null)
+        {
+            return 0.0f;
+        }
+
+        Vector3 extents = targetCollider.bounds.extents;
+        return Mathf.Max(extents.x, Mathf.Max(extents.y, extents.z));
     }
 
     private Vector3 CalculateBezier(Vector3 start, Vector3 controlPoint, Vector3 end, float rate) 

@@ -4,6 +4,7 @@
 public class Spider_Attack : StateBase
 {
     SpiderController m_controller;
+    bool m_isNotified;
 
     public override void Awake()
     {
@@ -17,17 +18,30 @@ public class Spider_Attack : StateBase
 
     public override void EnterState()
     {
+        if (m_controller == null)
+        {
+            m_controller = m_stateOwner.GetComponent<SpiderController>();
+        }
+
+        m_isNotified = false;
         m_controller.GetAnimator().SetTrigger("Attack");
     }
 
     public override void UpdateState()
     {
-        //アニメーション終わったらアイドルに戻る
+        if (m_controller == null || m_isNotified)
+        {
+            return;
+        }
+
+        //アニメーション終わったら戦闘終了してアイドルに戻る
         if (m_controller.IsAnimationFinished("Attack")) 
         {
             Debug.Log("攻撃終わり");
 
-            m_controller.ChangeState("Idle_State");
+            m_isNotified = true;
+            m_controller.NotifyAttackFinished();
+            m_controller.ChangeState("Idle");
         }
     }
 
