@@ -78,6 +78,10 @@ namespace YasudaHaruto
                 m_trackLight.shadows = LightShadows.None;
                 m_trackLight.intensity = 0f;
             }
+            if (!enteringFromWall && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayBGMCrossFade(RESULT_BGM_ID, RESULT_BGM_FADE_IN_SECONDS);
+            }
             StartCoroutine(ShowResults(defeated));
         }
 
@@ -128,10 +132,6 @@ namespace YasudaHaruto
         private IEnumerator ShowResults(List<GuideResultCatalog.Entry> entries)
         {
             yield return new WaitForSeconds(2.5f);
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlayBGMCrossFade(RESULT_BGM_ID, RESULT_BGM_FADE_IN_SECONDS);
-            }
             var canvas = new GameObject("リザルトの見開き", typeof(RectTransform)).AddComponent<Canvas>();
             canvas.transform.SetParent(transform, false);
             canvas.renderMode = RenderMode.ScreenSpaceCamera;

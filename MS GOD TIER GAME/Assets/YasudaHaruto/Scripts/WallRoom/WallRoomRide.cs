@@ -42,11 +42,17 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_wallRumbleLoopEndSeconds = 4.5f;
         [SerializeField] private string m_exitDoorCreakSeId = "DoorCreakBig_SE";
         [SerializeField, Min(0f)] private float m_exitDoorCreakSeDelay = 0f;
+        [Header("リザルト BGM")]
+        [SerializeField] private string m_resultBgmId = "Result_BGM";
+        [SerializeField, Min(0f)] private float m_resultBgmFadeInSeconds = 1.5f;
+        [Tooltip("出口扉を通り抜けてから Result_BGM を開始する距離（m）")]
+        [SerializeField, Min(0f)] private float m_resultBgmAfterDoorDistance = 0.5f;
         private bool m_restoreDecal;
         private float m_exitDistance;
         private GuideReturnRide m_returnRide;
         private bool m_released;
         private bool m_doorOpening;
+        private bool m_hasStartedResultBgmFlag;
         private Quaternion m_closedRotation;
         private Quaternion m_otherClosedRotation;
         private int m_advancesSinceZoom;
@@ -247,7 +253,10 @@ namespace YasudaHaruto.WallRoom
             {
                 m_released = false;
                 if (m_exitToResult)
+                {
+                    StartResultBgmIfNeeded();
                     m_returnRide.BeginTerminalReturn(m_cart);
+                }
                 else m_exitStairs.Enter();
                 return;
             }
@@ -266,6 +275,30 @@ namespace YasudaHaruto.WallRoom
                 if (m_otherDoorLeaf)
                     m_otherDoorLeaf.localRotation = Quaternion.RotateTowards(m_otherDoorLeaf.localRotation,
                         m_otherClosedRotation * Quaternion.Euler(0f, -90f, 0f), 90f * Time.deltaTime);
+
+                if (m_exitToResult && !m_hasStartedResultBgmFlag && m_doorLeaf != null && m_route != null)
+                {
+                    Vector3 exitDirection = ((Vector3)m_route.EvaluateTangent(1f)).normalized;
+                    if (exitDirection.sqrMagnitude > 0.0001f
+                        && Vector3.Dot(m_cart.transform.position - m_doorLeaf.position, exitDirection) >= m_resultBgmAfterDoorDistance)
+                    {
+                        StartResultBgmIfNeeded();
+                    }
+                }
+            }
+        }
+
+        private void StartResultBgmIfNeeded()
+        {
+            if (m_hasStartedResultBgmFlag)
+            {
+                return;
+            }
+
+            m_hasStartedResultBgmFlag = true;
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_resultBgmId))
+            {
+                AudioManager.Instance.PlayBGMCrossFade(m_resultBgmId, m_resultBgmFadeInSeconds);
             }
         }
 
