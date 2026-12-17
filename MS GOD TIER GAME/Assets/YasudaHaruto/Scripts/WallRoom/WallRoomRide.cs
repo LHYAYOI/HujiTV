@@ -16,6 +16,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_stopDistance = 4f;
         [SerializeField, Min(.1f)] private float m_speed = 3f;
         [Header("壁オバケとの対面")]
+        [Tooltip("壁戦中だけ乗車視点を上げる距離（m）")]
+        [SerializeField, Min(0f)] private float m_battleEyeLift;
         [SerializeField, Range(15f, 60f)] private float m_distantWallFov = 33f;
         [SerializeField, Min(.1f)] private float m_dollySeconds = .85f;
         [SerializeField, Range(1, 10)] private int m_advancesPerZoom = 3;
@@ -49,6 +51,7 @@ namespace YasudaHaruto.WallRoom
         private Quaternion m_otherClosedRotation;
         private int m_advancesSinceZoom;
         private float m_closeWallFov;
+        private CinemachineCameraOffset m_battleSeat;
         private CinemachineBasicMultiChannelPerlin m_wallNoise;
         private AudioSource m_candleRoomAudioSource;
         private SoundData m_candleRoomSoundData;
@@ -58,8 +61,40 @@ namespace YasudaHaruto.WallRoom
         private float m_wallRumbleFadeWeight;
         private bool m_wallRumbleAudioActiveFlag;
 
+        private RideNeutralSun m_wallSun;
+        private SplineContainer m_entrance, m_doorway;
+        private float m_entranceStart;
+
+        // 着弾後の点滅から開扉、発進までを連続させる。照準中のプレビューでは開始しない。
+        internal void BeginEntranceLighting(SplineContainer entrance, SplineContainer doorway)
+        {
+            m_entrance = entrance;
+            m_doorway = doorway;
+            m_entranceStart = Time.time;
+        }
+
+        private void UpdateWallLighting(bool inRoom)
+        {
+            if (!m_wallSun) return;
+            // 分岐の停車線と室内の走行線の間に、扉を抜ける専用の線路がある。
+            bool approaching = m_entrance && m_cart &&
+                (m_cart.CurrentSpline == m_entrance || m_cart.CurrentSpline == m_doorway);
+            if (!approaching && !inRoom) m_entrance = m_doorway = null;
+            m_wallSun.enabled = approaching || inRoom;
+            // 壁復帰チャプターのように室内から始まる場合は最初から無彩色。
+            const float seconds = 3.6f;
+            m_wallSun.Weight = m_entrance
+                ? Mathf.SmoothStep(0f, 1f, (Time.time - m_entranceStart) / seconds)
+                : 1f;
+        }
+
         private void Start()
         {
+            if (RideSceneFlow.UsesObservatory(gameObject.scene))
+            {
+                m_wallSun = gameObject.AddComponent<RideNeutralSun>();
+                m_wallSun.enabled = false;
+            }
             m_closedRotation = m_doorLeaf.localRotation;
             if (m_otherDoorLeaf) m_otherClosedRotation = m_otherDoorLeaf.localRotation;
             if (!m_startHere) return;
@@ -91,7 +126,14 @@ namespace YasudaHaruto.WallRoom
             m_camera.SetRateOnTrolleyShake(0f);
             m_camera.RegisterLookTarget(target);
             m_camera.SetLookTarget(.6f);
-            m_closeWallFov = m_camera.GetCameraByName("BattleCamera").GetCamera().Lens.FieldOfView;
+            var battle = m_camera.GetCameraByName("BattleCamera").GetCamera();
+            m_closeWallFov = battle.Lens.FieldOfView;
+            if (m_battleEyeLift > 0f && !m_battleSeat)
+            {
+                // ドリーの基準位置を動かさず、ズーム中も目線の高さだけを補正する。
+                m_battleSeat = battle.gameObject.AddComponent<CinemachineCameraOffset>();
+                m_battleSeat.Offset = Vector3.up * m_battleEyeLift;
+            }
             m_advancesSinceZoom = 0;
             m_camera.DollyCamera(m_dollySeconds, m_distantWallFov, .35f);
         }
@@ -143,6 +185,9 @@ namespace YasudaHaruto.WallRoom
 
         private void OnDisable()
         {
+            m_entrance = m_doorway = null;
+            if (m_wallSun) m_wallSun.enabled = false;
+            if (m_battleSeat) Destroy(m_battleSeat);
             StopWallRumble();
             StopAllLoopSeImmediate();
             RestoreDecal();
@@ -191,7 +236,17 @@ namespace YasudaHaruto.WallRoom
             // ブレンド元の戦闘カメラは壁を向いたままにする。
             // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。
             m_camera.SwitchCamera("FPSCamera");
+            if (m_battleSeat) StartCoroutine(ReleaseBattleSeat());
             m_cart.SetSpeed(m_speed);
+        }
+
+        private System.Collections.IEnumerator ReleaseBattleSeat()
+        {
+            // 切替が終わるまではブレンド元の高さを維持する。
+            var battle = m_battleSeat.GetComponent<CinemachineCamera>();
+            yield return null;
+            while (battle && CinemachineCore.IsLiveInBlend(battle)) yield return null;
+            if (m_battleSeat) Destroy(m_battleSeat);
         }
 
         private void IlluminateExit()
@@ -210,6 +265,7 @@ namespace YasudaHaruto.WallRoom
         private void Update()
         {
             bool inWallRoomFlag = m_cart != null && m_route != null && m_cart.CurrentSpline == m_route;
+            UpdateWallLighting(inWallRoomFlag);
             UpdateLoopSeChannel(
                 inWallRoomFlag,
                 m_candleRoomSeId,
@@ -245,7 +301,10 @@ namespace YasudaHaruto.WallRoom
             {
                 m_released = false;
                 if (m_exitToResult)
+                {
+                    if (m_wallSun) m_wallSun.enabled = false;
                     m_returnRide.BeginTerminalReturn(m_cart);
+                }
                 else m_exitStairs.Enter();
                 return;
             }

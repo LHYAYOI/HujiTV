@@ -14,6 +14,9 @@ namespace YasudaHaruto
         [Header("SE")]
         [SerializeField] private string m_doorCreakSeId = "DoorCreakBig_SE";
         [SerializeField, Min(0f)] private float m_doorCreakSeDelay = 0f;
+        [Header("Open spell")]
+        [SerializeField] private Material m_glowMaterial;
+        [SerializeField, Min(0)] private float m_glowIntensity = 3.5f;
         private GimmickSplineStop m_stop;
         private TargetableObject m_target;
         private bool m_waiting;
@@ -91,6 +94,8 @@ namespace YasudaHaruto
                 bullet.HitProcess(impact);
             }
             m_door.Open();
+            // このゲートは直後に無効になるため、扉側で開度に同期する。
+            if (m_glowMaterial) m_door.StartCoroutine(GlowOnOpen());
             if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_doorCreakSeId))
             {
                 AudioManager.Instance.PlaySE(m_doorCreakSeId, m_door.transform.position, m_doorCreakSeDelay);
@@ -103,6 +108,34 @@ namespace YasudaHaruto
             CameraManager.Instance?.SwitchCamera("FPSCamera");
             m_cart.AccelerateCart(m_departureSeconds);
             gameObject.SetActive(false);
+        }
+
+        private System.Collections.IEnumerator GlowOnOpen()
+        {
+            var slots = new System.Collections.Generic.List<(MeshRenderer renderer, int index)>();
+            foreach (var part in m_door.GetComponentsInChildren<MeshRenderer>())
+            {
+                var materials = part.sharedMaterials;
+                for (int i = 0; i < materials.Length; i++)
+                    if (materials[i] == m_glowMaterial) slots.Add((part, i));
+            }
+            var block = new MaterialPropertyBlock();
+            int emission = Shader.PropertyToID("_EmissionColor");
+            while (m_door)
+            {
+                float t = m_door.Progress;
+                float glow = Mathf.SmoothStep(0, 1, t / .14f)
+                    * (1f - Mathf.SmoothStep(0, 1, (t - .55f) / .45f));
+                foreach (var (part, index) in slots)
+                {
+                    if (!part) continue;
+                    part.GetPropertyBlock(block, index);
+                    block.SetColor(emission, Color.white * (glow * m_glowIntensity));
+                    part.SetPropertyBlock(block, index);
+                }
+                if (t >= 1f) yield break;
+                yield return null;
+            }
         }
     }
 }

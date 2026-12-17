@@ -1,5 +1,36 @@
 # Project Status
 
+- 2026-12-17　YasudaGameScene の寝室出口を納品版 Bedroom_door.fbx（Data に別GUIDで保存）へ変更。本体と子のはめ込みに BedroomOpen を設定し、OPEN命中時に水色部分のみ開度に同期して発光。廊下開始時の自動開放は対象外。検証コピーで出口手前から OPEN の HitData を渡して確認（Logs/DoorGlow/BedroomDoor.mp4）。実機からの発射は未確認。
+
+- 2026-12-17　YasudaGameScene の壁のロウを天井際と燭台のくぼみ下端から流す。長さによる途中終了を廃止し、Straight の床まで滴が到達してから広がるようにした。検証コピーで中央扉から壁戦まで録画（Logs/WaxFloor/WallWax.mp4、Detail.jpg）。
+
+- 2026-12-17　YasudaGameScene の壁を流れるロウの固定色・自己発光・独自の光沢を廃止。各壁の共有材質と既存のロウのテクスチャ領域を使い、法線マップ用の接線を変形時に再計算。中央扉から壁戦まで乗車視点で比較（Logs/WaxMatch/Detail.jpg、WallWax.mp4）。
+
+- 2026-12-17　WallWaxRunoff の発生位置を燭台から rouka02 の既存のロウと壁の継ぎ目に変更。各面の位置・本数・長さを固定シードでばらし、繰り返し時に速度と休止時間を変更。中央扉から戦闘まで検証コピーで録画（Logs/WaxLooseC/WallWaxRide.mp4、Compare.jpg）。撃破後の通路は未試走。
+- 2026-12-17　ゲーム通信を UDP 5555 に統一。PC・本・探索応答・検証コードで ServerDiscoveryProtocol.GamePort を参照。探索用 UDP 7776 は維持。検証コピーでループバックの接続・探索応答を確認（Logs/WaxLooseC/run.txt）。PCとタブレットの旧ビルドは更新が必要。実機間の通信は未確認。
+
+- 2026-12-17　YasudaGameScene の BattleManager に WallWaxRunoff を追加。壁室の直線10区間の左右20か所で、既存の WallWaxMesh を使い燭台下の壁面と横桟に沿ってロウが流れるようにした。顔・指用は従来どおり16段。検証コピーで中央扉から入室し壁戦の接近まで確認。Logs/WallWaxB/WallWaxRide.mp4、wax.jpg。戦闘クリア後の出口側と実機は未確認。
+
+- 2026-12-17　YasudaGameScene の Wall room threshold を床だけの WallEntranceFloor.asset に差し替え、中央扉の右下から出ていた旧レールを除去。HappyouWallEntrance 原本は維持。RideRailReveal は距離フェードに青白い光の流れと透けを追加。BattleManager の Spirit は初期値0.78、0で従来の表示。検証コピーで中央扉をF2で開け、壁室までの乗車映像と前後比較を確認（Logs/SpiritRideB/SpiritRail.mp4、Compare.jpg）。今回、左右の扉・寝室は未試走。
+
+- 2026-12-17　YasudaGameScene の BattleManager に RideRailReveal を追加。寝室〜廊下・3分岐・壁室の4つのRendererに走行中だけ専用材質を適用し、車体から2.1〜3.7mの区間で線路をフェード。走行経路・元のFBX材質・タイトル・帰還線・コースターは変更なし。Unity検証コピーでF1〜F3の扉進入、寝室36mから出口側への接近を確認。Logs/RailFadeA/RailReveal.mp4、Compare.jpg。寝室の開錠と全ルート通し・実機は未確認。
+
+- 2026-12-17　YasudaGameScene の RideCheckpoints に指揮者戦終了時と同じ FogSetter を割り当て、8・9キーで途中開始するときだけ分岐手前の黒い霧を終了時の濃度にした。検証コピーで 7→8→9→8 のキー入力を再現し、対象の濃度は順に 0.78→0→0→0。中央扉の通過と壁室内まで確認。Logs/FogChaptersA/Doors.jpg、Wall.jpg。通常の戦闘完了からの通しは未試走。
+
+- 2026-12-17　中央扉の選択確定時から 3.6 秒かけて RideNeutralSun の色を補間。分岐の停車線・扉の通過線・壁室内で連続させ、照準プレビュー中は開始しない。検証コピーで分岐チャプターから F2 で選び、壁戦まで 24fps の各フレームで補間率が単調に 0→1 となることを確認。Logs/DoorBlendB/WallEntrance.mp4。本の実機詠唱・左右の扉は今回未試走。
+
+- 2026-12-17　天文台型の壁戦・帰還線・ターミナルで RideNeutralSun が乗車カメラ描画中だけ平行光を無彩色（RGB 各 0.55）にし、描画後に復元。帰着口は半径 2.32m の円光に変更。帰還線は奥行き 2.8〜10m で黒に減衰し、出口に近づくと解除。検証用 Unity コピーで壁戦と帰還・再出発を確認、寝室とチャプター移動後の廊下では上書きなし。Logs/SunRoundC/StationReturn.mp4、BeforeAfter.jpg。全分岐通し・実機未確認。
+
+- 2026-12-17　YasudaGameScene の天文台型ターミナルは帰還線に乗ってから専用 Volume で LightShaftVolume の密度を 0 にし、本棚の光は維持。寝室への切替で解除。リザルトの筒を外し、黒背景にレール・ワゴン・大全を残して TerminalDawn の光から帰着する。壁戦後の出口から見えるコースター外壁も退避。検証コピーで壁復帰から4種の撃破記録を入れてタイトル・再出発・寝室まで録画（Logs/StationDawnFinal/StationReturn.mp4）。壁戦の紫は Directional Light (2) の直射と HallwayVolume の散乱を切り分けた（Logs/StationDawnC/WallLighting.jpg）。壁戦照明は変更なし。実機通信・全編通しは未確認。
+
+- 2026-12-17　YasudaGameScene の WallBranchRoom / Straight hallway / Exit curve_last 1 のみ既存の nagarouka.fbx の直角メッシュに戻し、床・奥壁を隣の直線に合わせた。丸い壁で隠れていた復帰位置の顔と両手が見えるようになった。くぼみのなくなった箇所の燭台1個を外し残り22個。壁の移動先・走行スプラインは維持。検証コピーで壁復帰チャプターから出口まで確認。Logs/WallCorner/Compare.jpg、Review.jpg。戦闘中の押し戻しは今回未確認。
+
+- 2026-12-17　YasudaGameScene の Moving wall に追加されていた燭台2個を取り除き、廊下の23個は維持。WallRoomRide の Battle Eye Lift をこのシーンだけ0.1mに設定。壁戦中の BattleCamera に高さ補正を入れ、通常視点へのブレンド終了後に解除。検証コピーで中央扉入室、接近・時間切れ攻撃、出口走行まで確認。Logs/WallSeatFinal/BeforeAfter.jpg 左が変更前、右が変更後。魔法撃破ルートは今回未検証。
+
+- 2026-12-17　YasudaGameScene の WallBranchRoom 内で廊下用の燭台3個を移動し、同じ Arai の flyobject_candle1/2 を20個追加。使用中の直線10区画の両側とカーブ3区画のくぼみへ子として配置。回転・傾きを止め上下±3.5cm。Moving wall 配下の2個と共有Prefabは変更なし。検証コピーで分岐→壁戦と壁復帰→出口を再生し23個の有効化と乗車視点を確認。Logs/NicheFinal/CandleRide.jpg。実機の負荷未計測。
+
+- 2026-12-17　rouka02.unitypackage 内の Assets/map/rouka/rouka02.fbx を GUID 維持で Data/WallRoom に保存。YasudaGameScene の WallBranchRoom のみ直線11・曲線3のメッシュと原点を調整し、既存材質と走行路を維持。Unity 検証コピーで分岐中央から壁戦までと壁復帰チャプターから帰還トンネルまでを確認（Logs/RoukaRide/preview.jpg）。Straight の自己交差ポリゴン除外警告あり。確認画像では目立つ隙間なし。戦闘全体の通しは未確認。
+
 - 2026-12-16　ゲームシーンの起動・チャプター・リザルト帰還・本サーバー維持を BattleManager の RideCheckpoints で判定。Start At Title は既定オン。Use Observatory Presentation は YasudaGameScene でオン（宇宙、帰着トンネル、壁追加演出）。単独ロビー・旧タイトルの初回移動先は従来どおり。検証コピーで別フォルダ・別名の RideRenameCheck を起動し、タイトル→リザルト指定→帰着・再読込→寝室→廊下指定まで同じシーンと通信オブジェクトを維持。Logs/RenameRideFinal/run.txt と compare.jpg。実機通信・ビルド・壁戦は未確認。
 
 - 2026-12-16　YasudaGameScene に origin/Develop a59ef001 の Assets/WatanabeKaito/Scenes/Watanabe_Sound.unity から廊下の音・扉・水平注視・群れ・指揮者戦の停車とカメラ設定を統合。承認済みの共通スクリプト、AudioManager、音源も反映。壁の位置・レール・接近時の揺れはYasuda版を維持。5キーで寝室出口と同じBGM、6は大量登場直前、7は扉手前50.5mから。検証コピーで廊下冒頭から大量登場、扉、指揮者戦の時間切れと戦闘完了後の走行まで確認。壁は別途チャプター移動で接近音を確認。Missing Script 0。Logs/HallSoundThrough/run.txt、Logs/HallSoundTest/sheet.jpg。実音のバランス、実機操作、全編通しは未確認。

@@ -17,6 +17,12 @@ namespace YasudaHaruto
         private float m_gateDistance = float.PositiveInfinity;
         private TerminalTrack m_platform;
         private Light m_trackLight;
+        private Material m_dawn;
+        private Material m_railShade;
+        private Renderer m_shadeRenderer;
+        private Renderer m_gate;
+        private float m_glow;
+        private static readonly int s_open = Shader.PropertyToID("_Opening");
         private bool m_readyToPark;
         private bool m_leftStage;
         public bool HasArrived { get; private set; }
@@ -37,6 +43,10 @@ namespace YasudaHaruto
         public void PrepareWallExit(SplineContainer exit)
         {
             BuildRoute(exit.EvaluatePosition(1f), ((Vector3)exit.EvaluateTangent(1f)).normalized, null);
+            // Hide the other branch's exposed shell before the exit doors open.
+            if (m_dawn && transform.parent && transform.parent.Find("RideAction/RollerCoaster Course") is Transform course)
+                foreach (var renderer in course.GetComponentsInChildren<Renderer>())
+                    renderer.enabled = false;
         }
 
         public void Begin(CartController cart, SplineContainer bedroom) => Begin(cart, bedroom, false);
@@ -60,6 +70,12 @@ namespace YasudaHaruto
                 : preview ? 11f : 0f;
             cart.SetSpline(m_route, offset, false, !enteringFromWall);
             m_cruiseSpeed = m_length / Mathf.Max(18f, 7f + SecondsPerGuide * defeated.Count);
+            // 最後の紙面が吸い込まれるまで出口の光が画面を覆わないようにする。
+            if (m_dawn && defeated.Count > 0)
+            {
+                float readingTime = 4.5f + SecondsPerGuide * defeated.Count;
+                m_cruiseSpeed = Mathf.Min(m_cruiseSpeed, Mathf.Max(1f, (m_gateDistance - offset - 17f) / readingTime));
+            }
             if (!enteringFromWall) cart.SetSpeed(Mathf.Min(2.4f, m_cruiseSpeed));
             if (m_platform)
             {
@@ -117,7 +133,77 @@ namespace YasudaHaruto
             // 円形の入口から先には駅モデルの内壁と線路がある。
             float tunnelEnd = spline.ConvertIndexUnit(mouthIndex, PathIndexUnit.Knot, PathIndexUnit.Normalized);
             if (upperGate) m_gateDistance = tunnelEnd * m_length;
-            tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length, tunnelEnd, upperGate);
+            if (m_platform && m_platform.IsObservatory)
+                CreateDawn(tunnel.transform, end, arrival);
+            else
+                tunnel.AddComponent<GuideTunnelShell>().Build(m_route, m_length, tunnelEnd, upperGate);
+        }
+
+        private void CreateDawn(Transform parent, Vector3 end, Vector3 forward)
+        {
+            // ホームの外側を見せず、手前の車体・レール・紙面は通常どおり描画する。
+            var screen = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            screen.name = "帰着口の光";
+            screen.transform.SetParent(parent, false);
+            screen.transform.SetPositionAndRotation(end - forward * 1.5f + Vector3.up * .41f,
+                Quaternion.LookRotation(forward, Vector3.up));
+            screen.transform.localScale = new Vector3(450f, 240f, 1f);
+            var collider = screen.GetComponent<Collider>();
+            collider.enabled = false;
+            Destroy(collider);
+            m_gate = screen.GetComponent<Renderer>();
+            m_gate.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            m_dawn = new Material(Resources.Load<Shader>("TerminalDawn"));
+            m_gate.sharedMaterial = m_dawn;
+        }
+
+        // 駅の Start でレールのメッシュが生成されてから設定する。
+        private void ShadeRails(float distance)
+        {
+            if (distance <= 4f)
+            {
+                if (m_shadeRenderer) m_shadeRenderer.enabled = false;
+                return;
+            }
+            if (!m_shadeRenderer)
+            {
+                if (!m_platform.TryGetComponent<MeshFilter>(out var track)) return;
+                // 帰還線だけに同じメッシュを重ねる。深度が一致する線路の画素だけを暗くする。
+                var shade = new GameObject("帰還線の遠景減光");
+                shade.transform.SetParent(m_platform.transform, false);
+                shade.AddComponent<MeshFilter>().sharedMesh = track.sharedMesh;
+                m_shadeRenderer = shade.AddComponent<MeshRenderer>();
+                m_shadeRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                m_railShade = new Material(Resources.Load<Shader>("ReturnRailShade"));
+                m_shadeRenderer.sharedMaterial = m_railShade;
+            }
+            m_railShade.SetFloat(s_open, Mathf.InverseLerp(16f, 4f, distance));
+        }
+
+        private void UpdateDawn(float distance)
+        {
+            if (!m_dawn) return;
+            m_dawn.SetFloat(s_open, Mathf.InverseLerp(26f, 2.6f, distance));
+            // 白く包まれた間に遮蔽を外し、ゲート内を抜けるにつれてホームを見せる。
+            m_gate.enabled = distance > 2.4f;
+            ShadeRails(distance);
+            m_glow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(6.6f, 2.6f, distance))
+                * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-5.6f, 2.2f, distance));
+        }
+
+        private void OnGUI()
+        {
+            if (m_glow <= 0f || Event.current.type != EventType.Repaint) return;
+            Color previous = GUI.color;
+            GUI.color = new Color(1f, .965f, .87f, m_glow);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = previous;
+        }
+
+        private void OnDestroy()
+        {
+            if (m_dawn) Destroy(m_dawn);
+            if (m_railShade) Destroy(m_railShade);
         }
 
         private IEnumerator ShowResults(List<GuideResultCatalog.Entry> entries)
@@ -152,7 +238,11 @@ namespace YasudaHaruto
         private void LateUpdate()
         {
             if (!m_cart) return;
-            if (m_platform) m_platform.UpdateArrivalLight(m_cart.transform.position);
+            if (m_platform)
+            {
+                m_platform.UpdateArrivalLight(m_cart.transform.position, m_cart.SplineOffset);
+                UpdateDawn(m_gateDistance - m_cart.SplineOffset);
+            }
             float remaining = m_length - m_cart.SplineOffset;
             // 最後の水平区間で浮き始め、停車後もタイトルと同じ高さに保つ。
             if (m_platform && remaining < 2f)
@@ -212,6 +302,8 @@ namespace YasudaHaruto
             }
             float dt = Mathf.Max(Time.deltaTime, .001f);
             float limit = Mathf.Max(0f, remaining - (m_readyToPark ? 0f : 4f));
+            if (m_dawn && !m_readyToPark)
+                limit = Mathf.Min(limit, Mathf.Max(0f, m_gateDistance - m_cart.SplineOffset - 12f));
             float targetSpeed = m_cruiseSpeed;
             if (m_cart.SplineOffset >= m_gateDistance - 10f)
                 targetSpeed = Mathf.Min(targetSpeed, 3.6f);

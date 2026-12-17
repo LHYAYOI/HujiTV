@@ -84,7 +84,7 @@ namespace YasudaHaruto.BookValidation.Editor
             s_peerAccepted = s_peerRejected = s_peerStarted = false;
             s_peer = NetworkDriver.Create();
             s_pipeline = s_peer.CreatePipeline(typeof(ReliableSequencedPipelineStage));
-            s_connection = s_peer.Connect(NetworkEndpoint.LoopbackIpv4.WithPort(7777));
+            s_connection = s_peer.Connect(NetworkEndpoint.LoopbackIpv4.WithPort(ServerDiscoveryProtocol.GamePort));
             s_peerSlot = slot;
         }
         private static PLAYER_SLOT s_peerSlot;

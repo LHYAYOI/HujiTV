@@ -323,7 +323,11 @@ namespace YasudaHaruto.WallRoom
             var route = m_routes[index];
             m_rooms.position = route.m_position;
             foreach (var item in route.m_objects)
+            {
                 item.gameObject.SetActive(true);
+                var wall = item.GetComponentInChildren<WallRoomRide>();
+                if (wall) wall.BeginEntranceLighting(Spline, route.m_toSpline.Spline);
+            }
             m_switchPoint.TargetSplineController = route.m_toSpline;
             StartCoroutine(OpenAndDepart(route));
         }

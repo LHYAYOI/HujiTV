@@ -19,7 +19,7 @@ public class BookNetworkClient : MonoBehaviour
 
     [SerializeField] private float m_connectionTimeoutSeconds = 5.0f;
 
-    private const ushort Port = 7777;
+    private const ushort Port = ServerDiscoveryProtocol.GamePort;
 
     private NetworkDriver m_driver;
     private NetworkConnection m_connection;
