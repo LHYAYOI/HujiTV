@@ -232,6 +232,20 @@ public class TargetSelector : MonoBehaviour
         return true;
     }
 
+    //タブレットからターゲットを照準中（CAST_AIM受信〜発射/キャンセルまで）かどうか
+    public bool IsPlayerAiming(PLAYER_SLOT slot)
+    {
+        if (slot == PLAYER_SLOT.NONE || !IsPlayerActive(slot))
+        {
+            return false;
+        }
+
+        PLAYER_SLOT normalizedSlot = NormalizeSlot(slot);
+        return Application.isPlaying
+            && BookNetworkServer.Instance != null
+            && BookNetworkServer.Instance.IsPlayerAiming(normalizedSlot);
+    }
+
     public void SetReticlePositionX(float positionX)
     {
         SetReticlePositionX(PLAYER_SLOT.PLAYER1, positionX);

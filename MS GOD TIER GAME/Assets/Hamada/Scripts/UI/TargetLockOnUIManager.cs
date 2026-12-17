@@ -9,6 +9,9 @@ public class TargetLockOnUIManager : MonoBehaviour
     [Header("方向別UIマッピング")]
     [SerializeField] private List<LockOnTargetController> m_lockOnUIList = new List<LockOnTargetController>();
 
+    [Header("デバッグ設定")]
+    [SerializeField] private bool m_forceShowSelectorForDebug = false;
+
     private readonly List<LockOnTargetController> m_targetNormalUIs = new List<LockOnTargetController>();
     private readonly List<LockOnTargetController> m_targetShootingUIs = new List<LockOnTargetController>();
 
@@ -33,9 +36,16 @@ public class TargetLockOnUIManager : MonoBehaviour
         }
 
         //範囲内の全ターゲットと各プレイヤーの選択中ターゲットを取得
+        //タブレットから照準中（またはデバッグ強制表示ON）のプレイヤーのみ UI_TargetSelector に切り替える
         List<TargetableObject> inRangeTargets = m_targetSelector.GetInRangeTargetList();
-        TargetableObject player1Target = m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1);
-        TargetableObject player2Target = m_targetSelector.IsPlayerActive(PLAYER_SLOT.PLAYER2)
+        bool isPlayer1Selecting = m_forceShowSelectorForDebug || m_targetSelector.IsPlayerAiming(PLAYER_SLOT.PLAYER1);
+        bool isPlayer2Selecting = m_targetSelector.IsPlayerActive(PLAYER_SLOT.PLAYER2)
+            && (m_forceShowSelectorForDebug || m_targetSelector.IsPlayerAiming(PLAYER_SLOT.PLAYER2));
+
+        TargetableObject player1Target = isPlayer1Selecting
+            ? m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1)
+            : null;
+        TargetableObject player2Target = isPlayer2Selecting
             ? m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER2)
             : null;
 

@@ -128,6 +128,9 @@ public class BookNetworkServer : MonoBehaviour
 
     public bool IsPlayerSelectingCast(PLAYER_SLOT slot) => Owner.m_castSelectingPlayers.Contains(slot);
 
+    public bool IsPlayerAiming(PLAYER_SLOT slot) =>
+        Owner.m_targetFeedbackSlots.Contains(slot) && Owner.m_castSelectingPlayers.Contains(slot);
+
 
     private readonly Dictionary<PLAYER_SLOT, byte> m_aimMagic = new();
     public bool IsAimingMagic(PLAYER_SLOT slot, byte magicId) =>
