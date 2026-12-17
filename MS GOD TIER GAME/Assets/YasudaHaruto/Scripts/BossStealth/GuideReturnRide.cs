@@ -9,10 +9,8 @@ namespace YasudaHaruto
     public sealed class GuideReturnRide : MonoBehaviour
     {
         private const float SecondsPerGuide = GuideResultPaper.RevealSeconds + GuideResultPaper.FlightSeconds;
-        private const string RESULT_BGM_ID = "Result_BGM";
+        private const string RESULT_BGM_ID = "Title_BGM";
         private const float RESULT_BGM_FADE_IN_SECONDS = 1.5f;
-        private const float TERMINAL_RETURN_BGM_FADE_OUT_SECONDS = 2.5f;
-        private const float TERMINAL_RETURN_BGM_FADE_OUT_DISTANCE = 10f;
         private CartController m_cart;
         private SplineContainer m_route;
         private SplineContainer m_bedroom;
@@ -23,7 +21,6 @@ namespace YasudaHaruto
         private Light m_trackLight;
         private bool m_readyToPark;
         private bool m_leftStage;
-        private bool m_hasFadedOutResultBgmFlag;
         public bool HasArrived { get; private set; }
 
         public void BeginTerminalReturn(CartController cart) => Begin(cart, null);
@@ -171,11 +168,6 @@ namespace YasudaHaruto
                 m_cart.transform.position = position;
             }
             if (HasArrived) return;
-            if (m_readyToPark && !m_hasFadedOutResultBgmFlag
-                && (m_cart.SplineOffset >= m_gateDistance || remaining <= TERMINAL_RETURN_BGM_FADE_OUT_DISTANCE))
-            {
-                FadeOutResultBgmForTerminal();
-            }
             // 暗い谷間でも枕木が読めるように進行方向を照らし、ホーム灯の手前で消す。
             if (m_trackLight && m_trackLight.enabled)
             {
@@ -235,22 +227,11 @@ namespace YasudaHaruto
 
         private IEnumerator ReturnToTitle()
         {
-            FadeOutResultBgmForTerminal();
-            // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
+            // ホームに停車したことを見せてから、同じホームにあるタイトルを開く（Title_BGM はそのまま継続）。
             yield return new WaitForSeconds(.8f);
             if (RideSceneFlow.IsPresentation(gameObject.scene))
                 RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
-        }
-
-        private void FadeOutResultBgmForTerminal()
-        {
-            if (m_hasFadedOutResultBgmFlag) return;
-            m_hasFadedOutResultBgmFlag = true;
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.StopBGMFadeOut(TERMINAL_RETURN_BGM_FADE_OUT_SECONDS);
-            }
         }
     }
 }

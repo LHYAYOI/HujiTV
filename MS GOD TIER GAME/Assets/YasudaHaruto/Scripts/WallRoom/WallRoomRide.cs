@@ -45,8 +45,11 @@ namespace YasudaHaruto.WallRoom
         [Header("WallRoom BGM")]
         [SerializeField] private string m_wallRoomBgmId = "WallRoom_BGM";
         [SerializeField, Min(0f)] private float m_wallRoomBgmFadeInSeconds = 1.5f;
+        [SerializeField, Min(0f)] private float m_wallRoomEntryBgmFadeOutSeconds = 1.2f;
+        [SerializeField, Min(0f)] private float m_wallRoomBgmAttackFadeOutSeconds = 0.6f;
+        [SerializeField, Min(0f)] private float m_wallRoomBgmDefeatFadeOutSeconds = 1.2f;
         [Header("リザルト BGM")]
-        [SerializeField] private string m_resultBgmId = "Result_BGM";
+        [SerializeField] private string m_resultBgmId = "Title_BGM";
         [SerializeField, Min(0f)] private float m_resultBgmFadeInSeconds = 1.5f;
         [Tooltip("出口扉を通り抜けてから Result_BGM を開始する距離（m）")]
         [SerializeField, Min(0f)] private float m_resultBgmAfterDoorDistance = 0.5f;
@@ -55,7 +58,9 @@ namespace YasudaHaruto.WallRoom
         private GuideReturnRide m_returnRide;
         private bool m_released;
         private bool m_doorOpening;
+        private bool m_hasFadedOutEntryBgmFlag;
         private bool m_hasStartedWallRoomBgmFlag;
+        private bool m_hasFadedOutWallRoomBgmFlag;
         private bool m_hasStartedResultBgmFlag;
         private Quaternion m_closedRotation;
         private Quaternion m_otherClosedRotation;
@@ -111,6 +116,7 @@ namespace YasudaHaruto.WallRoom
         public void StartWallRumble()
         {
             m_wallRumbleAudioActiveFlag = true;
+            StartWallRoomBgmIfNeeded();
             m_camera.SetRateOnTrolleyShake(1f);
             // Happyou のワゴン内 BattleCamera は通常の揺れがゼロ。
             // 壁戦だけ、倍率を掛ける前の Perlin の標準値を使う。
@@ -222,9 +228,13 @@ namespace YasudaHaruto.WallRoom
         private void Update()
         {
             bool inWallRoomFlag = m_cart != null && m_route != null && m_cart.CurrentSpline == m_route;
-            if (inWallRoomFlag && !m_hasStartedWallRoomBgmFlag && !m_hasStartedResultBgmFlag)
+            if (inWallRoomFlag && !m_hasFadedOutEntryBgmFlag && !m_hasStartedWallRoomBgmFlag && !m_hasStartedResultBgmFlag)
             {
-                StartWallRoomBgmIfNeeded();
+                m_hasFadedOutEntryBgmFlag = true;
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.StopBGMFadeOut(m_wallRoomEntryBgmFadeOutSeconds);
+                }
             }
             UpdateLoopSeChannel(
                 inWallRoomFlag,
@@ -293,6 +303,30 @@ namespace YasudaHaruto.WallRoom
                         StartResultBgmIfNeeded();
                     }
                 }
+            }
+        }
+
+        public void FadeOutWallRoomBgmOnAttack()
+        {
+            FadeOutWallRoomBgm(m_wallRoomBgmAttackFadeOutSeconds);
+        }
+
+        public void FadeOutWallRoomBgmOnDefeat()
+        {
+            FadeOutWallRoomBgm(m_wallRoomBgmDefeatFadeOutSeconds);
+        }
+
+        private void FadeOutWallRoomBgm(float fadeDuration)
+        {
+            if (!m_hasStartedWallRoomBgmFlag || m_hasFadedOutWallRoomBgmFlag || m_hasStartedResultBgmFlag)
+            {
+                return;
+            }
+
+            m_hasFadedOutWallRoomBgmFlag = true;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGMFadeOut(fadeDuration);
             }
         }
 
