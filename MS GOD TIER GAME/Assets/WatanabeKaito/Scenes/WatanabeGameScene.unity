@@ -2328,7 +2328,7 @@ Transform:
   - {fileID: 1183611166}
   - {fileID: 1301639509}
   - {fileID: 1012721757}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &77335266
 MonoBehaviour:
@@ -3011,7 +3011,7 @@ Transform:
   m_Children:
   - {fileID: 1219338776}
   - {fileID: 1916030846}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &111450306
 MonoBehaviour:
@@ -11101,6 +11101,7 @@ MonoBehaviour:
   m_stealthZoomInDuration: 3
   m_stealthZoomOutDuration: 2
   m_targetAppearDelay: 0.8
+  m_detectedAlertStaggerSeconds: 0.15
   m_retaliationStaggerSeconds: 0.15
   m_retaliationPostThrowDelay: 0.35
   m_retaliationSafetyTimeout: 12
@@ -13448,7 +13449,7 @@ PrefabInstance:
     - target: {fileID: 6299176909166933310, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_splineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 111196646918546349}
     - target: {fileID: 6880412886565437788, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_LocalPosition.z
       value: 4.450584
@@ -13827,7 +13828,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1545751718}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &320562452
 SphereCollider:
@@ -27769,7 +27770,7 @@ Transform:
   - {fileID: 537035659}
   - {fileID: 358574255}
   - {fileID: 2080121841}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &529212961
 MonoBehaviour:
@@ -36713,7 +36714,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &751532279
 SphereCollider:
@@ -37444,7 +37445,7 @@ Transform:
   - {fileID: 421064224}
   - {fileID: 1004016445}
   - {fileID: 515948531}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &763659035
 MonoBehaviour:
@@ -37528,10 +37529,11 @@ MonoBehaviour:
   m_emergeSeconds: 1.6
   m_targetPauseSeconds: 0.8
   m_firstLine: "\u65B0\u5165\u308A\u304C\u6765\u305F\u3089\u3057\u3044\u305E\uFF01"
-  m_secondLine: "\u3082\u3046\u306B\u3069\u3068\u5BB6\u306B\u306F\u304B\u3048\u308C\u306A\u3044\u305E\uFF5E\uFF5E\uFF5E"
+  m_secondLine: "\u306B\u3069\u3068\u5BB6\u306B\u306F\u304B\u3048\u308C\u306A\u3044\u305E\uFF5E\uFF5E"
   m_partnerLookWeight: 0.22
   m_emergeSeId: GhostPicture_SE
-  m_talkSeId: GhostTalk_SE
+  m_firstTalkSeId: GhostTalk_A_SE
+  m_secondTalkSeId: GhostTalk_B_SE
 --- !u!1001 &771317837
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -40023,7 +40025,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &865291131
 SphereCollider:
@@ -40798,7 +40800,7 @@ PrefabInstance:
     - target: {fileID: 6811702407854686011, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_startSplineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 111196646918546349}
     - target: {fileID: 8778732444337950149, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       propertyPath: m_Name
       value: Sp_BedRoom
@@ -40842,7 +40844,7 @@ PrefabInstance:
       addedObject: {fileID: 184349030}
     - targetCorrespondingSourceObject: {fileID: 4372441462204169088, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1476320024}
+      addedObject: {fileID: 7782454356121412505}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: fdfe749ae12c3ed4cb701b22a4c19eda, type: 3}
 --- !u!4 &871836587 stripped
@@ -41509,7 +41511,7 @@ PrefabInstance:
     - target: {fileID: 6299176909166933310, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_splineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 111196646918546349}
     - target: {fileID: 6880412886565437788, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_LocalPosition.z
       value: 1.636
@@ -46822,7 +46824,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1183142327}
-  - component: {fileID: 111196646918546347}
+  - component: {fileID: 111196646918546349}
   - component: {fileID: 1183142330}
   - component: {fileID: 111196646918546348}
   m_Layer: 0
@@ -47002,7 +47004,7 @@ Transform:
   m_Children:
   - {fileID: 862809205}
   - {fileID: 1747295876}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &935134953
 MonoBehaviour:
@@ -48816,7 +48818,7 @@ PrefabInstance:
     - target: {fileID: 6299176909166933310, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_splineController
       value: 
-      objectReference: {fileID: 111196646918546347}
+      objectReference: {fileID: 111196646918546349}
     - target: {fileID: 6880412886565437788, guid: f51ae8478c7f0474ca6b13678993275b, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0.97
@@ -50857,7 +50859,7 @@ Transform:
   m_Children:
   - {fileID: 209561214}
   - {fileID: 1083305192}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1071687809
 MonoBehaviour:
@@ -54566,7 +54568,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 12c9217d477de68469f5fa9a9d305fb9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BattleData
-  m_battleTime: 999
+  m_battleTime: 30
   m_spawnIds: 0100000002000000
   m_hasTimeLimit: 1
 --- !u!114 &1182186810
@@ -55217,7 +55219,7 @@ Transform:
   m_Children:
   - {fileID: 1544337855}
   - {fileID: 1394558426}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1199827451
 MonoBehaviour:
@@ -56992,6 +56994,7 @@ MonoBehaviour:
   m_stealthZoomInDuration: 3
   m_stealthZoomOutDuration: 2
   m_targetAppearDelay: 0.8
+  m_detectedAlertStaggerSeconds: 0.15
   m_retaliationStaggerSeconds: 0.15
   m_retaliationPostThrowDelay: 0.35
   m_retaliationSafetyTimeout: 12
@@ -59954,7 +59957,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1331043521
 GameObject:
@@ -67868,7 +67871,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1429911499
 MonoBehaviour:
@@ -68408,7 +68411,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &1443570429
 SphereCollider:
@@ -70163,11 +70166,6 @@ PrefabInstance:
       addedObject: {fileID: 1326575358}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
---- !u!4 &1476320024 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7782454354869500046, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
-  m_PrefabInstance: {fileID: 1476320023}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1476964279 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -5935711493392316838, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
@@ -71628,6 +71626,7 @@ MonoBehaviour:
   m_stealthZoomInDuration: 3
   m_stealthZoomOutDuration: 2
   m_targetAppearDelay: 0
+  m_detectedAlertStaggerSeconds: 0.15
   m_retaliationStaggerSeconds: 0.5
   m_retaliationPostThrowDelay: 0.35
   m_retaliationSafetyTimeout: 12
@@ -74363,7 +74362,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2053914397}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &1579136286
 SphereCollider:
@@ -81088,7 +81087,7 @@ Transform:
   - {fileID: 354687367}
   - {fileID: 1753270697}
   - {fileID: 1015407635}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1749745569
 MonoBehaviour:
@@ -83068,7 +83067,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: -1.718, y: 0, z: 0}
 --- !u!135 &1808944413
 SphereCollider:
@@ -84948,7 +84947,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 744745404}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!135 &1890738790
 SphereCollider:
@@ -87712,7 +87711,7 @@ Transform:
   m_Children:
   - {fileID: 1292874650}
   - {fileID: 1679233857}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1953958639
 MonoBehaviour:
@@ -89474,8 +89473,8 @@ MonoBehaviour:
   m_catchBallHandBoneName: R_Hand_End
   m_catchBallHandLocalOffset: {x: 0, y: 0, z: 0}
   m_catchBallFallbackHandOffset: {x: 0, y: 0.85, z: 0}
-  m_catchBallThrowSeId: GhostCatchBallThrow_SE
-  m_catchBallCatchSeId: GhostCatch_SE
+  m_catchBallThrowSeId: 
+  m_catchBallCatchSeId: 
   m_catchBallThrowSeLeadNormalizedTime: 0.12
   m_spawnConfigs:
   - m_spawnId: 1
@@ -89502,6 +89501,7 @@ MonoBehaviour:
   m_stealthZoomInDuration: 3
   m_stealthZoomOutDuration: 2
   m_targetAppearDelay: 0.8
+  m_detectedAlertStaggerSeconds: 0.15
   m_retaliationStaggerSeconds: 0.15
   m_retaliationPostThrowDelay: 0.35
   m_retaliationSafetyTimeout: 12
@@ -90330,7 +90330,7 @@ Transform:
   m_Children:
   - {fileID: 482423935}
   - {fileID: 2058935685}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2028926475
 MonoBehaviour:
@@ -94846,20 +94846,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!114 &111196646918546347
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 912987233}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e9cb05fac2f1bb648accdb5d6724626e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::SplineController2
-  m_spline: {fileID: 248851235}
-  m_loopFlag: 0
 --- !u!114 &111196646918546348
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -94886,9 +94872,23 @@ MonoBehaviour:
   m_revealLowPassCurvePower: 1.4
   m_playOnStartFlag: 0
   m_playOnEnterSplineFlag: 1
-  m_targetSplineController: {fileID: 111196646918546347}
+  m_targetSplineController: {fileID: 111196646918546349}
   m_targetCart: {fileID: 0}
   m_triggerOnceFlag: 1
+--- !u!114 &111196646918546349
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 912987233}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9cb05fac2f1bb648accdb5d6724626e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SplineController2
+  m_spline: {fileID: 248851235}
+  m_loopFlag: 0
 --- !u!23 &164768823428574365
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -95690,7 +95690,7 @@ Transform:
   m_Children:
   - {fileID: 2118300910}
   - {fileID: 786542526}
-  m_Father: {fileID: 1476320024}
+  m_Father: {fileID: 7782454356121412505}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!4 &1836819662605712942
 Transform:
@@ -97758,6 +97758,11 @@ MeshFilter:
 Transform:
   m_CorrespondingSourceObject: {fileID: 8363324472497017347, guid: fd1be8b25ab300c44a4dff87535198d3, type: 3}
   m_PrefabInstance: {fileID: 5829437720159508298}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &7782454356121412505 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7782454354869500046, guid: f33bf5714bafef94db35e0963735bfab, type: 3}
+  m_PrefabInstance: {fileID: 1476320023}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &7783836554181745976
 GameObject:

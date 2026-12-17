@@ -159,6 +159,9 @@ public class StealthBattleController : MonoBehaviour
     [SerializeField, Min(0f)] private float m_targetAppearDelay = 0.8f;
 
     [Header("時間切れ・バレ後の反撃設定")]
+    [Tooltip("残存オバケ同士のびっくりマーク・びっくり音の時間差（秒）")]
+    [SerializeField, Min(0f)] private float m_detectedAlertStaggerSeconds = 0.15f;
+
     [Tooltip("残存オバケ同士の投擲開始の微小時間差（秒）")]
     [SerializeField, Min(0f)] private float m_retaliationStaggerSeconds = 0.15f;
 
@@ -643,10 +646,12 @@ public class StealthBattleController : MonoBehaviour
         {
             MiniGhostEnemy ghost = survivors[i];
             float stagger = i * m_retaliationStaggerSeconds;
+            float alertDelay = i * m_detectedAlertStaggerSeconds;
             ghost.TriggerDetectedThrowAndVanish(
                 stagger,
                 m_retaliationPostThrowDelay,
-                () => remainingCount--);
+                () => remainingCount--,
+                alertDelay);
         }
 
         float waitElapsed = 0f;

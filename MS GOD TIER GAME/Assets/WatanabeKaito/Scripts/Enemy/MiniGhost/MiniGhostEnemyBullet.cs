@@ -21,6 +21,12 @@ public class MiniGhostEnemyBullet : MonoBehaviour
     [Tooltip("投げたものがプレイヤーへ当たった時に鳴らす SE ID")]
     [SerializeField] private string m_hitSeId = "GhostThrowHit_SE";
 
+    [Header("飛翔 SE 設定")]
+    [Tooltip("投げたものが飛んでいる間に鳴らす SE ID（キャッチボールでは鳴らない）")]
+    [SerializeField] private string m_flySeId = "GhostThrowFly_SE";
+
+    private AudioSource m_flyAudioSource;
+
     private Vector3 m_randomRotationAxis; // ランダムな回転軸
     private float m_randomRotationSpeed; // ランダムな回転速度
 
@@ -52,6 +58,7 @@ public class MiniGhostEnemyBullet : MonoBehaviour
             m_isInitializedFlag = true;
             // 回転を初期化
             InitializeRotation();
+            PlayFlySe();
             return;
         }
 
@@ -67,6 +74,7 @@ public class MiniGhostEnemyBullet : MonoBehaviour
 
         // 回転を初期化
         InitializeRotation();
+        PlayFlySe();
     }
 
     // 回転の初期化
@@ -74,6 +82,62 @@ public class MiniGhostEnemyBullet : MonoBehaviour
     {
         m_randomRotationAxis = Random.onUnitSphere; // 単位球面上のランダムな点（軸）を生成
         m_randomRotationSpeed = Random.Range(m_minRotationSpeed, m_maxRotationSpeed); // ランダムな回転速度を決定
+    }
+
+    private void PlayFlySe()
+    {
+        if (string.IsNullOrEmpty(m_flySeId) || AudioManager.Instance == null)
+        {
+            return;
+        }
+
+        if (!AudioManager.Instance.TryGetSeSoundData(m_flySeId, out SoundData soundData) || soundData == null)
+        {
+            return;
+        }
+
+        AudioClip clip = soundData.GetClip();
+        if (clip == null)
+        {
+            return;
+        }
+
+        if (m_flyAudioSource == null)
+        {
+            m_flyAudioSource = gameObject.AddComponent<AudioSource>();
+            m_flyAudioSource.playOnAwake = false;
+        }
+
+        m_flyAudioSource.clip = clip;
+        m_flyAudioSource.volume = soundData.m_volume;
+        m_flyAudioSource.loop = soundData.m_loop;
+        m_flyAudioSource.spatialBlend = soundData.m_spatialBlend;
+        m_flyAudioSource.outputAudioMixerGroup = AudioManager.Instance.SeMixerGroup;
+
+        float randomPitch = Random.Range(-soundData.m_pitchVariance, soundData.m_pitchVariance);
+        m_flyAudioSource.pitch = Mathf.Clamp(soundData.m_pitch + randomPitch, 0.1f, 3f);
+
+        if (soundData.m_delay > 0f)
+        {
+            m_flyAudioSource.PlayDelayed(soundData.m_delay);
+        }
+        else
+        {
+            m_flyAudioSource.Play();
+        }
+    }
+
+    private void StopFlySe()
+    {
+        if (m_flyAudioSource != null)
+        {
+            m_flyAudioSource.Stop();
+        }
+    }
+
+    private void OnDisable()
+    {
+        StopFlySe();
     }
 
     public void SetAttackValue(byte value)
@@ -101,6 +165,8 @@ public class MiniGhostEnemyBullet : MonoBehaviour
     {
         if (data.GetHitObject.CompareTag("Player")) 
         {
+            StopFlySe();
+
             if (!string.IsNullOrEmpty(m_hitSeId) && AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlaySE(m_hitSeId, transform.position);

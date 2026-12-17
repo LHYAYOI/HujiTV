@@ -42,6 +42,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_wallRumbleLoopEndSeconds = 4.5f;
         [SerializeField] private string m_exitDoorCreakSeId = "DoorCreakBig_SE";
         [SerializeField, Min(0f)] private float m_exitDoorCreakSeDelay = 0f;
+        [Header("WallRoom BGM")]
+        [SerializeField] private string m_wallRoomBgmId = "WallRoom_BGM";
+        [SerializeField, Min(0f)] private float m_wallRoomBgmFadeInSeconds = 1.5f;
         [Header("リザルト BGM")]
         [SerializeField] private string m_resultBgmId = "Result_BGM";
         [SerializeField, Min(0f)] private float m_resultBgmFadeInSeconds = 1.5f;
@@ -52,6 +55,7 @@ namespace YasudaHaruto.WallRoom
         private GuideReturnRide m_returnRide;
         private bool m_released;
         private bool m_doorOpening;
+        private bool m_hasStartedWallRoomBgmFlag;
         private bool m_hasStartedResultBgmFlag;
         private Quaternion m_closedRotation;
         private Quaternion m_otherClosedRotation;
@@ -218,6 +222,10 @@ namespace YasudaHaruto.WallRoom
         private void Update()
         {
             bool inWallRoomFlag = m_cart != null && m_route != null && m_cart.CurrentSpline == m_route;
+            if (inWallRoomFlag && !m_hasStartedWallRoomBgmFlag && !m_hasStartedResultBgmFlag)
+            {
+                StartWallRoomBgmIfNeeded();
+            }
             UpdateLoopSeChannel(
                 inWallRoomFlag,
                 m_candleRoomSeId,
@@ -285,6 +293,20 @@ namespace YasudaHaruto.WallRoom
                         StartResultBgmIfNeeded();
                     }
                 }
+            }
+        }
+
+        private void StartWallRoomBgmIfNeeded()
+        {
+            if (m_hasStartedWallRoomBgmFlag)
+            {
+                return;
+            }
+
+            m_hasStartedWallRoomBgmFlag = true;
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_wallRoomBgmId))
+            {
+                AudioManager.Instance.PlayBGMCrossFade(m_wallRoomBgmId, m_wallRoomBgmFadeInSeconds);
             }
         }
 

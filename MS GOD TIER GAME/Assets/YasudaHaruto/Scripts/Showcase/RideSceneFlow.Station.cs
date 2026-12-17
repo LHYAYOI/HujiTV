@@ -9,6 +9,9 @@ namespace YasudaHaruto
 {
     public sealed partial class RideSceneFlow
     {
+        private const string TITLE_BGM_ID = "Title_BGM";
+        private const float TITLE_BGM_FADE_IN_SECONDS = 1.5f;
+
         private Texture2D m_logo;
         private Texture m_view;
         internal Texture2D StationLogo { set => m_logo = value; }
@@ -34,7 +37,7 @@ namespace YasudaHaruto
             if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
             if (AudioManager.Instance != null)
             {
-                AudioManager.Instance.StopBGMFadeOut(0.5f);
+                AudioManager.Instance.PlayBGMCrossFade(TITLE_BGM_ID, TITLE_BGM_FADE_IN_SECONDS);
             }
             // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
             var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);

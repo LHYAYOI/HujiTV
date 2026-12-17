@@ -783,7 +783,7 @@ public class MiniGhostEnemy : SplineMoveEnemy
     }
 
     // 時間切れでプレイヤーに気づき、1発投擲したあとにその場でドロンと消える
-    public void TriggerDetectedThrowAndVanish(float staggerDelay, float postThrowDelay, Action onCompleted)
+    public void TriggerDetectedThrowAndVanish(float staggerDelay, float postThrowDelay, Action onCompleted, float alertDelay = 0f)
     {
         if (m_isDying)
         {
@@ -799,14 +799,14 @@ public class MiniGhostEnemy : SplineMoveEnemy
         m_skipDeadAnimationOnDyingFlag = true;
         m_onVanishCompleted = onCompleted;
 
-        // 振り向き開始タイミングで頭上のびっくりマーク演出を再生する
+        // 振り向き開始タイミングで頭上のびっくりマーク演出を再生する（複数体時は時間差遅延を反映）
         if (m_detectedAlertEffect == null)
         {
             m_detectedAlertEffect = GetComponentInChildren<DetectedAlertEffect>(true);
         }
         if (m_detectedAlertEffect != null)
         {
-            m_detectedAlertEffect.PlayDetectedAlerts();
+            m_detectedAlertEffect.PlayDetectedAlerts(alertDelay);
         }
 
         if (m_targetableObject != null)
