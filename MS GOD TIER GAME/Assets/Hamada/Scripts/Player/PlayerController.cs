@@ -124,24 +124,13 @@ public class PlayerController : MonoBehaviour
     //ダメージ処理
     public void TakeDamage(byte dirtAmount) 
     {
-        //汚れの付着
-        BookNetworkServer server = BookNetworkServer.Instance;
+        // BookDrippingInk broadcasts the same timed effect to both books.
+        // Scenes without that receiver still notify connected players once.
+        if (DamageTaken != null)
+            DamageTaken.Invoke();
+        else
+            BookNetworkServer.Instance?.SendTemporaryInk(5f);
 
-        if (server != null) 
-        {
-            if (server.IsPlayerConnected(PLAYER_SLOT.PLAYER1))
-            {
-                server.SendObstacle(PLAYER_SLOT.PLAYER1, dirtAmount);
-            }
-
-            if (server.IsPlayerConnected(PLAYER_SLOT.PLAYER2))
-            {
-                server.SendObstacle(PLAYER_SLOT.PLAYER2, dirtAmount);
-            }
-        }
-
-        //ダメージエフェクト
-        DamageTaken?.Invoke();
         m_screenEffectManager.DoDamageScreen();
 
         //シェイク

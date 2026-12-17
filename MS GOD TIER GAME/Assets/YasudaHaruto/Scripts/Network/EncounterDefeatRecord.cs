@@ -60,6 +60,10 @@ namespace YasudaHaruto
                 Record(ENCOUNTER_SPECIES.MINI_GHOST);
         }
 
+        // 寝室の2戦は通常戦闘とは別系統。両方の全滅イベントから同じ種を記録する。
+        // 時間切れでも呼ばれる m_onEncounterCompleted には接続しない。
+        public void RecordBedroomGhostClear() => Record(ENCOUNTER_SPECIES.MINI_GHOST);
+
         // Bound to SpiderController.m_onDeadFinished on the normal route.
         public void RecordSpiderDefeat() => Record(ENCOUNTER_SPECIES.SPIDER);
 

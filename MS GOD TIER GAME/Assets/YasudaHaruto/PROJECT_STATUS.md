@@ -1,5 +1,30 @@
 # Project Status
 
+- 2026-12-18　YasudaGameScene と Main_Game_Scene_Happyou（共通シーン変更了承済み）の寝室1戦目・2戦目の StealthBattleController.m_onAllDefeated を EncounterDefeatRecord.RecordBedroomGhostClear に接続。どちらか一戦を全滅で MINI_GHOST（大全ID 22）を1回記録。時間切れを含む完了イベントには接続しない。両シーンの設定からメソッド名を読み取り、Unity依存をスタブ化したC#で全滅なし・1戦目のみ・2戦目のみ・両方の記録数が0/1/1/1と確認。実プレイとリザルト通信は未確認。
+
+- 2026-12-18　YasudaGameScene の BedroomWakeUpEntry は元の Cube (2) をそのまま表示し、「なんということでしょう」の右の Cube のみ本棚化。廊下 door001 の誤った X 上書き 0.045 を解除し、Hallway_all 原位置（ローカル約 -5.85）へ。無音の検証コピーで寝室・廊下を章移動して等速 Play。Logs/Dec18Review/FixCheck/overview.jpg に乗車視点。
+- 2026-12-18　BookScene の生成栞6種と左見出し両端を統一。大全はゴースト→壁→マエストロ→クモ→ポルターガイスト。IDは維持。生成3種は背景を左右に追加し栞画像を明示、未解放時のみ左の名前と説明を隠す。GuideResultPaper も画像ごとの材質を反映。BOOK_AI_ART_20261218.md に復旧手順。無音等速Playで呪文13・大全5見開きを確認（Logs/Dec18Review/BookCheck/overview.jpg）。実機・リザルト解放演出は未確認。
+
+- 2026-12-18　YasudaGameScene の左右のロウ（WallWaxRunoff）のみ Flow Rate を 0.30→0.20 に変更。材質は壁と共通、点火時間2.8秒を維持。検証コピーの通常速度・無音 Play Mode で流速0.20を確認。今回の変更まとめは Logs/Dec18Review/AllReview/Showcase.mp4（約3分04秒）、同じ乗車映像の左右は WaxSides.mp4（26秒）。章移動と被弾テストを使用。タイトルから直に本を開くと検証用のシーン移動でタイトルが残るため、BookScene は単独で収録し結合。実機通信・全編連続プレイの検証ではない。
+
+- 2026-12-18　YasudaGameScene の壁ルートを無音の検証コピーで等速録画。Logs/Dec18Review/SlowRide/WallRide.mp4（86秒）と WaxSides.mp4（本編12～38秒の左右を並べた映像）。流速0.30、壁材質rouka、点火設定2.8秒。13.66秒に点火開始、16.41秒に22か所点灯、16.71秒からドリー。左右の流れは壁と同色で控えめ。時間切れ後の再発進と右折まで確認。ゲーム設定の変更なし。
+
+- 2026-12-18　YasudaGameScene の壁ルートで Runoff Material を未指定に戻し、壁と同じ材質を使用。先端の形状と光漏れ対策は維持。Flow Rate は 0.46→0.30、WallGhostEncounter の Ignition Seconds はシーン側で 2.4→2.8 秒。全点灯後の待ちは0.25秒を維持。設定と参照を静的確認。下記の録画はこの再調整前。
+
+- 2026-12-18　YasudaGameScene の壁ルートのみ修正。入口右壁下・床の白い帯は Directional Light (2)、奥の紫は StageSpline (2)/Room4_Odoriba/Anim/Spot Light（165714263）。後者は平行光を抑えた状態で1灯だけ戻して再現した（Logs/Dec18Review/WallFix/overview.jpg、左が抑制時）。WallRoomRide の Landing Spot と RideNeutralSun で乗車カメラ描画中だけ直射光と隣接スポットを抑え、描画後に復元。ターミナルの既定値は維持。
+- 左右のロウは WallWaxRunoff の Runoff Material に Data/WallRoom/WallRunoff.mat を設定。既存の廊下テクスチャを利用。WallWaxMesh の変形に沿って先端と膨らみの照り返しを変える。色調整は Wax / Sheen。無音の検証コピーで等速 Play Mode、入口の光漏れ解消、左右の流れ、13.48～15.86秒の22か所点火と16.13秒からのドリーを確認。Logs/Dec18Review/WallWax/WallRide.mp4 と compare.jpg（左が修正前）。他ルートの実走と実機ビルドは未確認。
+
+- 2026-12-18　壁部屋の確認のみ。YasudaGameScene の無音検証コピーで RideStop.Wall から等速録画（Logs/Dec18Review/WallRide/WallRide.mp4、86秒）。13.47～15.86秒に22か所が点火、16.15秒からドリー、17.36秒時点で画角60→33度。左右のロウは暗い。入口の右壁下と床、対面時の右床に白い筋が残る。検証コピーでDirectional Light (2)を無効にすると消え、Ceiling backingを外すと拡大。天井の継ぎ目自体が原因かは未確定。Logs/Dec18Review/WallLight/overview.jpg は左から現状・平行光なし・遮光板なし。ゲーム側は変更なし。
+
+- 2026-12-18　YasudaGameScene のタイトルは上段2で出発しない。出発は既存ボタン・Enter・Space。F8でRideCheckpointsのDigest Clip（Scenes/ShowcaseDigest.mp4）をループし、F8かEscで戻る。発表用動画の交換はこの欄。PCビルドでの音量・動画終了点は未確認。
+- 旧Space汚れ、拭き取り入力と通信、判定マスクを撤去。旧通信番号6と10は欠番。HamadaのPlayerController.TakeDamageは許可を得て変更、既存DamageTaken→BookDrippingInkが両方の本へ一度送信し、未購読時は5秒の一時汚れを直接送る。壁の色付き汚れと階段は独自の発動経路を維持。汚れの画像定義はResources/BookObstacles/Rubに残す。
+- 寝室入口の仮壁を本棚へ。HamadaのStoryTextを使うBedroomGhostCaptionはAngleと左右のOffsetで調整。照準中はHatakeのHeartbeatVignetteを使用。廊下の最初の右扉を4.5cm通路側へ。廊下と壁部屋に天井裏板を追加。
+- 壁部屋は既存のくぼみ22か所を実行時にL字燭台へ差し替える。素材にテクスチャがないため既存材質を使用。対面してから2.4秒かけて点火、0.25秒後にドリー。WallWaxRunoffのFlow Rateでロウ速度を調整。ターミナルFBXを更新しシャフトは吊り本棚だけ。溝は底光と天板からの面照明をシェーダーで近似。
+- 本の仮画像16点と復旧方法はBOOK_AI_ART_20261218.md。IDは維持して表示順を変更。無音検証コピーの章移動と一部早送りでタイトル動画、寝室会話・照準、廊下、壁点火→ズーム、本の順序と一時汚れの自動消滅を確認。Logs/Dec18Review参照。音声無効時は既存Replay録画にサンプルレートエラーあり。タブレット2台同時、全編通し、ロウの動きや遮光の全区間は未確認。
+
+
+- 2026-12-18　Develop と origin/Develop の差分なしを確認。作業ガイドを整理し、履歴は冒頭と対象機能の関連箇所から確認する運用に更新。YasudaGameScene と発表版の区別、本の現行クラス、着弾表示の参照を確認。ゲーム本体・モデル設定・変更権限には変更なし。今回は静的確認のみ。
+
 - 2026-12-17　Develop b048ee86 の WatanabeGameScene を Hamada 統合済み YasudaGameScene に反映。寝室進入BGM、会話A/Bと2人目のセリフ、発見間隔0.15秒、水平速度での走行音、キャッチボール戦30秒と投受SEの個別指定解除。両方で異なる5件は Yasuda の魔法弾・プレイヤー設定・霧解除・ドア発光・壁部屋を維持。詳細は Logs/WatanabeSync/Comparison.md。
 - 検証コピーで章移動を併用し、タイトル→寝室、廊下、分岐→壁戦、リザルト→タイトルのAudioSource再生状態を確認（Logs/WatanabePlay/run.txt）。Bunki_BGMは音源未指定でフェードアウト停止。実音の聴感、実機、全編通し、30秒経過時の挙動は未確認。
 

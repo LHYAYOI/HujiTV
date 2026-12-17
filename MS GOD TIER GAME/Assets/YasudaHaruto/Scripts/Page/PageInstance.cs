@@ -10,7 +10,6 @@ public class PageInstance
     private readonly IPageInteraction m_interaction;
 
 
-    public PageObstacleState Obstacles { get; } = new PageObstacleState();
 
     public PageData Data => m_data;
 

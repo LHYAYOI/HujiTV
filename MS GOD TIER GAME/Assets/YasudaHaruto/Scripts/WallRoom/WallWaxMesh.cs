@@ -10,6 +10,7 @@ namespace YasudaHaruto.WallRoom
         private readonly Vector3[] m_vertices;
         private readonly Vector3[] m_circle = new Vector3[Sides];
         private readonly Mesh m_mesh;
+        private Color32[] m_flow;
         private readonly Transform m_pose;
 
         public WallWaxMesh(Transform parent, Material material, int rows = 16)
@@ -94,6 +95,7 @@ namespace YasudaHaruto.WallRoom
         // nagarouka_BaseColor 内の既存のロウの領域を使う。模様は流れに合わせて伸縮させない。
         public void SetRunoffUV(float seed)
         {
+            m_flow = new Color32[m_vertices.Length];
             var uv = new Vector2[m_vertices.Length];
             float u = .792f + .005f * Mathf.Sin(seed);
             for (int row = 0; row <= m_rows; row++)
@@ -106,42 +108,62 @@ namespace YasudaHaruto.WallRoom
         public void DrawRunoff(WallWaxRunoff.Source source, bool right, float radius, float phase, float seed)
         {
             if (!m_pose.gameObject.activeSelf) m_pose.gameObject.SetActive(true);
-            float z = source.Z;
-            // Straight の床面に達してからだけ滴をつぶす。下端は床の内側で閉じる。
             const float floor = -2.60006f;
             const int footRows = 8;
-            float travel = Mathf.Clamp01(phase / .89f);
-            float settle = Mathf.SmoothStep(0f, 1f, (phase - .89f) / .11f);
-            float front = Mathf.Lerp(source.Top, floor + radius * .55f, travel * (.66f + .34f * travel));
-            float pulse = Mathf.SmoothStep(0f, 1f, phase * 8f) * (1f - settle);
-            float spread = Mathf.Sin(settle * Mathf.PI);
+            // 流れていない場所には細い管を残さない。先端へ向かって面を実際に引き延ばす。
+            float travel = Mathf.Clamp01(phase / .79f);
+            float settle = Mathf.InverseLerp(.79f, 1f, phase);
+            float front = Mathf.Lerp(source.Top, floor, travel * (.59f + .41f * travel));
+            float growth = Mathf.SmoothStep(0f, 1f, phase / .10f);
+            float drain = Mathf.SmoothStep(0f, 1f, settle);
+            float length = source.Top - front;
+            float sign = right ? -1f : 1f;
+            float halfWidth = radius * (source.IsSill ? 1.65f : 1.95f);
             for (int row = 0; row <= m_rows; row++)
             {
+                // 最後の数段を丸い先端に集中させ、長く伸びても滑らかにする。
+                float head = Mathf.Min(length * .4f, radius * 2.05f);
                 int last = m_rows - footRows;
                 float y = row <= last
-                    ? Mathf.Lerp(source.Top, floor + .13f, row / (float)last)
-                    : Mathf.Lerp(floor + .13f, floor - .01f, (row - last) / (float)footRows);
-                float v = (y - front) / radius;
-                float bulb = Mathf.Clamp01(1f - v * v * .46f);
-                float wet = pulse * Mathf.SmoothStep(0f, 1f, (v + 1.35f) * .65f);
-                float lip = Mathf.SmoothStep(1f, 0f, (source.Top - y) * 2.85f);
-                float strand = .32f + .05f * Mathf.Sin(y * 10f + seed) + lip * .41f;
-                float foot = Mathf.SmoothStep(1f, 0f, (y - floor) / (radius * .95f));
-                float size = radius * (strand + .20f * wet + .82f * bulb * pulse + foot * (.8f + .65f * spread));
-                if (row == m_rows) size = 0f;
-                float center = z + .014f * Mathf.Sin(y * 4f + seed) + .006f * Mathf.Sin(y * 9f - seed);
-                // 根元を壁に埋め、古いロウから厚みが徐々に立ち上がるようにする。
-                float join = Mathf.SmoothStep(0f, 1f, (source.Top - y) / (source.IsSill ? .09f : .07f));
-                float x = source.Surface(y, right) + (right ? -1f : 1f) *
-                    (size * .20f - radius * 1.1f * (1f - join));
+                    ? Mathf.Lerp(source.Top, front + head, row / (float)last)
+                    : Mathf.Lerp(front + head, front, (row - last) / (float)footRows);
+
+                float depth = source.Top - y;
+                float behind = (y - front) / radius;
+                float rim = Mathf.Sqrt(Mathf.Clamp01(behind * (2f - Mathf.Min(1f, behind))));
+                float lip = Mathf.SmoothStep(1f, 0f, depth / .46f);
+                float swell = Mathf.SmoothStep(1f, 0f, behind / 3f);
+                float ripple = Mathf.Sin(depth * 3.2f - phase * 9f + seed);
+                float wave = Mathf.Sin(depth * 1.9f + seed);
+                float fade = 1f - Mathf.SmoothStep(0f, 1f, drain * 1.4f - .4f * swell);
+                float width = halfWidth * growth * fade * rim *
+                    (.71f + .41f * lip + .43f * swell + .15f * ripple + .08f * wave);
+                float thickness = radius * growth * fade * rim * (.64f + .58f * swell + .15f * ripple);
+                float center = source.Z + .035f * wave + .016f * ripple;
+
+                // 到着後だけ裾を床面に広げ、溜まりを残して上から薄く消す。
+                float foot = Mathf.SmoothStep(1f, 0f, (y - floor) / (radius * 1.6f));
+                float pool = foot * (1f - drain);
+                width += halfWidth * pool * .65f;
+                thickness += radius * pool;
+                float join = Mathf.SmoothStep(0f, 1f, depth / .10f);
+                float surface = source.Surface(y, right);
                 for (int i = 0; i < Sides; i++)
                 {
                     var dir = m_circle[i];
-                    m_vertices[row * Sides + i] = new Vector3(x + size * dir.x * .83f, y, center + size * dir.z);
+                    // 移動中の膨らみと先端を、左右共通の材質に渡す。
+                    if (m_flow != null)
+                        m_flow[row * Sides + i] = new Color(.5f + .5f * ripple, swell,
+                            Mathf.Clamp01(dir.x * sign), 1f);
+                    float bulge = 1f + .17f * dir.z * wave;
+                    float x = surface + sign * (thickness * .11f - radius * (1f - join));
+                    m_vertices[row * Sides + i] = new Vector3(x + dir.x * thickness * bulge,
+                        y, center + width * dir.z);
                 }
             }
             m_mesh.vertices = m_vertices;
             m_mesh.RecalculateNormals();
+            if (m_flow != null) m_mesh.colors32 = m_flow;
             m_mesh.RecalculateTangents();
             m_mesh.RecalculateBounds();
         }

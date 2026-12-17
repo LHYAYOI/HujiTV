@@ -80,7 +80,7 @@ namespace YasudaHaruto
 
         private void Update()
         {
-            if (!m_atTitle) return;
+            if (HandleDigestInput() || !m_atTitle) return;
             if (m_platform && m_cart)
                 m_cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
@@ -139,7 +139,7 @@ namespace YasudaHaruto
 
         private void Depart()
         {
-            if (m_loading || !m_atTitle) return;
+            if (m_loading || !m_atTitle || m_digest) return;
             if (!m_platform)
             {
                 // 再読込に失敗した場合は次の操作で再試行する。

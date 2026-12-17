@@ -178,7 +178,6 @@ namespace YasudaHaruto.BookValidation.Editor
                         s_view = (RunePageView)Get(bootstrap, "m_runeTraceView");
                         var input = (BookGameDragInput)Get(bootstrap, "m_gameDragInput");
                         s_settings = (RuneSpellSettings)Get(input, "m_spellSettings");
-                        UnityEngine.Object.FindFirstObjectByType<BookObstacleController>().SetConnected(true);
                         s_controller.CastConfirmed += OnCast;
                         Require(s_game.BookView.OpenBook(s_spread), "Open directional spread");
                         break;

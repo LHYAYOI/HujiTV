@@ -98,6 +98,8 @@ namespace YasudaHaruto
                 if (!images[i].enabled) continue;
                 var art = data.Images[i];
                 images[i].sprite = art.Sprite;
+                // Match the book's concealed text and reset the material when this layer is reused.
+                images[i].material = art.Material;
                 images[i].rectTransform.anchoredPosition = new Vector2(art.Position.x,-art.Position.y);
                 images[i].rectTransform.sizeDelta = art.Size;
             }

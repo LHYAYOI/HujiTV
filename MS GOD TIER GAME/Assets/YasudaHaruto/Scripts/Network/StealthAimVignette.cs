@@ -10,30 +10,21 @@ namespace YasudaHaruto
         [SerializeField] private SwarmGhostStealthBattleController m_hallwayBattle;
         [SerializeField] private ConductorStealthBattleController m_conductorBattle;
         [SerializeField] private TargetableObject m_chandelier;
-        [SerializeField] private Shader m_shader;
-
-        private SoftEdgePulse m_edge;
-        private bool m_showing;
+        [SerializeField, Range(0, 1)] private float m_threat = .6f;
+        private HeartbeatVignette m_edge;
 
         private void LateUpdate()
         {
-            bool aiming = CanAimFromCover();
-            if (aiming == m_showing) return;
-            m_showing = aiming;
-            if (!aiming)
+            if (!CanAimFromCover())
             {
-                m_edge.Clear();
+                if (m_edge) m_edge.enabled = false;
                 return;
             }
 
-            if (!m_edge)
-            {
-                var canvas = new GameObject("Stealth aim vignette", typeof(RectTransform), typeof(Canvas));
-                canvas.transform.SetParent(transform, false);
-                m_edge = canvas.AddComponent<SoftEdgePulse>();
-                m_edge.Configure(Camera.main, m_shader);
-            }
-            m_edge.Play();
+            // Hatake の Volume は有効中だけ生成される。通常走行では残さない。
+            if (!m_edge) m_edge = gameObject.AddComponent<HeartbeatVignette>();
+            m_edge.enabled = true;
+            m_edge.SetManualThreat(m_threat);
         }
 
         private bool CanAimFromCover()
@@ -63,8 +54,7 @@ namespace YasudaHaruto
 
         private void OnDisable()
         {
-            m_showing = false;
-            if (m_edge) m_edge.Clear();
+            if (m_edge) m_edge.enabled = false;
         }
     }
 }

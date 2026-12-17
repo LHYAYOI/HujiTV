@@ -104,7 +104,7 @@ namespace YasudaHaruto.BookValidation.Editor
                         break;
                     case 1:
                         Require(s_view.CurrentTexture != null && s_view.IsClosed, "Initial closed book captured");
-                        Require(s_game.CanNavigate && !s_game.CanRemoveObstacles, "Closed book allows navigation only");
+                        Require(s_game.CanNavigate, "Closed book allows navigation only");
                         Require(s_view.OpenBook(1), "Open game spread accepted");
                         break;
                     case 2:
@@ -127,7 +127,7 @@ namespace YasudaHaruto.BookValidation.Editor
                             CheckProjection();
                             Require(s_game.CurrentPage == s_original, "Append preserves viewed instance");
                             Require(s_game.RequestAdd(s_endPage) == PAGE_ADD_RESULT.NEEDS_SELECTION, "Capacity opens replacement selection");
-                            Require(!s_game.CanNavigate && !s_game.CanRemoveObstacles, "Selection blocks page and obstacle input");
+                            Require(!s_game.CanNavigate, "Selection blocks page input");
                             Require(s_game.DeclinePending(), "Incoming page can be declined");
                             Require(s_game.CurrentPage == s_original, "Decline restores original interaction");
                         }

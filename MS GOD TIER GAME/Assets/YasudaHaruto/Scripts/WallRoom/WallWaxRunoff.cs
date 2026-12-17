@@ -6,8 +6,13 @@ namespace YasudaHaruto.WallRoom
     public sealed class WallWaxRunoff : MonoBehaviour
     {
         [SerializeField] private Transform[] m_sections;
+        [Tooltip("流れるロウだけに使う材質。未指定の部屋は壁と同じ材質を維持する。")]
+        [SerializeField] private Material m_runoffMaterial;
         [SerializeField, Range(.04f, .16f)] private float m_radius = .116f;
         [SerializeField, Range(2f, 12f)] private float m_seconds = 5.2f;
+
+        [Tooltip("1で基準の流速。粘度の高いロウは0.5前後でゆっくり引き延ばす。")]
+        [SerializeField, Range(.1f, 1.5f)] private float m_flowRate = .46f;
 
         // Straight の天井と燭台のくぼみの下端。左右で異なる壁の凹凸に沿って流す。
         internal readonly struct Source
@@ -98,7 +103,7 @@ namespace YasudaHaruto.WallRoom
                 {
                     Origin = source, Right = right, Seed = Range(0, 30),
                     Radius = Range(.60f, 1.06f),
-                    Phase = Range(0, 1), Speed = Range(.74f, 1.55f)
+                    Phase = Range(0, 1), Speed = Range(.81f, 1.12f)
                 });
             }
         }
@@ -135,19 +140,19 @@ namespace YasudaHaruto.WallRoom
                 foreach (var stream in streams)
                 {
                     if (stream.Pause > 0) stream.Pause -= Time.deltaTime;
-                    else stream.Phase += Time.deltaTime * stream.Speed / m_seconds;
+                    else stream.Phase += Time.deltaTime * stream.Speed * m_flowRate / Mathf.Max(.1f, m_seconds);
                     if (stream.Phase >= 1)
                     {
                         stream.Phase = 0;
                         stream.Pause = Range(.25f, 3.1f);
-                        stream.Speed = Range(.63f, 1.62f);
+                        stream.Speed = Range(.81f, 1.12f);
                     }
                     if (!draw) continue;
                     if (stream.Mesh == null)
                     {
-                        // 同じ壁面の Lit 材質を共有し、照明・影・反射の設定を揃える。
+                        // 壁と同じ UV で、動く部分だけに弱い暖色と光沢を加える。
                         if (!section.TryGetComponent<MeshRenderer>(out var wall) || !wall.sharedMaterial) continue;
-                        stream.Mesh = new WallWaxMesh(section, wall.sharedMaterial, stream.Origin.IsSill ? 66 : 102);
+                        stream.Mesh = new WallWaxMesh(section, m_runoffMaterial ? m_runoffMaterial : wall.sharedMaterial, stream.Origin.IsSill ? 66 : 102);
                         stream.Mesh.SetRunoffUV(stream.Seed);
                     }
                     stream.Mesh.DrawRunoff(stream.Origin, stream.Right, m_radius * stream.Radius,

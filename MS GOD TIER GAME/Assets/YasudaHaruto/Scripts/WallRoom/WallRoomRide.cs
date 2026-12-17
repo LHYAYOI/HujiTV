@@ -78,6 +78,9 @@ namespace YasudaHaruto.WallRoom
         private float m_wallRumbleFadeWeight;
         private bool m_wallRumbleAudioActiveFlag;
 
+        private Mesh m_ceilingCover;
+        [SerializeField, Tooltip("壁ルートに光が届く踊り場のスポット。乗車画面に限って抑える。")]
+        private Light m_landingSpot;
         private RideNeutralSun m_wallSun;
         private SplineContainer m_entrance, m_doorway;
         private float m_entranceStart;
@@ -98,7 +101,7 @@ namespace YasudaHaruto.WallRoom
                 (m_cart.CurrentSpline == m_entrance || m_cart.CurrentSpline == m_doorway);
             if (!approaching && !inRoom) m_entrance = m_doorway = null;
             m_wallSun.enabled = approaching || inRoom;
-            // 壁復帰チャプターのように室内から始まる場合は最初から無彩色。
+            // 壁復帰チャプターのように室内から始まる場合は最初から遮光。
             const float seconds = 3.6f;
             m_wallSun.Weight = m_entrance
                 ? Mathf.SmoothStep(0f, 1f, (Time.time - m_entranceStart) / seconds)
@@ -107,9 +110,14 @@ namespace YasudaHaruto.WallRoom
 
         private void Start()
         {
+            m_ceilingCover = WallRoomCeiling.Cover(transform);
             if (RideSceneFlow.UsesObservatory(gameObject.scene))
             {
                 m_wallSun = gameObject.AddComponent<RideNeutralSun>();
+                // この乗車カメラの描画中だけ消光する。Light 自体を無効にすると
+                // URP の主光源が切り替わり、レールや燭台の陰影まで変わってしまう。
+                m_wallSun.TargetColor = Color.black;
+                m_wallSun.ExcludedSpot = m_landingSpot;
                 m_wallSun.enabled = false;
             }
             m_closedRotation = m_doorLeaf.localRotation;
@@ -127,6 +135,9 @@ namespace YasudaHaruto.WallRoom
         }
 
         public bool AtStop => m_cart.CurrentSpline == m_route && m_cart.SplineOffset >= m_stopDistance;
+
+        // 点火中は通常の乗車視点を維持し、照準・ドリー・戦闘タイマーはまだ開始しない。
+        internal void StopForLighting() => m_cart.SetSpeed(0f);
 
         public void StopAndLook(GameObject target)
         {
@@ -213,6 +224,7 @@ namespace YasudaHaruto.WallRoom
 
         private void OnDestroy()
         {
+            if (m_ceilingCover) Destroy(m_ceilingCover);
             StopAllLoopSeImmediate();
         }
 

@@ -76,6 +76,7 @@ namespace YasudaHaruto
 
         private void OnDisable()
         {
+            StopDigest();
             m_jump.performed -= OnJump;
             m_jump.Dispose();
         }
@@ -84,6 +85,8 @@ namespace YasudaHaruto
         {
             var scene = SceneManager.GetActiveScene();
             if (scene.path != Title && scene.path != Lobby && !IsPresentation(scene)) return;
+            if (m_digest) return;
+            if ((m_atTitle || scene.path == Title) && input.control is KeyControl { keyCode: Key.Digit2 }) return;
             if (input.control is KeyControl key)
                 Go(key.keyCode switch
                 {
@@ -161,6 +164,7 @@ namespace YasudaHaruto
 
         private void OnGUI()
         {
+            if (m_digest) { DrawDigest(); return; }
             DrawStation();
             if (m_black <= 0f) return;
             GUI.depth = -10000;

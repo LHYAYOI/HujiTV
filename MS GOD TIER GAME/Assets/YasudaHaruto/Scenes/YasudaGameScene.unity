@@ -36070,6 +36070,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 184349030}
     m_Modifications:
+    - target: {fileID: 1456501550768680456, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
+      propertyPath: m_ignitionSeconds
+      value: 2.8
+      objectReference: {fileID: 0}
+    - target: {fileID: 2195333936272262634, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
+      propertyPath: m_landingSpot
+      value:
+      objectReference: {fileID: 165714263}
     - target: {fileID: 218676914296641837, guid: d93f08ebe8343d54abd096f572c137d4, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -37874,6 +37882,9 @@ MonoBehaviour:
   m_cart: {fileID: 540407830}
   m_bedroom: {fileID: 248851235}
   m_wakeUp: {fileID: 763659035}
+  m_entryPartition: {fileID: 1690328779}
+  m_bookshelfMaterial: {fileID: 2100000, guid: ba3876c9551141e43ae7b6cec35b11fe, type: 2}
+  m_entryBookshelf: {fileID: 919132149155446097, guid: 9e1e5634503a14c4ea87ee0224988122, type: 3}
   m_forwardStart: 1
 --- !u!114 &763659037
 MonoBehaviour:
@@ -37887,6 +37898,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4e818be8c384be18d797c5bf7c19b63, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.BedroomGhostCaption
+  m_template: {fileID: 3521897228385687034, guid: a79cc35cec3f58d4ea99cdd449ea448d, type: 3}
   m_font: {fileID: 12800000, guid: 36254a66e7310894ab6b712ce4a82b11, type: 3}
   m_secondsPerCharacter: 0.085
   m_headHeight: 1.15
@@ -41364,6 +41376,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cc85cd8631fb463fa476f8483bd25589, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.WallRoom.WallWaxRunoff
+  m_runoffMaterial: {fileID: 0}
+  m_flowRate: 0.2
   m_sections:
   - {fileID: 3100310001}
   - {fileID: 3100310005}
@@ -47017,6 +47031,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 884478265}
+  - {fileID: 2966018401}
   - {fileID: 1882203714}
   - {fileID: 730774399}
   - {fileID: 2125776607}
@@ -72342,7 +72357,19 @@ MonoBehaviour:
       m_Calls: []
   m_onAllDefeated:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 78112012}
+        m_TargetAssemblyTypeName: YasudaHaruto.EncounterDefeatRecord, Assembly-CSharp
+        m_MethodName: RecordBedroomGhostClear
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
   m_onEncounterCompleted:
     m_PersistentCalls:
       m_Calls:
@@ -90838,7 +90865,19 @@ MonoBehaviour:
       m_Calls: []
   m_onAllDefeated:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 78112012}
+        m_TargetAssemblyTypeName: YasudaHaruto.EncounterDefeatRecord, Assembly-CSharp
+        m_MethodName: RecordBedroomGhostClear
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
   m_onEncounterCompleted:
     m_PersistentCalls:
       m_Calls: []
@@ -92684,7 +92723,7 @@ MonoBehaviour:
   m_hallwayBattle: {fileID: 1232227329}
   m_conductorBattle: {fileID: 247496173}
   m_chandelier: {fileID: 1434117462}
-  m_shader: {fileID: 4800000, guid: 699d4538aabe4a33b64d69b5124f42b3, type: 3}
+  m_threat: 0.6
 --- !u!1 &2040913130
 GameObject:
   m_ObjectHideFlags: 0
@@ -95506,6 +95545,96 @@ MonoBehaviour:
   m_targetUIScale: 1
   m_branch: {fileID: 348273171}
   m_routeIndex: 2
+--- !u!1 &2966018400
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2966018401}
+  - component: {fileID: 2966018402}
+  - component: {fileID: 2966018403}
+  m_Layer: 0
+  m_Name: Hallway ceiling backing
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2966018401
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2966018400}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -1.5, y: 2.825, z: -53.94}
+  m_LocalScale: {x: 15, y: 0.08, z: 80}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 911699045}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!33 &2966018402
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2966018400}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!23 &2966018403
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2966018400}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3b892431418bfcd49a11df601aef1194, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 0
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &2934180100
 GameObject:
   m_ObjectHideFlags: 0
@@ -97481,6 +97610,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5c2c632af12d41b980699b4f73c01e3a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.RideCheckpoints
+  m_digestClip: {fileID: 32900000, guid: 5d29d72afcd04c34933c40e86fdaddd2, type: 3}
   m_cart: {fileID: 540407830}
   m_titleLogo: {fileID: 2800000, guid: 99ab84d591ea44159bf2bbabd60ab796, type: 3}
   m_startAtTitle: 1
