@@ -114,6 +114,7 @@ namespace YasudaHaruto.WallRoom
                     if (m_wall.IsMoving || m_timer > 0f) return;
                     m_wall.StopCeilingDust();
                     m_ride.StopWallRumbleAudio();
+                    m_ride.FadeOutWallRoomBgmOnDefeat();
                     m_wall.RevealCorner();
                     m_timer = .85f;
                     m_phase = Phase.Corner;
@@ -191,6 +192,7 @@ namespace YasudaHaruto.WallRoom
             m_wall.SetTarget(false);
             m_wall.MoveTo(0);
             m_ride.RestartWallRumbleAudio();
+            m_ride.FadeOutWallRoomBgmOnAttack();
             m_phase = Phase.Retreat;
         }
     }

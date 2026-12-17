@@ -154,7 +154,13 @@ public class AudioManager : MonoBehaviour
         }
 
         AudioClip clipToPlay = data.GetClip();
-        if (clipToPlay == null || m_bgmSource == null) return;
+        if (clipToPlay == null)
+        {
+            // クリップ未設定の登録済みBGMへ切り替える場合は現行BGMを停止する
+            StopBGM();
+            return;
+        }
+        if (m_bgmSource == null) return;
 
         if (m_bgmSource.clip == clipToPlay && m_bgmSource.isPlaying && m_bgmFadeCoroutine == null) return;
 
@@ -197,7 +203,13 @@ public class AudioManager : MonoBehaviour
         }
 
         AudioClip clipToPlay = data.GetClip();
-        if (clipToPlay == null || m_bgmSource == null) return;
+        if (clipToPlay == null)
+        {
+            // クリップ未設定の登録済みBGMへ切り替える場合は現行BGMをフェードアウト停止する
+            StopBGMFadeOut(fadeDuration);
+            return;
+        }
+        if (m_bgmSource == null) return;
 
         EnsureBgmSubSource();
 

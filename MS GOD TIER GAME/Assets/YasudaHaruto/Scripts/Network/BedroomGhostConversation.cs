@@ -20,7 +20,8 @@ namespace YasudaHaruto
         [Range(0f, 1f)] private float m_partnerLookWeight = 0f;
         [Header("SE 設定")]
         [SerializeField] private string m_emergeSeId = "GhostPicture_SE";
-        [SerializeField] private string m_talkSeId = "GhostTalk_SE";
+        [SerializeField] private string m_firstTalkSeId = "GhostTalk_A_SE";
+        [SerializeField] private string m_secondTalkSeId = "GhostTalk_B_SE";
         private MiniGhostEnemy m_first, m_second;
         private Vector3 m_waitPosition, m_fullScale;
         private bool m_played;
@@ -199,12 +200,12 @@ namespace YasudaHaruto
             Destroy(fx, 4f);
 
             if (actor) actor.ChangeState("Talk");
-            PlaySeIfConfigured(m_talkSeId, m_first.transform.position);
+            PlaySeIfConfigured(m_firstTalkSeId, m_first.transform.position);
             yield return m_caption.Reveal(m_first.transform, m_firstLine);
             yield return new WaitForSeconds(1.1f);
 
             // 最後の文字を読める間を置き、照準と戦闘時計を一緒に解禁する。
-            PlaySeIfConfigured(m_talkSeId, m_second.transform.position);
+            PlaySeIfConfigured(m_secondTalkSeId, m_second.transform.position);
             yield return m_caption.Reveal(m_second.transform, m_secondLine);
             yield return new WaitForSeconds(m_targetPauseSeconds);
             m_caption.Hide();

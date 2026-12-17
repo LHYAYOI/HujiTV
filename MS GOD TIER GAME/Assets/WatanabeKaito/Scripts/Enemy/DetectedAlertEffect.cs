@@ -123,11 +123,23 @@ public class DetectedAlertEffect : MonoBehaviour
     // 気づきイベントや各敵スクリプトから呼び出す（全スロットを設定タイミングで再生）
     public void PlayDetectedAlerts()
     {
-        PlayDetectedAlerts(m_playAlertSeFlag);
+        PlayDetectedAlerts(m_playAlertSeFlag, 0f);
+    }
+
+    // 追加遅延を指定して全スロットを再生する（複数体での時間差びっくり演出用）
+    public void PlayDetectedAlerts(float extraDelaySeconds)
+    {
+        PlayDetectedAlerts(m_playAlertSeFlag, extraDelaySeconds);
     }
 
     // SE 再生有無を指定して全スロットを再生する（はてなマーク等での SE 抑止用）
     public void PlayDetectedAlerts(bool playSeFlag)
+    {
+        PlayDetectedAlerts(playSeFlag, 0f);
+    }
+
+    // SE 再生有無と追加遅延を指定して全スロットを再生する
+    public void PlayDetectedAlerts(bool playSeFlag, float extraDelaySeconds)
     {
         if (!m_hasCachedPosesFlag)
         {
@@ -147,6 +159,7 @@ public class DetectedAlertEffect : MonoBehaviour
             FaceCanvasToCamera();
         }
 
+        float safeExtraDelay = Mathf.Max(0f, extraDelaySeconds);
         for (int i = 0; i < m_cachedPoses.Count; i++)
         {
             CachedSlotPose pose = m_cachedPoses[i];
@@ -158,6 +171,7 @@ public class DetectedAlertEffect : MonoBehaviour
             float delay = m_useListOrderDelayFlag
                 ? m_initialDelay + m_staggerInterval * i
                 : m_initialDelay + Mathf.Max(0f, pose.Slot.m_customDelaySeconds);
+            delay += safeExtraDelay;
 
             m_runningMarkCount++;
             Coroutine routine = StartCoroutine(PlaySingleAlertRoutine(pose, delay, playSeFlag));

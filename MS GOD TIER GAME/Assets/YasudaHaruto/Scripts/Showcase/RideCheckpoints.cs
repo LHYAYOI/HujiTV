@@ -82,7 +82,7 @@ namespace YasudaHaruto
                     if (spawn && spawn.TryGetComponent(out AreaBgmTrigger music)) music.TriggerBgm();
                     else Debug.LogWarning("廊下のBGMトリガーが見つかりません。", this);
                 }
-                else if (AudioManager.Instance) AudioManager.Instance.StopBGMFadeOut(1.5f);
+                else if (stop != RideStop.Result && AudioManager.Instance) AudioManager.Instance.StopBGMFadeOut(1.5f);
             }
             var server = BookNetworkServer.Instance;
             if (server && (flow.StartsNewSession || !server.IsGameStarted)) server.BeginNewRide();
