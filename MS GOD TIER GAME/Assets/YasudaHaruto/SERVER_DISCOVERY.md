@@ -4,7 +4,7 @@
 - Unity 6000.3.23f1。接続画面はTransportClientTest、接続後はBookConnectionUI.LateUpdateでBookSceneをロードする。Build Settingsもこの2つが有効。
 - TransportClientTestのBookConnectionUIにはClient、IP欄、Status、Connect、Player Dropdownが割当済み。BookNetworkClientはsingleton / DontDestroyOnLoadで本Sceneへ持ち越す。
 - BookSceneはBookGameBootstrap → BookGameController → YasudaBookViewControllerを中心に本を管理。hatake.BookControllerも別資産用に残る。
-- ServerはAnyIpv4:7777で待受。TransportServerTestに直接配置され、BookSystem.prefab経由でMain_Game_Scene / Main_Game_Scene_Alphaにも参照される。共有Scene・Prefabは今回変更していない。
+- ServerはAnyIpv4:5555で待受。TransportServerTestに直接配置され、BookSystem.prefab経由でMain_Game_Scene / Main_Game_Scene_Alphaにも参照される。共有Scene・Prefabは今回変更していない。
 - ServerはNativeListの接続一覧とConnection→PLAYER_SLOTのDictionaryを持つ。REGISTER_CONTROLLERはreliable送信。重複Slotは切断し、承認／拒否メッセージは返さない。Clientは登録完了前のTransport接続時点でCONNECTEDとなる。
 - Clientには1〜8秒の待機による再接続と明示Disconnectによる停止が既にある。初回失敗・重複Slot拒否も再試行する。今回この仕様とUpdateのイベント→タイムアウト順序は変更しない。
 - 魔法はRuneTraceController → CastMagicCommand → BookNetworkService → SendCastSkill → CAST_MAGIC（byte SkillId＋byte方向）→ Server.CastMagicReceived。Hamada/PlayerControllerが購読し、現行メソッドはSlotを使わず弾を発射する。Player別MagicSystem完成とは判断できない。
@@ -13,7 +13,7 @@
 - CURSOR_POSITIONはfloat×2の送受信あり。Server保存先は単一Vector2でPlayer別ではない。PhoneAttitudeControllerのSendVector2呼出しはコメントアウトされている。
 
 ## 最小変更の責務
-- ServerDiscoveryProtocol：探索用ポート7776、プロトコル識別子・版、既存ゲームポート7777。
+- ServerDiscoveryProtocol：探索用ポート7776、プロトコル識別子・版、既存ゲームポート5555。
 - ServerDiscoveryClient：一時ポートからbroadcast＋loopbackへ0.75秒間隔で最大4秒探索。応答元IPを通知する。nonce一致と返信元ポートを検査する。最初の有効応答を採用するため、同一LANではServer1台を想定する。認証機能ではない。
 - ServerDiscoveryResponder：Any IPv4:7776で探索にunicast返信。Serverの待受成功後だけ開始する。Server無効時は返信しない。
 - BookNetworkServer：待受成功後にResponderを実行時追加し、破棄時に停止する。
@@ -22,7 +22,7 @@
 
 ## Unity確認手順
 1. Unityでスクリプトを再読込しConsoleにコンパイルエラーがないことを確認。
-2. PC側でTransportServerTestまたはServer配置済みのゲームSceneを起動。Serverの7777待受成功を確認。PCファイアウォールのUnity／ゲーム実行ファイルへのUDP 7776と7777の受信許可を確認する。
+2. PC側でTransportServerTestまたはServer配置済みのゲームSceneを起動。Serverの5555待受成功を確認。PCファイアウォールのUnity／ゲーム実行ファイルへのUDP 7776と5555の受信許可を確認する。
 3. 別PCまたはAndroidでTransportClientTestから起動。同一LANで4秒以内にServer foundとPCのIP補完が表示されることを確認。
 4. Player1→ConnectでBookSceneへ移動し、魔法送信を確認。2台目はPlayer2で確認する。
 5. 探索中にIPを編集し、発見時に上書きされないことを確認。探索完了前でも手入力からConnectできることを確認。

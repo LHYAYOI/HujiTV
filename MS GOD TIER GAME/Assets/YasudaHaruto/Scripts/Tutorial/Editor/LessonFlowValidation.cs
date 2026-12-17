@@ -148,7 +148,7 @@ namespace YasudaHaruto.Tutorial.Editor
                 m_slot = slot;
                 m_driver = NetworkDriver.Create();
                 m_pipeline = m_driver.CreatePipeline(typeof(ReliableSequencedPipelineStage));
-                m_connection = m_driver.Connect(NetworkEndpoint.LoopbackIpv4.WithPort(7777));
+                m_connection = m_driver.Connect(NetworkEndpoint.LoopbackIpv4.WithPort(ServerDiscoveryProtocol.GamePort));
             }
 
             public void Pump()

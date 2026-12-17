@@ -156,7 +156,7 @@ namespace YasudaHaruto.BookValidation.Editor
                         Require(Time.unscaledTime - s_mark >= 0.9f, "Retry waits its one second interval using unscaled time");
                         s_server = NetworkDriver.Create();
                         s_pipeline = s_server.CreatePipeline(typeof(ReliableSequencedPipelineStage));
-                        Require(s_server.Bind(NetworkEndpoint.AnyIpv4.WithPort(7777)) == 0 && s_server.Listen() == 0,
+                        Require(s_server.Bind(NetworkEndpoint.AnyIpv4.WithPort(ServerDiscoveryProtocol.GamePort)) == 0 && s_server.Listen() == 0,
                             "Late-started local server binds successfully");
                         s_step++;
                         break;

@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.Rendering;
+using LightShaftLab;
 
 namespace YasudaHaruto
 {
@@ -62,6 +64,24 @@ namespace YasudaHaruto
             }
         }
 
+        private Volume m_stationVolume;
+        private RideNeutralSun m_stationSun;
+
+        // 共有の廊下照明や本棚の専用シェーダーを変えず、空気全体の散乱だけを除く。
+        private void CreateStationLighting()
+        {
+            var lighting = new GameObject("ターミナル専用照明");
+            lighting.transform.SetParent(transform, false);
+            m_stationSun = lighting.AddComponent<RideNeutralSun>();
+            m_stationSun.enabled = m_returnTrack == null;
+            m_stationVolume = lighting.AddComponent<Volume>();
+            m_stationVolume.isGlobal = true;
+            m_stationVolume.priority = 1000f;
+            m_stationVolume.weight = m_returnTrack == null ? 1f : 0f;
+            m_stationVolume.profile.name = "Terminal Lighting";
+            m_stationVolume.profile.Add<LightShaftVolume>().m_density.Override(0f);
+        }
+
         private void BuildObservatory()
         {
             var model = transform.Find("terminal");
@@ -70,6 +90,7 @@ namespace YasudaHaruto
                 Debug.LogError("TerminalPlatform の terminal が見つかりません", this);
                 return;
             }
+            CreateStationLighting();
             // 軌道とライトは複製せず、FBX 階層だけ同じメッシュを共有する。
             var reflected = new GameObject("反転ホーム").transform;
             reflected.SetParent(transform, false);
@@ -122,9 +143,12 @@ namespace YasudaHaruto
         }
 
         // 円筒内では天窓の光を隠し、飾り枠の内側を抜けてからホームまでの間に戻す。
-        internal void UpdateArrivalLight(Vector3 cartPosition)
+        internal void UpdateArrivalLight(Vector3 cartPosition, float distanceTravelled)
         {
             if (!m_beamMaterial || m_returnTrack == null) return;
+            // 出口が準備された時点ではまだ壁戦中。帰還線に乗った時だけ切り替える。
+            m_stationSun.enabled = true;
+            m_stationVolume.weight = Mathf.SmoothStep(0f, 1f, distanceTravelled / 6f);
             float z = transform.InverseTransformPoint(cartPosition).z;
             float t = Mathf.InverseLerp(m_approach[2].z - .5f, m_approach[5].z, z);
             SetSkylightVisibility(Mathf.SmoothStep(0, 1, t));

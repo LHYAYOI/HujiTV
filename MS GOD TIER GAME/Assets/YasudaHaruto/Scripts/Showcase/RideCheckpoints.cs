@@ -27,6 +27,8 @@ namespace YasudaHaruto
         [SerializeField] private GimmickSplineStop m_catchBallStop;
         [SerializeField] private PageRewardBattle m_maestroSpawn;
         [SerializeField] private WallRoomBranch m_doors;
+        [Tooltip("分岐・壁戦へ直接移動したときに適用する、指揮者戦終了時と同じフォグ設定")]
+        [SerializeField] private GimmickSplineFogSetter m_maestroCompletionFog;
 
         [SerializeField, Range(0, .15f)] private float m_wagonLift;
 
@@ -112,6 +114,8 @@ namespace YasudaHaruto
                     break;
                 case RideStop.Doors:
                 case RideStop.Wall:
+                    // 戦闘完了通知を経由しないため、分岐を描画する前に霧だけを終了時の濃度にする。
+                    if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
                     Place(m_doors.Spline, 0f);
                     if (stop == RideStop.Wall) m_doors.SetRoute(1);
                     break;

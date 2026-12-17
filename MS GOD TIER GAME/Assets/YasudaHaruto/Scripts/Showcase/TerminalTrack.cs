@@ -264,6 +264,12 @@ namespace YasudaHaruto
 
         private void OnDestroy()
         {
+            if (m_stationVolume && m_stationVolume.HasInstantiatedProfile())
+            {
+                var profile = m_stationVolume.profile;
+                foreach (var component in profile.components) Destroy(component);
+                Destroy(profile);
+            }
             if (m_trackMesh) Destroy(m_trackMesh);
             if (m_gateMaterial) Destroy(m_gateMaterial);
             if (m_starMaterial) Destroy(m_starMaterial);
