@@ -143,7 +143,8 @@ public class CartController : MonoBehaviour
         // Y軸回転（左右の向き）だけカメラのものに差し替える
         Vector3 euler = splineRot.eulerAngles;
         
-        if(CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera")
+        if(CameraManager.Instance != null &&
+           CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera")
         {
             euler.y = Camera.main.transform.eulerAngles.y;
         }
