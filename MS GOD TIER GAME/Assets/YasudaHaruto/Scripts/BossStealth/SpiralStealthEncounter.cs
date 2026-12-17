@@ -327,7 +327,7 @@ namespace YasudaHaruto
             m_battle = false;
             IsCleared = true;
             onCleared.Invoke();
-            if (gameObject.scene.path == RideSceneFlow.Game || gameObject.scene.path == RideSceneFlow.Happyou)
+            if (RideSceneFlow.IsPresentation(gameObject.scene))
                 gameObject.AddComponent<GuideReturnRide>().BeginTerminalReturn(cart);
             else if (bedroomReturnRail)
                 gameObject.AddComponent<GuideReturnRide>().Begin(cart, bedroomReturnRail.GetComponent<SplineController2>().Spline);

@@ -17,9 +17,12 @@ namespace YasudaHaruto
             var triangles = new List<int>();
             const int sides = 20;
             int rings = Mathf.Max(1, Mathf.CeilToInt(length * endT / 1.2f));
-            for (int i = 0; i <= rings; i++)
+            // 20角形の出口とFBX側の開口は頂点配置が違う。内側から外側へ返して全周を重ねる。
+            bool joinStation = upperGate && RideSceneFlow.UsesObservatory(gameObject.scene);
+            int last = joinStation ? rings + 1 : rings;
+            for (int i = 0; i <= last; i++)
             {
-                float t = endT * i / rings;
+                float t = endT * Mathf.Min(i, rings) / rings;
                 Vector3 pos = route.EvaluatePosition(t);
                 Vector3 tangent = route.EvaluateTangent(t);
                 // Linear の端点では接線がゼロになる。隣の断面から進行方向を求め、
@@ -32,16 +35,22 @@ namespace YasudaHaruto
                 }
                 var rot = Quaternion.LookRotation(tangent, Vector3.up);
                 float narrow = upperGate ? Mathf.SmoothStep(0f, 1f, 1f - (endT - t) * length / 5f) : 0f;
+                float gateRadius = 2.32f;
+                if (joinStation && i >= rings)
+                {
+                    gateRadius = i == rings ? 2.12f : 2.46f;
+                    if (i > rings) pos += rot * Vector3.forward * .36f;
+                }
                 for (int j = 0; j <= sides; j++)
                 {
                     float angle = j * (Mathf.PI * 2f / sides);
                     var offset = new Vector3(3.6f * Mathf.Sin(angle), 2.4f - 2.7f * Mathf.Cos(angle), 0);
                     // 左右のレールと枕木の端が丸い床に埋まらないよう、帰着側の底だけを下げる。
                     if (upperGate) offset.y -= .24f * Mathf.Max(0f, Mathf.Cos(angle));
-                    offset = Vector3.Lerp(offset, new Vector3(2.32f * Mathf.Sin(angle),
-                        .41f - 2.32f * Mathf.Cos(angle), 0), narrow);
+                    offset = Vector3.Lerp(offset, new Vector3(gateRadius * Mathf.Sin(angle),
+                        .41f - gateRadius * Mathf.Cos(angle), 0), narrow);
                     vertices.Add(transform.InverseTransformPoint(pos + rot * offset));
-                    uv.Add(new Vector2(j / (float)sides, t * length));
+                    uv.Add(new Vector2(j / (float)sides, t * length + (i > rings ? .36f : 0f)));
                     if (i == 0 || j == 0) continue;
                     int k = vertices.Count - 1, prev = k - sides - 1;
                     triangles.Add(prev - 1); triangles.Add(k); triangles.Add(k - 1);

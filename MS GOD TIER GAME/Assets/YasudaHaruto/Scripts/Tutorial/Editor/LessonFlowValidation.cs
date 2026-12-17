@@ -86,7 +86,7 @@ namespace YasudaHaruto.Tutorial.Editor
                 if (s_peers[0].Step != s_peers[1].Step) return;
                 if (s_peers[0].Step == LESSON_STEP.ENTER_BOOK) s_enteredPortal = true;
                 foreach (Peer peer in s_peers) peer.Act();
-                if (s_enteredPortal && SceneManager.GetActiveScene().name == "Yasuda_GameScene" &&
+                if (s_enteredPortal && SceneManager.GetActiveScene().name == "YasudaGameScene" &&
                     s_peers[0].Step == LESSON_STEP.NONE)
                 {
                     foreach (var peer in s_peers)

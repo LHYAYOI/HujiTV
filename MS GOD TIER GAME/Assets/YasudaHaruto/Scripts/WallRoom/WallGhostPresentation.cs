@@ -47,13 +47,26 @@ namespace YasudaHaruto.WallRoom
         public bool IsMoving => m_elapsed < m_duration;
         public float Position { get; private set; }
 
+        // 実際の移動段数を使うので、ノックバック後は同じ距離の強さに戻る。
+        internal float ApproachShakeScale
+        {
+            get
+            {
+                if (!RideSceneFlow.UsesObservatory(gameObject.scene)) return 1f;
+                float t = Mathf.InverseLerp(2f, WallGhostEncounter.AttackStep, Position);
+                return Mathf.Lerp(.35f, 2.5f, t * Mathf.Sqrt(t));
+            }
+        }
+
         private float m_from, m_to, m_elapsed, m_duration, m_travelDuration;
         private float m_recoilTime;
         private float m_nextRetreatDustStep;
+        private Transform m_retreatDust;
         private float m_nextRetreatShakeTime;
 
         public void Place(float step)
         {
+            StopRetreatDust();
             m_elapsed = m_duration = 0f;
             SetPosition(step);
             SetTarget(false);
@@ -114,8 +127,15 @@ namespace YasudaHaruto.WallRoom
         {
             // 連続着弾などで後退先が更新されても、同じ場所に煙を重ねない。
             bool continuingRetreat = IsMoving && m_to < m_from;
+            if (step >= Position) StopRetreatDust();
             if (step < Position && !continuingRetreat)
             {
+                if (RideSceneFlow.UsesObservatory(gameObject.scene) && m_stepDust)
+                {
+                    m_retreatDust = new GameObject("後退中の土煙").transform;
+                    m_retreatDust.SetParent(m_wall, false);
+                    ShowStepDust();
+                }
                 m_nextRetreatDustStep = Position;
                 m_nextRetreatShakeTime = Time.time;
             }
@@ -147,20 +167,21 @@ namespace YasudaHaruto.WallRoom
             if (m_to > m_from && previousElapsed < m_travelDuration && m_elapsed >= m_travelDuration)
             {
                 ShowStepDust();
-                ShakeImpact(.45f, .24f);
+                ShakeImpact(.45f * ApproachShakeScale, .24f);
             }
             if (m_to < m_from && IsMoving && Time.time >= m_nextRetreatShakeTime)
             {
                 ShakeDuringRetreat();
                 m_nextRetreatShakeTime = Time.time + .16f;
             }
-            if (m_to < m_from && Position <= m_nextRetreatDustStep)
+            if (m_to < m_from && !m_retreatDust && Position <= m_nextRetreatDustStep)
             {
                 ShowStepDust();
                 m_nextRetreatDustStep = Position - 1f;
             }
             if (IsMoving) return;
 
+            StopRetreatDust();
             m_animator.SetBool("bMove", false);
         }
 
@@ -201,7 +222,20 @@ namespace YasudaHaruto.WallRoom
             m_ceilingDust = null;
         }
 
-        private void OnDisable() => StopCeilingDust();
+        private void OnDisable()
+        {
+            StopRetreatDust();
+            StopCeilingDust();
+        }
+
+        private void StopRetreatDust()
+        {
+            if (!m_retreatDust) return;
+            foreach (var system in m_retreatDust.GetComponentsInChildren<ParticleSystem>())
+                system.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(m_retreatDust.gameObject, 2f);
+            m_retreatDust = null;
+        }
 
         public void RevealCorner()
         {
@@ -246,23 +280,25 @@ namespace YasudaHaruto.WallRoom
                 spill.GetComponent<Renderer>().sharedMaterial = m_cornerGlow;
                 spill.transform.SetParent(lamp.transform, true);
             }
+            bool timed = RideSceneFlow.UsesObservatory(gameObject.scene);
+            float elapsed = 0f;
             float weight = 0f;
-            while (camera && Vector3.Dot(camera.transform.position - corner, right) < 1.5f)
+            shaft.m_scattering = 0f;
+            while (camera)
             {
-                // 光の中へ入る直前に霧の散乱だけを弱め、床と壁の照明は残す。
-                float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
-                shaft.m_scattering = Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
-                weight = Mathf.MoveTowards(weight, 1f, Time.deltaTime / .58f);
+                bool leaving = Vector3.Dot(camera.transform.position - corner, right) >= 1.5f;
+                if (timed && elapsed >= 2.3f) leaving = true;
+                float duration = timed ? (leaving ? 1.6f : 1.7f) : (leaving ? .65f : .58f);
+                weight = Mathf.MoveTowards(weight, leaving ? 0f : 1f, Time.deltaTime / duration);
                 float brightness = Mathf.SmoothStep(0f, 1f, weight);
+                float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
+                // 床の照明、霧の散乱、遠景用の光を同じカーブで出し入れする。
+                shaft.m_scattering = brightness * Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
                 lamp.intensity = m_cornerLightIntensity * brightness;
                 if (m_cornerGlow) m_cornerGlow.SetFloat("_Strength", brightness * Mathf.SmoothStep(0f, 1.8f,
                     Mathf.InverseLerp(4f, 20f, distance)));
-                yield return null;
-            }
-            while (weight > 0f)
-            {
-                weight = Mathf.MoveTowards(weight, 0f, Time.deltaTime / .65f);
-                lamp.intensity = m_cornerLightIntensity * Mathf.SmoothStep(0f, 1f, weight);
+                if (leaving && weight <= 0f) break;
+                elapsed += Time.deltaTime;
                 yield return null;
             }
             Destroy(lamp.gameObject);
@@ -278,7 +314,8 @@ namespace YasudaHaruto.WallRoom
                 particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 PlayDust(particles, 70, 1f);
             }
-            Destroy(floor, 4f);
+            if (m_retreatDust) floor.transform.SetParent(m_retreatDust, true);
+            else Destroy(floor, 4f);
             // 下辺は従来の床煙と両端の小煙を維持し、残り3辺は細い帯に少量ずつ出す。
             ShowDustStrip(0f, 4.85f, 180f, 4.65f, 8);
             for (int side = -1; side <= 1; side += 2)
@@ -300,7 +337,8 @@ namespace YasudaHaruto.WallRoom
                 shape.scale = new Vector3(width, .22f, .35f);
                 PlayDust(particles, count, .55f);
             }
-            Destroy(cloud, 4f);
+            if (m_retreatDust) cloud.transform.SetParent(m_retreatDust, true);
+            else Destroy(cloud, 4f);
         }
 
         private static void AddDrift(ParticleSystem particles)
@@ -314,7 +352,7 @@ namespace YasudaHaruto.WallRoom
             noise.scrollSpeed = .38f;
         }
 
-        private static void PlayDust(ParticleSystem particles, short count, float scale)
+        private void PlayDust(ParticleSystem particles, short count, float scale)
         {
             // 衝撃の細粒と、少し遅れて広がる煙を同じ発生器から出す。
             var main = particles.main;
@@ -323,6 +361,18 @@ namespace YasudaHaruto.WallRoom
             main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             AddDrift(particles);
             var emission = particles.emission;
+            if (m_retreatDust)
+            {
+                // 発生源だけ壁に追従し、舞い上がった煙はその場に残す。
+                main.loop = true;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = count * 5;
+                emission.SetBursts(System.Array.Empty<ParticleSystem.Burst>());
+                emission.rateOverTime = count * .8f;
+                emission.rateOverDistance = count * .24f;
+                particles.Play(false);
+                return;
+            }
             emission.SetBursts(new[] {
                 new ParticleSystem.Burst(0f, count),
                 new ParticleSystem.Burst(.12f, (short)(count / 2))

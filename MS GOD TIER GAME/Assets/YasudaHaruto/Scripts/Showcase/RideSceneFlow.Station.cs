@@ -14,6 +14,7 @@ namespace YasudaHaruto
         internal Texture2D StationLogo { set => m_logo = value; }
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
+        public bool IsAtTitle => m_atTitle;
         private TerminalTrack m_platform;
         private Pose? m_arrivalPose;
         private CartController m_cart;
@@ -31,6 +32,10 @@ namespace YasudaHaruto
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
             if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGMFadeOut(0.5f);
+            }
             // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
             var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
             m_arrivalPose = null;
@@ -101,7 +106,7 @@ namespace YasudaHaruto
             // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
             while (m_logoAlpha < 1f) yield return null;
             yield return new WaitForEndOfFrame();
-            var load = Load(Happyou);
+            var load = Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path);
             if (load != null)
             {
                 yield return load;
@@ -172,7 +177,7 @@ namespace YasudaHaruto
             m_cart.SetSpeed(1f);
             m_cart.enabled = true;
             BookNetworkServer.Instance?.BeginGame();
-            m_wakeUp.BeginDeparture();
+            if (m_wakeUp && m_wakeUp.isActiveAndEnabled) m_wakeUp.BeginDeparture();
             m_loading = false;
         }
 
@@ -193,11 +198,16 @@ namespace YasudaHaruto
                 yield return null;
             }
             m_logoAlpha = 0;
-            for (float distance = 3.1f; distance < TerminalTrack.FadeStart; distance += 4f * Time.deltaTime)
+            for (float distance = 3.1f; distance < m_platform.FadeDistance; distance += 4f * Time.deltaTime)
             {
-                // 入口から暗転開始までの1mでホームの増灯分を落とす。
-                m_platform.SetPlatformBrightness(Mathf.SmoothStep(0f, 1f, TerminalTrack.FadeStart - distance));
-                m_cart.transform.position = start + m_platform.Departure * distance;
+                float remaining = m_platform.FadeDistance - distance;
+                if (m_platform.IsObservatory)
+                {
+                    // 車体のみの画と重ねる前に、専用の上下動を徐々に収める。
+                    setSway(Mathf.SmoothStep(0f, 1f, remaining / 3f));
+                }
+                else m_platform.SetPlatformBrightness(Mathf.SmoothStep(0f, 1f, remaining));
+                m_cart.transform.position = m_platform.DeparturePoint(distance);
                 yield return null;
             }
             m_platform.SetPlatformBrightness(0f);
@@ -236,11 +246,14 @@ namespace YasudaHaruto
                     if (layers.TryAdd(item, item.layer)) item.layer = isolatedLayer;
                 }
                 m_view = frame;
-                const float fadeSeconds = 2.2f;
-                var origin = m_platform.Berth + m_platform.Departure * TerminalTrack.FadeStart;
+                bool observatory = m_platform.IsObservatory;
+                float fadeSeconds = observatory ? 1.75f : 2.2f;
+                var origin = m_platform.DeparturePoint(m_platform.FadeDistance);
                 for (float t = 0; t < fadeSeconds; t += Mathf.Min(Time.deltaTime, .05f))
                 {
                     // DrawStation 側で SmoothStep を適用。車体を残して周囲だけを暗くする。
+                    // 車体だけの画をゲート内の照度で保持し、寝室への移動時も同じ画から明転する。
+                    if (observatory && t >= .25f) capture.enabled = false;
                     m_viewAlpha = t / fadeSeconds;
                     m_cart.transform.position = origin + m_platform.Departure * (4f * t);
                     yield return null;
@@ -260,7 +273,8 @@ namespace YasudaHaruto
                 Destroy(m_platform.gameObject);
                 m_cart.SetSpline(m_bedroom, 0, false, true);
                 ResetCameraHistory();
-                // 見回しの開始条件（先頭1m以内）を保ち、明転の終端で静かに止まる。
+                // 見回しを使わない場合は、明転中に通常走行の初速まで加速する。
+                float exitSpeed = m_wakeUp && m_wakeUp.isActiveAndEnabled ? 0f : 1f;
                 const float duration = 2.6f;
                 float elapsed = 0f;
                 while (elapsed < duration)
@@ -268,8 +282,8 @@ namespace YasudaHaruto
                     yield return null;
                     elapsed = Mathf.Min(duration, elapsed + Mathf.Min(Time.deltaTime, .05f));
                     float u = elapsed / duration;
-                    setSway(Mathf.SmoothStep(1f, 0f, u));
-                    float distance = entrySpeed * elapsed * (1f - .5f * u);
+                    if (!observatory) setSway(Mathf.SmoothStep(1f, 0f, u));
+                    float distance = elapsed * Mathf.Lerp(entrySpeed, exitSpeed, .5f * u);
                     m_cart.SetSpline(m_bedroom, distance, false, true);
                     m_viewAlpha = 1f - u;
                 }

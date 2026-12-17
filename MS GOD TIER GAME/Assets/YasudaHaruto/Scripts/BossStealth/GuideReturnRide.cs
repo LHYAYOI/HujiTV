@@ -9,6 +9,10 @@ namespace YasudaHaruto
     public sealed class GuideReturnRide : MonoBehaviour
     {
         private const float SecondsPerGuide = GuideResultPaper.RevealSeconds + GuideResultPaper.FlightSeconds;
+        private const string RESULT_BGM_ID = "Result_BGM";
+        private const float RESULT_BGM_FADE_IN_SECONDS = 1.5f;
+        private const float TERMINAL_RETURN_BGM_FADE_OUT_SECONDS = 2.5f;
+        private const float TERMINAL_RETURN_BGM_FADE_OUT_DISTANCE = 10f;
         private CartController m_cart;
         private SplineContainer m_route;
         private SplineContainer m_bedroom;
@@ -19,6 +23,7 @@ namespace YasudaHaruto
         private Light m_trackLight;
         private bool m_readyToPark;
         private bool m_leftStage;
+        private bool m_hasFadedOutResultBgmFlag;
         public bool HasArrived { get; private set; }
 
         public void BeginTerminalReturn(CartController cart) => Begin(cart, null);
@@ -73,6 +78,10 @@ namespace YasudaHaruto
                 m_trackLight.shadows = LightShadows.None;
                 m_trackLight.intensity = 0f;
             }
+            if (!enteringFromWall && AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayBGMCrossFade(RESULT_BGM_ID, RESULT_BGM_FADE_IN_SECONDS);
+            }
             StartCoroutine(ShowResults(defeated));
         }
 
@@ -98,7 +107,7 @@ namespace YasudaHaruto
                 spline.Add(new BezierKnot((float3)points[i]), TangentMode.AutoSmooth);
             }
             int mouthIndex = spline.Count;
-            bool upperGate = !bedroom && gameObject.scene.path == RideSceneFlow.Happyou;
+            bool upperGate = !bedroom && RideSceneFlow.IsPresentation(gameObject.scene);
             if (bedroom)
                 spline.Add(new BezierKnot((float3)end), TangentMode.AutoSmooth);
             else
@@ -152,6 +161,7 @@ namespace YasudaHaruto
         private void LateUpdate()
         {
             if (!m_cart) return;
+            if (m_platform) m_platform.UpdateArrivalLight(m_cart.transform.position);
             float remaining = m_length - m_cart.SplineOffset;
             // 最後の水平区間で浮き始め、停車後もタイトルと同じ高さに保つ。
             if (m_platform && remaining < 2f)
@@ -161,6 +171,11 @@ namespace YasudaHaruto
                 m_cart.transform.position = position;
             }
             if (HasArrived) return;
+            if (m_readyToPark && !m_hasFadedOutResultBgmFlag
+                && (m_cart.SplineOffset >= m_gateDistance || remaining <= TERMINAL_RETURN_BGM_FADE_OUT_DISTANCE))
+            {
+                FadeOutResultBgmForTerminal();
+            }
             // 暗い谷間でも枕木が読めるように進行方向を照らし、ホーム灯の手前で消す。
             if (m_trackLight && m_trackLight.enabled)
             {
@@ -174,7 +189,15 @@ namespace YasudaHaruto
                 }
                 float distance = m_gateDistance - m_cart.SplineOffset;
                 m_trackLight.intensity = 12f * Mathf.SmoothStep(0f, 1f, distance / 7f);
-                if (distance <= 0f) m_trackLight.enabled = false;
+                if (m_platform && m_platform.IsObservatory)
+                {
+                    // 下り坂で視線が枕木に向く間は、車体の先を照らして停車前に消す。
+                    float slope = Mathf.SmoothStep(0f, 1f, (10f - remaining) / 5f)
+                        * Mathf.SmoothStep(0f, 1f, remaining / 4f);
+                    m_trackLight.intensity += 8f * slope;
+                    if (remaining <= .03f) m_trackLight.enabled = false;
+                }
+                else if (distance <= 0f) m_trackLight.enabled = false;
             }
             if (!m_bedroom && !m_leftStage && m_cart.SplineOffset > 9f)
             {
@@ -190,7 +213,7 @@ namespace YasudaHaruto
                 }
                 var camera = Camera.main;
                 camera.clearFlags = CameraClearFlags.SolidColor;
-                camera.backgroundColor = gameObject.scene.path == RideSceneFlow.Happyou
+                camera.backgroundColor = RideSceneFlow.IsPresentation(gameObject.scene)
                     ? Color.black : new Color(.065f, .085f, .14f);
             }
             if (remaining <= .03f && m_readyToPark)
@@ -212,11 +235,22 @@ namespace YasudaHaruto
 
         private IEnumerator ReturnToTitle()
         {
+            FadeOutResultBgmForTerminal();
             // ホームに停車したことを見せてから、同じホームにあるタイトルを開く。
             yield return new WaitForSeconds(.8f);
-            if (gameObject.scene.path == RideSceneFlow.Happyou)
+            if (RideSceneFlow.IsPresentation(gameObject.scene))
                 RideSceneFlow.Instance.ShowArrival(m_platform);
             else RideSceneFlow.Instance.Go(RideStop.Title);
+        }
+
+        private void FadeOutResultBgmForTerminal()
+        {
+            if (m_hasFadedOutResultBgmFlag) return;
+            m_hasFadedOutResultBgmFlag = true;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGMFadeOut(TERMINAL_RETURN_BGM_FADE_OUT_SECONDS);
+            }
         }
     }
 }
