@@ -1,5 +1,11 @@
 # Project Status
 
+- 2026-12-17　Develop b048ee86 の WatanabeGameScene を Hamada 統合済み YasudaGameScene に反映。寝室進入BGM、会話A/Bと2人目のセリフ、発見間隔0.15秒、水平速度での走行音、キャッチボール戦30秒と投受SEの個別指定解除。両方で異なる5件は Yasuda の魔法弾・プレイヤー設定・霧解除・ドア発光・壁部屋を維持。詳細は Logs/WatanabeSync/Comparison.md。
+- 検証コピーで章移動を併用し、タイトル→寝室、廊下、分岐→壁戦、リザルト→タイトルのAudioSource再生状態を確認（Logs/WatanabePlay/run.txt）。Bunki_BGMは音源未指定でフェードアウト停止。実音の聴感、実機、全編通し、30秒経過時の挙動は未確認。
+
+- 2026-12-17　Develop 3cbd9245 で Hamada_GameScene と YasudaGameScene を比較し、YasudaGameScene のみに統合。比較基準は Hamada 34baec50（Happyou 59a2b500 と一致）。蜘蛛戦と卵21個・照明・スプライン・カメラ・5秒制限・終了イベント、即時魔法の参照、ロックオンUI、廊下4文と壁入口の文章を反映。右ルートは選択前に無効化。壁の文章は Wagon route 配下に移し、向き・位置・表示区間を調整。匂い弾の重複を整理。マウスデバッグはOFFのまま。BGM、群れ、指揮者、寝室の視線、壁部屋は Yasuda 優先。
+- 検証コピーのPlay Modeで分岐キーから蜘蛛戦の時間切れと再発進、明かりと水の命中処理による撃破・記録・再発進、廊下・壁の文章を確認。左分岐・タブレット実機・全編通しは未確認。Logs/HamadaSync/Comparison.md に差分21件、Logs/HamadaPlay、HamadaWin、HamadaRouteCheck、HamadaRead に検証結果。
+
 - 2026-12-17　YasudaGameScene の寝室出口を納品版 Bedroom_door.fbx（Data に別GUIDで保存）へ変更。本体と子のはめ込みに BedroomOpen を設定し、OPEN命中時に水色部分のみ開度に同期して発光。廊下開始時の自動開放は対象外。検証コピーで出口手前から OPEN の HitData を渡して確認（Logs/DoorGlow/BedroomDoor.mp4）。実機からの発射は未確認。
 
 - 2026-12-17　YasudaGameScene の壁のロウを天井際と燭台のくぼみ下端から流す。長さによる途中終了を廃止し、Straight の床まで滴が到達してから広がるようにした。検証コピーで中央扉から壁戦まで録画（Logs/WaxFloor/WallWax.mp4、Detail.jpg）。
