@@ -14,6 +14,7 @@ namespace YasudaHaruto
         internal Texture2D StationLogo { set => m_logo = value; }
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
+        public bool IsAtTitle => m_atTitle;
         private TerminalTrack m_platform;
         private Pose? m_arrivalPose;
         private CartController m_cart;
@@ -31,6 +32,10 @@ namespace YasudaHaruto
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
             if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGMFadeOut(0.5f);
+            }
             // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
             var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
             m_arrivalPose = null;

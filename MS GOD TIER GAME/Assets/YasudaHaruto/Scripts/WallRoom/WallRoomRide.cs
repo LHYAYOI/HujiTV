@@ -40,6 +40,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_wallRumbleFadeOutSeconds = 0.6f;
         [Tooltip("地響きクリップのループ折り返し秒数（0以下でクリップ末尾まで再生）")]
         [SerializeField, Min(0f)] private float m_wallRumbleLoopEndSeconds = 4.5f;
+        [SerializeField] private string m_exitDoorCreakSeId = "DoorCreakBig_SE";
+        [SerializeField, Min(0f)] private float m_exitDoorCreakSeDelay = 0f;
         private bool m_restoreDecal;
         private float m_exitDistance;
         private GuideReturnRide m_returnRide;
@@ -249,8 +251,14 @@ namespace YasudaHaruto.WallRoom
                 else m_exitStairs.Enter();
                 return;
             }
-            if (!m_doorOpening)
-                m_doorOpening = Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance;
+            if (!m_doorOpening && Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance)
+            {
+                m_doorOpening = true;
+                if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_exitDoorCreakSeId))
+                {
+                    AudioManager.Instance.PlaySE(m_exitDoorCreakSeId, m_doorLeaf.position, m_exitDoorCreakSeDelay);
+                }
+            }
             if (m_doorOpening)
             {
                 m_doorLeaf.localRotation = Quaternion.RotateTowards(m_doorLeaf.localRotation,
