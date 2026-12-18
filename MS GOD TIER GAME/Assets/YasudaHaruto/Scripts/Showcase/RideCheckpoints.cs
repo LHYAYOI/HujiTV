@@ -13,7 +13,7 @@ namespace YasudaHaruto
         [SerializeField] private Texture2D m_titleLogo;
         [SerializeField] private Texture2D m_departArt;
         [SerializeField] private Texture2D m_spiralArt;
-        [Tooltip("タイトルで F8 を押すとループ再生")]
+        [Tooltip("タイトルで V を押すとループ再生、もう一度 V または Esc で停止")]
         [SerializeField] private UnityEngine.Video.VideoClip m_digestClip;
         internal UnityEngine.Video.VideoClip DigestClip => m_digestClip;
         [SerializeField] private bool m_startAtTitle = true;

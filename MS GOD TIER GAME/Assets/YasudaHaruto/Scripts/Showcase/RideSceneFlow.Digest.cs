@@ -13,7 +13,7 @@ namespace YasudaHaruto
         private bool HandleDigestInput()
         {
             var keys = Keyboard.current;
-            bool toggle = keys != null && keys.f8Key.wasPressedThisFrame;
+            bool toggle = keys != null && keys.vKey.wasPressedThisFrame;
             if (m_digest)
             {
                 if (!m_atTitle || toggle || (keys != null && keys.escapeKey.wasPressedThisFrame))

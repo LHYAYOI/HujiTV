@@ -1,5 +1,15 @@
 # Project Status
 
+- 2026-12-18　BookSpreadCover の _CoverTex の X 倍率を負にして、見開き外周を左オレンジ・右紫へ反転。前後の閉じた表紙と両大全を検証コピーで確認（Logs/UraReverse/check.jpg）。
+
+- 2026-12-18　タイトルのダイジェスト動画の再生・停止を V キーに変更。Esc 停止も維持。
+
+- 2026-12-18　BookScene の BookFlipView に BookSpreadCover.mat を設定。共有 BookFlip.mat のバリアントで _CoverTex のみ Hyoshi_Ura.png に変更し、見開き外周の幅 2.09・高さ 360/310 + 0.12 に合わせた。検証コピーで両大全の見開き、前後の閉じた表紙を確認（Logs/UraCoverCheck/check.jpg）。Android実機未確認。
+
+- 2026-12-18　壁室入口の「ドロドロ」だけ TMP のサイズ 130%、色 #E8C99A に設定。StickyText は維持。検証コピーの乗車視点で1行表示・4文字のみ色とサイズが変わることを確認（Logs/StickyBeige/StickyText.mp4）。
+
+- 2026-12-18　YasudaGameScene 壁室入口「ドロドロでむせかえるような湿気の部屋！」の TextEffectController に StickyText を2件目として追加。対象「ドロドロ」の4文字だけ下辺をずらしながら伸縮。既存の出現とフェードは維持。Data/WallRoom/StickyText.asset で強さ・周期・秒数を調整。検証コピーの壁チャプターで同時刻の効果あり・なしを比較し、表示中19点で変化した文字は4文字のみ（Logs/StickyCheck/run.txt）。
+
 - 2026-12-18　Obake_Huti2 を参照する7件のページデータに GuideRightFrame を割り当て、枠の右上の「だい」だけを描画対象から除外。ミニゴースト右ページは解放前後とも原稿を (0,0)、310×360 に復帰。解放後のスタンプは黄色のイラストを避けて Y=205 に調整。
 
 - 2026-12-18　おばけ大全ミニゴースト右ページの解放前・解放後から BedroomMiniWeakness の追加2行を外した。スタンプは維持。右上の「だい」は共通枠 Obake_Huti2.png 内。検証コピーの解放前表示は Logs/GuideNotesCheck/right.png。
