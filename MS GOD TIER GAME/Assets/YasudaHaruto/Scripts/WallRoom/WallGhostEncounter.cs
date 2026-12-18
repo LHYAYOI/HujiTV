@@ -8,7 +8,7 @@ namespace YasudaHaruto.WallRoom
         public const int AttackStep = 6;
         private const float AdvanceStep = 1f / 3f;
         private const int RequiredFireHits = 5;
-        private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Corner, Done }
+        private enum Phase { Approach, Intro, FirstStep, Defend, Repelled, Contact, Attack, FinishAttack, Recovery, Retreat, Corner, Done, Lighting }
 
         [SerializeField] private WallRoomRide m_ride;
         [SerializeField] private WallGhostPresentation m_wall;
@@ -25,6 +25,9 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_wallCloseSeDelay = 0f;
         [SerializeField] private string m_wallAttackSeId = "WallAttack_SE";
         [SerializeField, Min(0f)] private float m_wallAttackSeDelay = 0f;
+        [Tooltip("入口から奥の燭台まで順番に火を灯す時間（秒）")]
+        [SerializeField, Min(.1f)] private float m_ignitionSeconds = 2.4f;
+        private WallCandleSequence m_candles;
         private Phase m_phase;
         private int m_fireHits;
         private float Step { get; set; } = 2f - AdvanceStep;
@@ -33,13 +36,20 @@ namespace YasudaHaruto.WallRoom
 
         internal void StartAtReturn()
         {
+            m_candles?.IgniteAll();
             m_ride.PlaceAtStop();
             Step = 0f;
             m_phase = Phase.Retreat;
             m_timer = .55f; // チャプターの暗転明けに点灯
         }
 
-        private void Start() => m_wall.Place(Step);
+        private void Start()
+        {
+            m_wall.Place(Step);
+            m_candles = new WallCandleSequence(transform);
+            // 壁撃退後のチャプターから始める場合は点火待ちを行わない。
+            if (m_phase == Phase.Retreat) m_candles.IgniteAll();
+        }
 
         private void LateUpdate()
         {
@@ -55,6 +65,16 @@ namespace YasudaHaruto.WallRoom
             {
                 case Phase.Approach:
                     if (!m_ride.AtStop) return;
+                    if (m_candles.HasCandles)
+                    {
+                        m_ride.StopForLighting();
+                        m_candles.Begin(transform);
+                        m_phase = Phase.Lighting;
+                        return;
+                    }
+                    goto case Phase.Lighting;
+                case Phase.Lighting:
+                    if (m_candles.HasCandles && !m_candles.Tick(Mathf.Max(.1f, m_ignitionSeconds))) return;
                     m_ride.StopAndLook(m_wall.LookPoint);
                     m_wall.StartCeilingDust();
                     m_timer = m_introSeconds;

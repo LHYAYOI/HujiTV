@@ -11,6 +11,9 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController m_cart;
         [SerializeField] private Texture2D m_titleLogo;
+        [Tooltip("タイトルで F8 を押すとループ再生")]
+        [SerializeField] private UnityEngine.Video.VideoClip m_digestClip;
+        internal UnityEngine.Video.VideoClip DigestClip => m_digestClip;
         [SerializeField] private bool m_startAtTitle = true;
         [Tooltip("宇宙のターミナル、帰着トンネル、壁お化けの追加演出を使う")]
         [SerializeField] private bool m_useObservatoryPresentation;

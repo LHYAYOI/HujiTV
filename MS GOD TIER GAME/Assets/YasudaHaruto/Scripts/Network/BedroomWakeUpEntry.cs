@@ -11,6 +11,9 @@ namespace YasudaHaruto
         [SerializeField] private CartController m_cart;
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private BedRoomWakeUpLookAround m_wakeUp;
+        [SerializeField] private MeshRenderer m_entryPartition;
+        [SerializeField] private GameObject m_entryBookshelf;
+        [SerializeField] private Material m_bookshelfMaterial;
 
         [SerializeField, Tooltip("正面を向いたまま、一拍置いてから発進する")]
         private bool m_forwardStart;
@@ -18,7 +21,30 @@ namespace YasudaHaruto
 
         private IEnumerator Start()
         {
+            DressEntryPartition();
             return LookAround();
+        }
+
+        // 最初の左カーブで正面右に見える仮壁だけを本棚に置換。元の BoxCollider は残し、通行範囲には手を加えない。
+        private void DressEntryPartition()
+        {
+            if (!m_entryPartition || !m_entryBookshelf) return;
+            var shelfMesh = m_entryBookshelf.GetComponentInChildren<MeshRenderer>();
+            if (!shelfMesh) return;
+            var bounds = shelfMesh.bounds;
+            if (bounds.size.x <= 0f || bounds.size.y <= 0f || bounds.size.z <= 0f) return;
+
+            // FBX のインポート時の回転を維持したまま、幅・高さ・奥行きを壁に合わせる。
+            var mount = new GameObject("Bedroom entry bookshelf").transform;
+            mount.SetParent(m_entryPartition.transform, false);
+            mount.localRotation = Quaternion.Euler(0f, -90f, 0f);
+            var shelf = Instantiate(m_entryBookshelf, mount, false);
+            mount.localScale = new Vector3(1f / bounds.size.x, 1f / bounds.size.y, 1f / bounds.size.z);
+            shelf.transform.localPosition -= bounds.center;
+            // 元の FBX は別の小物用テクスチャを参照しているので、この棚だけ材質を指定する。
+            if (m_bookshelfMaterial)
+                shelf.GetComponentInChildren<MeshRenderer>().sharedMaterial = m_bookshelfMaterial;
+            m_entryPartition.enabled = false;
         }
 
         public void BeginDeparture() => StartCoroutine(LookAround());

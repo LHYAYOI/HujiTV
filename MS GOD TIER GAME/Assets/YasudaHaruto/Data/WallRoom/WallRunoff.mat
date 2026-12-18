@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: WallRunoff
+  m_Shader: {fileID: 4800000, guid: 9537c8ce543b411bba9c7bc303208504, type: 3}
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 5fd712ffd6cce4041b25f2a5ff11c6d3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Colors:
+    - _Wax: {r: 0.42, g: 0.24, b: 0.18, a: 1}
+    - _Sheen: {r: 0.78, g: 0.51, b: 0.29, a: 1}

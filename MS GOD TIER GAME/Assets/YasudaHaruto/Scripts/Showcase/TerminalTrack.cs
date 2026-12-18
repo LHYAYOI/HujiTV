@@ -274,6 +274,7 @@ namespace YasudaHaruto
             if (m_gateMaterial) Destroy(m_gateMaterial);
             if (m_starMaterial) Destroy(m_starMaterial);
             if (m_beamMaterial) Destroy(m_beamMaterial);
+            if (m_channelMaterial) Destroy(m_channelMaterial);
         }
     }
 }

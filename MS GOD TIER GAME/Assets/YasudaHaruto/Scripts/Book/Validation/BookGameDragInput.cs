@@ -14,7 +14,7 @@ namespace YasudaHaruto.BookValidation
     {
         private enum GESTURE
         {
-            NONE, RUNE, PAGE, OBSTACLE
+            NONE, RUNE, PAGE
         }
 
 
@@ -33,16 +33,6 @@ namespace YasudaHaruto.BookValidation
 
         private RectTransform m_displayRect;
         private BookGameController m_inventoryOwner;
-        private BookObstacleController m_obstacles;
-
-        public void SetObstacleController(BookObstacleController controller) => m_obstacles = controller;
-
-        public void CancelObstaclePointer()
-        {
-            if (m_gesture == GESTURE.OBSTACLE)
-                m_gesture = GESTURE.NONE;
-        }
-
         public bool IsGestureActive => m_gesture != GESTURE.NONE;
 
         public void SetInventoryOwner(BookGameController owner) => m_inventoryOwner = owner;
@@ -156,15 +146,6 @@ namespace YasudaHaruto.BookValidation
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (m_gesture == GESTURE.NONE && eventData.button == PointerEventData.InputButton.Left &&
-                m_obstacles != null && m_obstacles.BeginPointer(eventData.position))
-            {
-                m_gesture = GESTURE.OBSTACLE;
-                m_pointerId = eventData.pointerId;
-                return;
-            }
-            if (m_obstacles != null && m_obstacles.BlocksActions)
-                return;
             if (m_runeController != null && m_runeController.IsInputAvailable && m_runeController.IsAwaitingCast)
                 return;
             if (m_inventoryOwner == null || !m_inventoryOwner.CanNavigate)
@@ -196,8 +177,6 @@ namespace YasudaHaruto.BookValidation
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (m_obstacles != null && m_obstacles.BlocksActions)
-                return;
             if (m_runeController != null && m_runeController.IsInputAvailable && m_runeController.IsAwaitingCast)
                 return;
             if (m_inventoryOwner == null || !m_inventoryOwner.CanNavigate)
@@ -260,11 +239,6 @@ namespace YasudaHaruto.BookValidation
                 return;
             }
 
-            if (m_gesture == GESTURE.OBSTACLE)
-            {
-                m_obstacles.MovePointer(eventData.position);
-                return;
-            }
             if (m_gesture == GESTURE.RUNE)
             {// ルーン入力中の場合はルーンの座標を更新
                 UpdateRune(eventData.position);
@@ -280,12 +254,6 @@ namespace YasudaHaruto.BookValidation
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (m_gesture == GESTURE.OBSTACLE && eventData.pointerId == m_pointerId)
-            {
-                m_obstacles.CancelPointer();
-                m_gesture = GESTURE.NONE;
-                return;
-            }
             if (m_gesture != GESTURE.RUNE || eventData.pointerId != m_pointerId)
             {// ルーン入力中でない場合は無効
                 return;
@@ -360,13 +328,6 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        public bool TryGetObstacleScreenRect(RectTransform graphic, bool rightPage, out Rect rect)
-        {
-            rect = default;
-            return m_areaDetector != null && m_areaDetector.TryGetPageGraphicScreenRect(graphic,
-                rightPage ? BOOK_PAGE_SIDE.RIGHT : BOOK_PAGE_SIDE.LEFT, out rect);
-        }
-
         private bool TryGetBookPoint(Vector2 screenPosition, Camera eventCamera, out Vector2 point)
         {
             return m_flipView.ScreenToBook(m_displayRect, screenPosition, eventCamera, out point);
@@ -375,7 +336,6 @@ namespace YasudaHaruto.BookValidation
 
         private void OnDisable()
         {
-            m_obstacles?.CancelPointer();
             if (m_castOverlay != null)
                 m_castOverlay.Hide();
             if (m_runeController != null && m_runeController.IsAwaitingCast)

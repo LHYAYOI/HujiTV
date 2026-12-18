@@ -10,10 +10,8 @@ namespace YasudaHaruto
         private const float SeamZ = -14.3025f;
         private bool m_observatory;
         private Material m_starMaterial, m_beamMaterial, m_gateMaterial;
-        private readonly System.Collections.Generic.List<Light> m_skylights = new();
-        private static readonly int s_shaftVisibility = Shader.PropertyToID("_ShaftVisibility");
+        private Material m_channelMaterial;
         private static readonly int s_starVisibility = Shader.PropertyToID("_StarVisibility");
-        private const float SkylightIntensity = 90f;
         internal bool IsObservatory => m_observatory;
         // 車体が奥の壁に届く前に暗転を完了する。
         internal float FadeDistance => m_observatory ? 27.5f : FadeStart;
@@ -106,11 +104,15 @@ namespace YasudaHaruto
             var properties = new MaterialPropertyBlock();
             properties.SetFloat(s_starVisibility, 0);
             curtain.GetComponent<Renderer>().SetPropertyBlock(properties);
+            // 溝は FBX の床 y=-2.84 より上で光に隠す。天井の穴には光源を置かない。
+            // 駅ローカル座標のため、帰着時の向きや位置が変わっても本棚からずれない。
+            const float gateZ = 4.76f;
+            m_channelMaterial = new Material(Resources.Load<Shader>("TerminalChannelLight"));
+            Box("中央溝の底光と書架灯", new Vector3(0, -1.52f, SeamZ),
+                new Vector3(4.72f, 2.36f, 2f * (gateZ - SeamZ)), m_channelMaterial);
+
             foreach (bool mirrored in new[] { false, true })
             {
-                // 天井を上から投影した開口の中心。左右で奥行きが異なる。
-                Shaft(new Vector3(-4.35f, 7.1f, 1.6f), mirrored, 1.08f);
-                Shaft(new Vector3(3.18f, 7f, 3.9f), mirrored, 1.22f);
                 // FBX の吊り本棚の底面に合わせる。中央は乗車視点より上で消す。
                 ShelfShaft(new Vector3(.01f, 4.4f, .06f), mirrored, 2.2f, .9f, 2.75f);
                 ShelfShaft(new Vector3(4.34f, 2.7f, -4.95f), mirrored, .49f, 2.1f, 2.85f);
@@ -118,7 +120,7 @@ namespace YasudaHaruto
             }
             if (m_returnTrack != null)
             {
-                SetSkylightVisibility(0);
+                m_starMaterial.SetFloat(s_starVisibility, 0f);
                 AddGateLining();
             }
         }
@@ -142,7 +144,7 @@ namespace YasudaHaruto
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
-        // 円筒内では天窓の光を隠し、飾り枠の内側を抜けてからホームまでの間に戻す。
+        // 円筒内では星空を隠し、飾り枠の内側を抜けてからホームまでの間に戻す。
         internal void UpdateArrivalLight(Vector3 cartPosition, float distanceTravelled)
         {
             if (!m_beamMaterial || m_returnTrack == null) return;
@@ -151,53 +153,15 @@ namespace YasudaHaruto
             m_stationVolume.weight = Mathf.SmoothStep(0f, 1f, distanceTravelled / 6f);
             float z = transform.InverseTransformPoint(cartPosition).z;
             float t = Mathf.InverseLerp(m_approach[2].z - .5f, m_approach[5].z, z);
-            SetSkylightVisibility(Mathf.SmoothStep(0, 1, t));
-        }
-
-        private void SetSkylightVisibility(float weight)
-        {
-            m_starMaterial.SetFloat(s_starVisibility, weight);
-            m_beamMaterial.SetFloat(s_shaftVisibility, weight);
-            foreach (var lamp in m_skylights)
-            {
-                lamp.intensity = SkylightIntensity * weight;
-                lamp.enabled = weight > 0;
-            }
+            m_starMaterial.SetFloat(s_starVisibility, Mathf.SmoothStep(0, 1, t));
         }
 
         private void ShelfShaft(Vector3 bottom, bool mirrored, float width, float depth, float length)
         {
             if (mirrored) bottom.z = 2 * SeamZ - bottom.z;
             // 上端を板に少し埋めて、視点が変わっても光との隙間を作らない。
-            var beam = Box("吊り本棚の光", bottom + Vector3.down * (length * .5f - .06f),
+            Box("吊り本棚の光", bottom + Vector3.down * (length * .5f - .06f),
                 new Vector3(width * 1.65f, length, depth * 1.65f), m_beamMaterial);
-            var properties = new MaterialPropertyBlock();
-            // 本棚は天窓の帰着フェードから独立させ、遮蔽はシーンの深度に任せる。
-            properties.SetFloat(s_shaftVisibility, 1f);
-            properties.SetFloat("_ShelfBeam", 1f);
-            beam.GetComponent<Renderer>().SetPropertyBlock(properties);
-        }
-
-        private void Shaft(Vector3 source, bool mirrored, float radius)
-        {
-            if (mirrored) source.z = 2 * SeamZ - source.z;
-            var direction = new Vector3(-source.x * .26f, -7.2f, mirrored ? 1.6f : -1.6f);
-            // 下端を固定し、上端だけを天窓の外へ延ばす。
-            var top = source - direction.normalized * 1.8f;
-            var beam = Box("天窓の光", (top + source + direction) * .5f,
-                new Vector3(3.4f * radius, direction.magnitude + 1.8f, 3.4f * radius), m_beamMaterial);
-            beam.localRotation = Quaternion.FromToRotation(Vector3.down, direction.normalized);
-            var light = new GameObject("天窓の暖色光").AddComponent<Light>();
-            light.transform.SetParent(transform, false);
-            light.transform.localPosition = top;
-            light.transform.localRotation = Quaternion.LookRotation(direction);
-            light.type = LightType.Spot;
-            light.color = new Color(1, .77f, .48f);
-            light.innerSpotAngle = 19f;
-            light.spotAngle = 42f;
-            light.range = 14f;
-            light.intensity = SkylightIntensity;
-            m_skylights.Add(light);
         }
 
         private Transform Box(string label, Vector3 center, Vector3 scale, Material material)

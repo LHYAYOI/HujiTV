@@ -84,13 +84,10 @@ namespace YasudaHaruto.BookValidation
 
         public bool IsInitialized => m_initialized;
 
-        public bool CanRemoveObstacles => m_initialized && isActiveAndEnabled && !IsInputBlocked && !m_turningToTab &&
-            m_bookController != null && m_bookController.IsReady && !m_bookController.IsClosed;
-
         public bool CanNavigate => CanContinueTabNavigation && !m_turningToTab;
 
         private bool CanContinueTabNavigation => m_initialized && isActiveAndEnabled && !IsInputBlocked &&
-            m_bookController != null && m_bookController.IsReady && !(m_currentPage?.Obstacles.BlocksActions ?? false);
+            m_bookController != null && m_bookController.IsReady;
 
         internal bool CanSelectTab => m_turningToTab
             ? isActiveAndEnabled && !IsInputBlocked

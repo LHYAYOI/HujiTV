@@ -255,7 +255,10 @@ namespace YasudaHaruto.BookValidation
                 string art = page.PageId switch
                 {
                     1 => "Close", 2 => "Drop", 3 => "Fire", 4 => "SetBarrier",
-                    5 => "ThrowBall", 6 => "ThrowMakura", 9 => "Coron-22", _ => null
+                    5 => "ThrowBall", 6 => "ThrowMakura",
+                    7 => "AI_Light", 8 => "AI_Open", 9 => "Coron-22",
+                    10 => "AI_Water", 11 => "AI_Dark", 12 => "AI_Take", 13 => "AI_Tooth",
+                    _ => null
                 };
                 if (art != null)
                 {
