@@ -5,6 +5,7 @@ Shader "Yasuda/Book/PageDecoration"
         [PerRendererData] _MainTex ("Page", 2D) = "white" {}
         _Art ("Bookmark or hidden guide artwork", 2D) = "white" {}
         [Toggle] _Guide ("Cover guide text", Float) = 0
+        [Toggle] _GuideFrame ("Hide stray reading on right guide frame", Float) = 0
         _StencilComp ("Stencil Comparison", Float) = 8
         _Stencil ("Stencil ID", Float) = 0
         _StencilOp ("Stencil Operation", Float) = 0
@@ -33,7 +34,7 @@ Shader "Yasuda/Book/PageDecoration"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Art;
-            float _Guide;
+            float _Guide, _GuideFrame;
             struct Vertex
             {
                 float4 pos : POSITION;
@@ -60,6 +61,13 @@ Shader "Yasuda/Book/PageDecoration"
             {
                 float2 size = float2(310,360);
                 float2 p = float2(uv.x, 1-uv.y) * size;
+                if (_GuideFrame > 0.5)
+                {
+                    // Obake_Huti2: only the stray reading at (4508,1575)-(4610,1626).
+                    if (all(abs(p - float2(265, 86.5)) < float2(5, 3.5)))
+                        return 0;
+                    return tex2D(_MainTex, uv);
+                }
                 if (_Guide > 0.5)
                 {
                     // Reuse only the two question-mark bands of Obake_Kabe1_NG.

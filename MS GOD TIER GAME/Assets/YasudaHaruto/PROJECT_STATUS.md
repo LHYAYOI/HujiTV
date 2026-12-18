@@ -1,5 +1,18 @@
 # Project Status
 
+- 2026-12-18　Obake_Huti2 を参照する7件のページデータに GuideRightFrame を割り当て、枠の右上の「だい」だけを描画対象から除外。ミニゴースト右ページは解放前後とも原稿を (0,0)、310×360 に復帰。解放後のスタンプは黄色のイラストを避けて Y=205 に調整。
+
+- 2026-12-18　おばけ大全ミニゴースト右ページの解放前・解放後から BedroomMiniWeakness の追加2行を外した。スタンプは維持。右上の「だい」は共通枠 Obake_Huti2.png 内。検証コピーの解放前表示は Logs/GuideNotesCheck/right.png。
+
+- 2026-12-18　BookScene の BookFlipView で表紙をじゅもん大全、裏表紙をおばけ大全に固定。大全変更時の表紙差し替えを撤去。検証コピーで起動→おばけ大全へ切り替え→表紙→最後までめくり裏表紙を確認（Logs/BookFixedSides）。YasudaGameScene の廊下1枚目 door001 は X 上書きを外し -5.850492 に復帰。2枚目 door004 は -6.171023 を維持。
+
+- 2026-12-18　YasudaGameScene の寝室入口はシーン直下 Bedroom entry bookshelf に常設。BedroomWakeUpEntry から生成処理を削除し、元の Cube の BoxCollider は維持。棚を 0.34 m 上げて底面 Y=-1.294 m（床中央 -1.286 m）。TerminalChannelLight の本棚用加算色は従来の17%にして下寄りの照り返しに変更。溝の底光・吊り棚の光柱は維持。検証コピーの乗車視点比較は Logs/ShelfAfter の titlePair.jpg と bed0260Pair.jpg。
+
+- 2026-12-18　YasudaGameScene の寝室会話2行目を「ニドと家には帰れないぞ～」へ。出発ボタンは白地の内側に回転する渦を配置。壁室左右の WallWaxRunoff.m_flowRate は 0.20 → 0.17。廊下を進む順に2枚目の door004 のみ X +0.15 m。上部の壁面との距離を同じサンプル位置で -11 cm から +4 cm に修正（Logs/DoorTwoBefore、DoorTwoAfter）。
+
+- 2026-12-18　YasudaGameScene の RideCheckpoints に UI_Start / UI_Start_Guruguru を割り当て、出発時は左右の回転とボタンをまとめて0.44秒で拡大・消去。Hallway_all の door001 だけローカルXを +0.12 m。検証コピーで乗車視点を比較し、上端の壁面との差を約 -10 cm から +2 cm に修正（Logs/DecDoorAfter）。TerminalChannelLight の読み込み失敗時の Material(null) 例外を防止。再インポートで元の失敗は再現せず。
+- 2026-12-18　BookScene の BookGameController に Hyoshi_Jumon / Hyoshi_Obake を設定。初期化時、大全切り替え成功時、リザルトの図鑑への遷移時に FlipView.SetCovers で表紙を同期。裏表紙画像は未使用。検証コピーで初期表紙→開く→おばけ大全へ切り替え→閉じるまで確認（Logs/DecBookFinal）。
+
 - 2026-12-18　YasudaGameScene と Main_Game_Scene_Happyou（共通シーン変更了承済み）の寝室1戦目・2戦目の StealthBattleController.m_onAllDefeated を EncounterDefeatRecord.RecordBedroomGhostClear に接続。どちらか一戦を全滅で MINI_GHOST（大全ID 22）を1回記録。時間切れを含む完了イベントには接続しない。両シーンの設定からメソッド名を読み取り、Unity依存をスタブ化したC#で全滅なし・1戦目のみ・2戦目のみ・両方の記録数が0/1/1/1と確認。実プレイとリザルト通信は未確認。
 
 - 2026-12-18　YasudaGameScene の BedroomWakeUpEntry は元の Cube (2) をそのまま表示し、「なんということでしょう」の右の Cube のみ本棚化。廊下 door001 の誤った X 上書き 0.045 を解除し、Hallway_all 原位置（ローカル約 -5.85）へ。無音の検証コピーで寝室・廊下を章移動して等速 Play。Logs/Dec18Review/FixCheck/overview.jpg に乗車視点。

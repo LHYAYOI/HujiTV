@@ -2,8 +2,8 @@ Shader "YasudaHaruto/TerminalChannelLight"
 {
     Properties
     {
-        [HDR] _Bottom("Bottom glow", Color) = (1.15, .86, .53, 1)
-        [HDR] _Shelf("Shelf strip", Color) = (.50, .38, .21, 1)
+        [HDR] _Bottom("Bottom glow", Color) = (1.15, 0.86, 0.53, 1)
+        [HDR] _Shelf("Shelf strip", Color) = (0.085, 0.0646, 0.0357, 1)
     }
     SubShader
     {
@@ -45,10 +45,10 @@ Shader "YasudaHaruto/TerminalChannelLight"
                 float fill = 1 - smoothstep(.02, .57, h);
                 half3 glow = _Bottom.rgb * fill * (1.15 - .36 * abs(p.x));
 
-                // 両側の天板直下から本の面だけを暖色で照らす。横一列の面光源を
+                // 溝からの照り返しを本の下側に薄く残す。横一列の面光源を
                 // 深度上で近似し、棚ごとの動的ライトやベイクを不要にする。
                 float side = smoothstep(.413, .435, abs(p.x)) * (1 - smoothstep(.492, .5, abs(p.x)));
-                float down = smoothstep(.25, .97, h) * (1 - smoothstep(.96, 1, h));
+                float down = smoothstep(.2, .54, h) * (1 - smoothstep(.54, 1, h));
                 glow += _Shelf.rgb * side * down * (1 - fill);
                 return half4(glow, fill);
             }

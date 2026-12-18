@@ -107,9 +107,14 @@ namespace YasudaHaruto
             // 溝は FBX の床 y=-2.84 より上で光に隠す。天井の穴には光源を置かない。
             // 駅ローカル座標のため、帰着時の向きや位置が変わっても本棚からずれない。
             const float gateZ = 4.76f;
-            m_channelMaterial = new Material(Resources.Load<Shader>("TerminalChannelLight"));
-            Box("中央溝の底光と書架灯", new Vector3(0, -1.52f, SeamZ),
-                new Vector3(4.72f, 2.36f, 2f * (gateZ - SeamZ)), m_channelMaterial);
+            var channel = Resources.Load<Shader>("TerminalChannelLight") ?? Shader.Find("YasudaHaruto/TerminalChannelLight");
+            if (channel && channel.isSupported)
+            {
+                m_channelMaterial = new Material(channel);
+                Box("中央溝の底光と書架灯", new Vector3(0, -1.52f, SeamZ),
+                    new Vector3(4.72f, 2.36f, 2f * (gateZ - SeamZ)), m_channelMaterial);
+            }
+            else Debug.LogWarning("TerminalChannelLight unavailable. Skipping the channel light.", this);
 
             foreach (bool mirrored in new[] { false, true })
             {

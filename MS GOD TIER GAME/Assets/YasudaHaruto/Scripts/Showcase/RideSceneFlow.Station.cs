@@ -14,7 +14,15 @@ namespace YasudaHaruto
 
         private Texture2D m_logo;
         private Texture m_view;
-        internal Texture2D StationLogo { set => m_logo = value; }
+        private Texture2D m_departArt, m_spiralArt;
+        private float m_departStart = float.NegativeInfinity;
+
+        internal void SetStationArt(Texture2D logo, Texture2D depart, Texture2D spiral)
+        {
+            m_logo = logo;
+            m_departArt = depart;
+            m_spiralArt = spiral;
+        }
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
         public bool IsAtTitle => m_atTitle;
@@ -149,6 +157,7 @@ namespace YasudaHaruto
                 ShowArrival();
                 return;
             }
+            m_departStart = Time.unscaledTime;
             StartCoroutine(LeaveStation());
         }
 
@@ -352,7 +361,9 @@ namespace YasudaHaruto
                 GUI.color = new Color(1, 1, 1, alpha);
                 GUI.DrawTexture(new Rect(mid - 370 * unit, Screen.height * .46f - 264 * unit,
                     740 * unit, 528 * unit), m_logo, ScaleMode.ScaleToFit);
-                if (m_atTitle && !m_loading)
+                if (m_platform && m_departArt && m_spiralArt)
+                    DrawDeparture(mid, unit, alpha);
+                else if (m_atTitle && !m_loading)
                 {
                     if (m_button == null)
                     {
@@ -365,6 +376,29 @@ namespace YasudaHaruto
                 }
             }
             GUI.color = old;
+        }
+
+        private void DrawDeparture(float mid, float unit, float alpha)
+        {
+            bool ready = m_atTitle && !m_loading;
+            float t = ready ? 0f : Mathf.Clamp01((Time.unscaledTime - m_departStart) / .44f);
+            if (t >= 1f) return;
+            float size = unit * (1f + .52f * (1f - (1f - t) * (1f - t)));
+            float y = Screen.height * .89f;
+            GUI.color = new Color(1, 1, 1, alpha * (1f - Mathf.SmoothStep(0, 1, t)));
+            var rect = new Rect(mid - 135 * size, y - 50 * size, 270 * size, 100 * size);
+            GUI.DrawTexture(rect, m_departArt, ScaleMode.ScaleToFit);
+            var matrix = GUI.matrix;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var center = new Vector2(mid + side * 85 * size, y);
+                GUIUtility.RotateAroundPivot(side * (Time.unscaledTime * 96f % 360f), center);
+                GUI.DrawTexture(new Rect(center.x - 10.5f * size, y - 11.25f * size, 21 * size, 22.5f * size),
+                    m_spiralArt, ScaleMode.ScaleToFit);
+                GUI.matrix = matrix;
+            }
+            if (ready && GUI.Button(rect,
+                    GUIContent.none, GUIStyle.none)) Depart();
         }
 
         private void OnDestroy()

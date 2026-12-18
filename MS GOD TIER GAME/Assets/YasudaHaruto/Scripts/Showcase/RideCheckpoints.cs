@@ -11,6 +11,8 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController m_cart;
         [SerializeField] private Texture2D m_titleLogo;
+        [SerializeField] private Texture2D m_departArt;
+        [SerializeField] private Texture2D m_spiralArt;
         [Tooltip("タイトルで F8 を押すとループ再生")]
         [SerializeField] private UnityEngine.Video.VideoClip m_digestClip;
         internal UnityEngine.Video.VideoClip DigestClip => m_digestClip;
@@ -64,7 +66,7 @@ namespace YasudaHaruto
             var flow = RideSceneFlow.Instance;
             if (flow && StartsAtTitle)
             {
-                flow.StationLogo = m_titleLogo;
+                flow.SetStationArt(m_titleLogo, m_departArt, m_spiralArt);
                 if (!flow.PendingStop.HasValue)
                 {
                     flow.Park(m_cart, m_bedroom, m_wakeUp);
