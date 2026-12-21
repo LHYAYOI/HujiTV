@@ -28744,8 +28744,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 0
-  m_Color: {r: 0.44129786, g: 0, b: 1, a: 1}
-  m_Intensity: 1.7676243
+  m_Color: {r: 0.3, g: 0, b: 1, a: 1}
+  m_Intensity: 0.00001
   m_Range: 10
   m_SpotAngle: 63.89955
   m_InnerSpotAngle: 21.80208
@@ -50932,6 +50932,10 @@ PrefabInstance:
       propertyPath: m_playerTransform
       value: 
       objectReference: {fileID: 1135780683}
+    - target: {fileID: 5144783666922765827, guid: c6c176f2a4fafc74fa2004a4cbc388e6, type: 3}
+      propertyPath: m_deathTextManager
+      value: 
+      objectReference: {fileID: 2065757773}
     - target: {fileID: 5144783666922765827, guid: c6c176f2a4fafc74fa2004a4cbc388e6, type: 3}
       propertyPath: m_splinePaths.Array.size
       value: 6
@@ -93482,6 +93486,17 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2728384997615663413, guid: 06c28106980f7eb49877b8f66483fa59, type: 3}
   m_PrefabInstance: {fileID: 2065757771}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2065757773 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 443889661602699858, guid: 06c28106980f7eb49877b8f66483fa59, type: 3}
+  m_PrefabInstance: {fileID: 2065757771}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2ac4e37abd0f59b4b8ef964a059312f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: '::'
 --- !u!4 &2066397257 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 193005504483649719, guid: 76ec98d9b93ba5d4db85d55faea535e8, type: 3}
@@ -98368,7 +98383,7 @@ PrefabInstance:
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataLeft
       value: 
-      objectReference: {fileID: 11400000, guid: fd84468c9ad10ad489611b6288bb8c24, type: 2}
+      objectReference: {fileID: 11400000, guid: aaedada4a2713374eb8206497a01423b, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataRight
       value: 
@@ -98380,7 +98395,7 @@ PrefabInstance:
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: magicDataCenter
       value: 
-      objectReference: {fileID: 11400000, guid: 001ec494179ea8d4ebe80c10d1463ca9, type: 2}
+      objectReference: {fileID: 11400000, guid: 5ff605f81a8f6af449fc06d505dc1d87, type: 2}
     - target: {fileID: 4096183140209637247, guid: 8168079dd1c37b8428d1883e3691ce4e, type: 3}
       propertyPath: m_bookNetworkServer
       value: 
