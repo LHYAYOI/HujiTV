@@ -12,12 +12,11 @@ namespace YasudaHaruto
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private BedRoomWakeUpLookAround m_wakeUp;
 
+        [SerializeField, Tooltip("正面を向いたまま、一拍置いてから発進する")]
+        private bool m_forwardStart;
         private bool m_holdingCart;
 
-        private IEnumerator Start()
-        {
-            return LookAround();
-        }
+        private IEnumerator Start() => LookAround();
 
         public void BeginDeparture() => StartCoroutine(LookAround());
 
@@ -29,6 +28,34 @@ namespace YasudaHaruto
             // 開始地点の速度ギミックも SetSpeed を呼ぶ。見回し中は走行更新そのものを止める。
             m_holdingCart = true;
             m_cart.enabled = false;
+            if (m_forwardStart)
+            {
+                // 元の起床演出と同じ間と加速カーブを使い、視点はFPSのままにする。
+                m_cart.SetSpeed(0f);
+                yield return new WaitForSeconds(.65f);
+                // 入口の速度ギミックが毎フレーム速度を更新するため、発進中だけ距離を直接補間する。
+                // SmoothStep の積分で、停止状態からこの区間の低速走行へつなぐ。
+                const float seconds = 1.1f;
+                const float cruiseSpeed = .7f;
+                float start = m_cart.SplineOffset;
+                float elapsed = 0f;
+                while (elapsed < seconds)
+                {
+                    if (!m_holdingCart || !m_cart || m_cart.CurrentSpline != m_bedroom)
+                    {
+                        ReleaseCart();
+                        yield break;
+                    }
+                    elapsed = Mathf.Min(seconds, elapsed + Time.deltaTime);
+                    float u = elapsed / seconds;
+                    float distance = cruiseSpeed * seconds * u * u * u * (1f - .5f * u);
+                    m_cart.SetSpline(m_bedroom, start + distance, false, true);
+                    yield return null;
+                }
+                m_cart.SetSpeed(cruiseSpeed);
+                ReleaseCart();
+                yield break;
+            }
             m_wakeUp.StartLookAround();
             yield return null;
             var cameras = CameraManager.Instance;

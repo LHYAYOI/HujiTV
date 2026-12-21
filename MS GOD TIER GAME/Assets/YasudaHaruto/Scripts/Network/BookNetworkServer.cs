@@ -170,8 +170,8 @@ public class BookNetworkServer : MonoBehaviour
         if (s_instance != null && s_instance != this)
             return;
         s_instance = this;
-        // Happyou 単独起動では BookSystem が子階層にある。通信本体だけを帰還後も維持する。
-        if (transform.parent && gameObject.scene.path == YasudaHaruto.RideSceneFlow.Happyou)
+        // タイトル付きのシーンでは BookSystem が子階層にある。通信本体だけを帰還後も維持する。
+        if (transform.parent && YasudaHaruto.RideSceneFlow.IsPresentation(gameObject.scene))
             transform.SetParent(null, true);
         DontDestroyOnLoad(gameObject);
     }
@@ -356,12 +356,6 @@ public class BookNetworkServer : MonoBehaviour
             return;
         }
 
-        // タイトルの出発キーではテスト用の汚れを送らない。
-        if (m_isGameStarted && Input.GetKeyDown(KeyCode.Space))
-        {
-            SendDirt(PLAYER_SLOT.PLAYER1, 1);
-        }
-
         m_driver.ScheduleUpdate().Complete();
 
         RemoveDisconnectedClients();
@@ -458,38 +452,6 @@ public class BookNetworkServer : MonoBehaviour
             }
             m_driver.EndSend(writer);
         }
-    }
-
-    private uint m_obstacleEvent;
-
-    // Compatibility for previous callers: old Rub=1, old Ink=2.
-    public bool SendObstacle(PLAYER_SLOT playerSlot, byte obstacleId)
-    {
-        // 発表用の被弾は DamageTaken から一時的な墨だけを送る。常駐サーバーでも現在のシーンで判定する。
-        if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == YasudaHaruto.RideSceneFlow.Happyou)
-            return false;
-        return (obstacleId == 1 || obstacleId == 2) && SendDirt(playerSlot, obstacleId);
-    }
-
-
-    public bool SendDirt(PLAYER_SLOT playerSlot, byte slotCount = 1)
-    {
-        if (Owner != this)
-            return Owner.SendDirt(playerSlot, slotCount);
-        if (m_isRestartingGame || slotCount < 1 || slotCount > 4 || !m_driver.IsCreated)
-            return false;
-        foreach (var pair in m_playerSlots)
-        {
-            if (pair.Value != playerSlot || !pair.Key.IsCreated)
-                continue;
-            if (m_driver.BeginSend(m_reliablePipeline, pair.Key, out DataStreamWriter writer) != 0)
-                return false;
-            writer.WriteByte((byte)BOOK_MESSAGE_TYPE.APPLY_DIRT);
-            writer.WriteUInt(++m_obstacleEvent);
-            writer.WriteByte(slotCount);
-            return m_driver.EndSend(writer) >= 0;
-        }
-        return false;
     }
 
     private void ReceiveData(NetworkConnection connection, DataStreamReader reader)

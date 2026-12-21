@@ -9,11 +9,23 @@ namespace YasudaHaruto
 {
     public sealed partial class RideSceneFlow
     {
+        private const string TITLE_BGM_ID = "Title_BGM";
+        private const float TITLE_BGM_FADE_IN_SECONDS = 1.5f;
+
         private Texture2D m_logo;
         private Texture m_view;
-        internal Texture2D StationLogo { set => m_logo = value; }
+        private Texture2D m_departArt, m_spiralArt;
+        private float m_departStart = float.NegativeInfinity;
+
+        internal void SetStationArt(Texture2D logo, Texture2D depart, Texture2D spiral)
+        {
+            m_logo = logo;
+            m_departArt = depart;
+            m_spiralArt = spiral;
+        }
         private float m_logoAlpha, m_viewAlpha;
         private bool m_atTitle;
+        public bool IsAtTitle => m_atTitle;
         private TerminalTrack m_platform;
         private Pose? m_arrivalPose;
         private CartController m_cart;
@@ -31,6 +43,10 @@ namespace YasudaHaruto
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
             if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayBGMCrossFade(TITLE_BGM_ID, TITLE_BGM_FADE_IN_SECONDS);
+            }
             // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
             var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
             m_arrivalPose = null;
@@ -72,7 +88,7 @@ namespace YasudaHaruto
 
         private void Update()
         {
-            if (!m_atTitle) return;
+            if (HandleDigestInput() || !m_atTitle) return;
             if (m_platform && m_cart)
                 m_cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
@@ -101,7 +117,7 @@ namespace YasudaHaruto
             // シーンの読み込み・初期化がロゴのフェード途中に割り込まないようにする。
             while (m_logoAlpha < 1f) yield return null;
             yield return new WaitForEndOfFrame();
-            var load = Load(Happyou);
+            var load = Load(UnityEngine.SceneManagement.SceneManager.GetActiveScene().path);
             if (load != null)
             {
                 yield return load;
@@ -131,7 +147,7 @@ namespace YasudaHaruto
 
         private void Depart()
         {
-            if (m_loading || !m_atTitle) return;
+            if (m_loading || !m_atTitle || m_digest) return;
             if (!m_platform)
             {
                 // 再読込に失敗した場合は次の操作で再試行する。
@@ -141,6 +157,7 @@ namespace YasudaHaruto
                 ShowArrival();
                 return;
             }
+            m_departStart = Time.unscaledTime;
             StartCoroutine(LeaveStation());
         }
 
@@ -172,7 +189,7 @@ namespace YasudaHaruto
             m_cart.SetSpeed(1f);
             m_cart.enabled = true;
             BookNetworkServer.Instance?.BeginGame();
-            m_wakeUp.BeginDeparture();
+            if (m_wakeUp && m_wakeUp.isActiveAndEnabled) m_wakeUp.BeginDeparture();
             m_loading = false;
         }
 
@@ -193,11 +210,16 @@ namespace YasudaHaruto
                 yield return null;
             }
             m_logoAlpha = 0;
-            for (float distance = 3.1f; distance < TerminalTrack.FadeStart; distance += 4f * Time.deltaTime)
+            for (float distance = 3.1f; distance < m_platform.FadeDistance; distance += 4f * Time.deltaTime)
             {
-                // 入口から暗転開始までの1mでホームの増灯分を落とす。
-                m_platform.SetPlatformBrightness(Mathf.SmoothStep(0f, 1f, TerminalTrack.FadeStart - distance));
-                m_cart.transform.position = start + m_platform.Departure * distance;
+                float remaining = m_platform.FadeDistance - distance;
+                if (m_platform.IsObservatory)
+                {
+                    // 車体のみの画と重ねる前に、専用の上下動を徐々に収める。
+                    setSway(Mathf.SmoothStep(0f, 1f, remaining / 3f));
+                }
+                else m_platform.SetPlatformBrightness(Mathf.SmoothStep(0f, 1f, remaining));
+                m_cart.transform.position = m_platform.DeparturePoint(distance);
                 yield return null;
             }
             m_platform.SetPlatformBrightness(0f);
@@ -236,11 +258,14 @@ namespace YasudaHaruto
                     if (layers.TryAdd(item, item.layer)) item.layer = isolatedLayer;
                 }
                 m_view = frame;
-                const float fadeSeconds = 2.2f;
-                var origin = m_platform.Berth + m_platform.Departure * TerminalTrack.FadeStart;
+                bool observatory = m_platform.IsObservatory;
+                float fadeSeconds = observatory ? 1.75f : 2.2f;
+                var origin = m_platform.DeparturePoint(m_platform.FadeDistance);
                 for (float t = 0; t < fadeSeconds; t += Mathf.Min(Time.deltaTime, .05f))
                 {
                     // DrawStation 側で SmoothStep を適用。車体を残して周囲だけを暗くする。
+                    // 車体だけの画をゲート内の照度で保持し、寝室への移動時も同じ画から明転する。
+                    if (observatory && t >= .25f) capture.enabled = false;
                     m_viewAlpha = t / fadeSeconds;
                     m_cart.transform.position = origin + m_platform.Departure * (4f * t);
                     yield return null;
@@ -260,7 +285,8 @@ namespace YasudaHaruto
                 Destroy(m_platform.gameObject);
                 m_cart.SetSpline(m_bedroom, 0, false, true);
                 ResetCameraHistory();
-                // 見回しの開始条件（先頭1m以内）を保ち、明転の終端で静かに止まる。
+                // 見回しを使わない場合は、明転中に通常走行の初速まで加速する。
+                float exitSpeed = m_wakeUp && m_wakeUp.isActiveAndEnabled ? 0f : 1f;
                 const float duration = 2.6f;
                 float elapsed = 0f;
                 while (elapsed < duration)
@@ -268,8 +294,8 @@ namespace YasudaHaruto
                     yield return null;
                     elapsed = Mathf.Min(duration, elapsed + Mathf.Min(Time.deltaTime, .05f));
                     float u = elapsed / duration;
-                    setSway(Mathf.SmoothStep(1f, 0f, u));
-                    float distance = entrySpeed * elapsed * (1f - .5f * u);
+                    if (!observatory) setSway(Mathf.SmoothStep(1f, 0f, u));
+                    float distance = elapsed * Mathf.Lerp(entrySpeed, exitSpeed, .5f * u);
                     m_cart.SetSpline(m_bedroom, distance, false, true);
                     m_viewAlpha = 1f - u;
                 }
@@ -335,7 +361,9 @@ namespace YasudaHaruto
                 GUI.color = new Color(1, 1, 1, alpha);
                 GUI.DrawTexture(new Rect(mid - 370 * unit, Screen.height * .46f - 264 * unit,
                     740 * unit, 528 * unit), m_logo, ScaleMode.ScaleToFit);
-                if (m_atTitle && !m_loading)
+                if (m_platform && m_departArt && m_spiralArt)
+                    DrawDeparture(mid, unit, alpha);
+                else if (m_atTitle && !m_loading)
                 {
                     if (m_button == null)
                     {
@@ -348,6 +376,29 @@ namespace YasudaHaruto
                 }
             }
             GUI.color = old;
+        }
+
+        private void DrawDeparture(float mid, float unit, float alpha)
+        {
+            bool ready = m_atTitle && !m_loading;
+            float t = ready ? 0f : Mathf.Clamp01((Time.unscaledTime - m_departStart) / .44f);
+            if (t >= 1f) return;
+            float size = unit * (1f + .52f * (1f - (1f - t) * (1f - t)));
+            float y = Screen.height * .89f;
+            GUI.color = new Color(1, 1, 1, alpha * (1f - Mathf.SmoothStep(0, 1, t)));
+            var rect = new Rect(mid - 135 * size, y - 50 * size, 270 * size, 100 * size);
+            GUI.DrawTexture(rect, m_departArt, ScaleMode.ScaleToFit);
+            var matrix = GUI.matrix;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var center = new Vector2(mid + side * 85 * size, y);
+                GUIUtility.RotateAroundPivot(side * (Time.unscaledTime * 96f % 360f), center);
+                GUI.DrawTexture(new Rect(center.x - 10.5f * size, y - 11.25f * size, 21 * size, 22.5f * size),
+                    m_spiralArt, ScaleMode.ScaleToFit);
+                GUI.matrix = matrix;
+            }
+            if (ready && GUI.Button(rect,
+                    GUIContent.none, GUIStyle.none)) Depart();
         }
 
         private void OnDestroy()

@@ -25,10 +25,6 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private bool m_showPageTabs;
 
 
-        [Header("Obstacles")]
-        [SerializeField] private ObstacleData m_obstacleSettings;
-        [SerializeField] private Rect m_rightObstacleArea = new Rect(0.1f, 0.15f, 0.8f, 0.7f);
-        private BookObstacleController m_obstacleController;
         private RuneTraceController m_runeTraceController;
         [SerializeField] private PageDatabase m_pageDatabase;
         private BookNetworkClient m_networkClient;
@@ -39,7 +35,6 @@ namespace YasudaHaruto.BookValidation
 
         public BookGameController GameController => m_gameController;
 
-        public BookObstacleController ObstacleController => m_obstacleController;
 
 
         private void Start()
@@ -91,18 +86,13 @@ namespace YasudaHaruto.BookValidation
             if (m_showPageTabs && !training)
                 gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput);
             Debug.Log("BookGameBootstrap : 初期化完了");
-            m_obstacleController = gameObject.AddComponent<BookObstacleController>();
-            m_obstacleController.Initialize(m_gameController, m_gameDragInput, m_obstacleSettings, m_rightObstacleArea);
             m_networkClient = networkClient;
             gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
             if (m_networkClient != null)
             {
                 gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
                     m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
-                m_networkClient.ObstacleReceived += m_obstacleController.Receive;
                 m_networkClient.GameSessionChanged += ReloadBookForNewSession;
-                m_networkClient.OnConnectionStateChanged += OnConnectionStateChanged;
-                OnConnectionStateChanged(m_networkClient.ConnectionState);
                 gameObject.AddComponent<BookConnectionStatusView>().Initialize(m_networkClient);
             }
         }
@@ -138,12 +128,6 @@ namespace YasudaHaruto.BookValidation
         }
 
 
-        private void OnConnectionStateChanged(BOOK_CONNECTION_STATE state)
-        {
-            m_obstacleController.SetConnected(!m_isReloadingSession && state == BOOK_CONNECTION_STATE.CONNECTED);
-        }
-
-
         private void ReloadBookForNewSession()
         {
             if (m_isReloadingSession)
@@ -170,7 +154,6 @@ namespace YasudaHaruto.BookValidation
                 Debug.LogError("The current book scene could not be reloaded. Include it in the tablet Build Profile.", this);
                 return;
             }
-            OnConnectionStateChanged(m_networkClient.ConnectionState);
             m_pendingCastSelection = null;
         }
 
@@ -179,10 +162,7 @@ namespace YasudaHaruto.BookValidation
         {
             if (m_networkClient != null)
             {
-                if (m_obstacleController != null)
-                    m_networkClient.ObstacleReceived -= m_obstacleController.Receive;
                 m_networkClient.GameSessionChanged -= ReloadBookForNewSession;
-                m_networkClient.OnConnectionStateChanged -= OnConnectionStateChanged;
             }
             if (m_gameController != null)
             {

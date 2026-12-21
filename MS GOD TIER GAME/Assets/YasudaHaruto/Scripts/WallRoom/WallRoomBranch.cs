@@ -115,6 +115,9 @@ namespace YasudaHaruto.WallRoom
         [Header("SE")]
         [SerializeField] private string m_doorCreakSeId = "DoorCreakBig_SE";
         [SerializeField, Min(0f)] private float m_doorCreakSeDelay = 0f;
+        [Header("BGM")]
+        [SerializeField] private string m_bunkiBgmId = "Bunki_BGM";
+        [SerializeField, Min(0f)] private float m_bunkiBgmFadeDuration = 1.5f;
         private BookNetworkServer m_server;
         private float m_visitStart;
         private bool m_castThisFrame;
@@ -145,6 +148,10 @@ namespace YasudaHaruto.WallRoom
         {
             if (m_atBranch) return;
             m_atBranch = true;
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_bunkiBgmId))
+            {
+                AudioManager.Instance.PlayBGMCrossFade(m_bunkiBgmId, m_bunkiBgmFadeDuration);
+            }
             if (Camera.main) Camera.main.TryGetComponent(out m_brain);
             m_selected = false;
             m_visitStart = Time.time;
@@ -323,7 +330,11 @@ namespace YasudaHaruto.WallRoom
             var route = m_routes[index];
             m_rooms.position = route.m_position;
             foreach (var item in route.m_objects)
+            {
                 item.gameObject.SetActive(true);
+                var wall = item.GetComponentInChildren<WallRoomRide>();
+                if (wall) wall.BeginEntranceLighting(Spline, route.m_toSpline.Spline);
+            }
             m_switchPoint.TargetSplineController = route.m_toSpline;
             StartCoroutine(OpenAndDepart(route));
         }

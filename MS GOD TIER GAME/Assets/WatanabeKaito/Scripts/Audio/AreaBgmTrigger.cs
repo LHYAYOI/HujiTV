@@ -4,6 +4,8 @@
 // 概要：エリア開始時や SwitchPoint 通過時に AudioManager の BGM をシームレス（クロスフェード／フェードアウト）に切り替えるコンポーネント
 //-----------------------------------------------
 using UnityEngine;
+using UnityEngine.Splines;
+using YasudaHaruto;
 
 public class AreaBgmTrigger : MonoBehaviour
 {
@@ -50,18 +52,91 @@ public class AreaBgmTrigger : MonoBehaviour
     [Tooltip("Start() で自動的に BGM を切り替えるか（開始エリア用）")]
     [SerializeField] private bool m_playOnStartFlag = false;
 
+    [Tooltip("Start() で即再生せず、CartController が対象スプラインに入ったタイミングで再生するか")]
+    [SerializeField] private bool m_playOnEnterSplineFlag = false;
+
+    [Tooltip("進入を監視する SplineController2（未設定時は同一 GameObject から自動取得）")]
+    [SerializeField] private SplineController2 m_targetSplineController;
+
+    [Tooltip("進入を監視する CartController（未設定時はシーンから自動取得）")]
+    [SerializeField] private CartController m_targetCart;
+
     [Tooltip("一度だけ発火させるか（SwitchPoint 重複ヒット防止）")]
     [SerializeField] private bool m_triggerOnceFlag = true;
 
     private bool m_hasTriggeredFlag = false;
     private bool m_hasPreviewTriggeredFlag = false;
+    private bool m_waitForSplineEntryFlag = false;
 
     private void Start()
     {
+        bool waitForSplineEntryFlag = m_playOnEnterSplineFlag;
+        if (!waitForSplineEntryFlag && m_playOnStartFlag && RideSceneFlow.IsPresentation(gameObject.scene))
+        {
+            waitForSplineEntryFlag = ResolveTargetSplineContainer() != null;
+        }
+
+        if (waitForSplineEntryFlag)
+        {
+            m_waitForSplineEntryFlag = true;
+            return;
+        }
+
         if (m_playOnStartFlag)
         {
             TriggerBgm();
         }
+    }
+
+    private void Update()
+    {
+        if (!m_waitForSplineEntryFlag)
+        {
+            return;
+        }
+
+        if (m_triggerOnceFlag && m_hasTriggeredFlag)
+        {
+            m_waitForSplineEntryFlag = false;
+            return;
+        }
+
+        SplineContainer targetSpline = ResolveTargetSplineContainer();
+        if (targetSpline == null)
+        {
+            return;
+        }
+
+        if (m_targetCart == null)
+        {
+            m_targetCart = FindFirstObjectByType<CartController>();
+        }
+
+        if (m_targetCart != null && m_targetCart.CurrentSpline == targetSpline)
+        {
+            m_waitForSplineEntryFlag = false;
+            TriggerBgm();
+        }
+    }
+
+    private SplineContainer ResolveTargetSplineContainer()
+    {
+        if (m_targetSplineController != null && m_targetSplineController.Spline != null)
+        {
+            return m_targetSplineController.Spline;
+        }
+
+        SplineController2[] controllers = GetComponents<SplineController2>();
+        for (int i = 0; i < controllers.Length; i++)
+        {
+            if (controllers[i] != null && controllers[i].Spline != null)
+            {
+                m_targetSplineController = controllers[i];
+                return controllers[i].Spline;
+            }
+        }
+
+        return null;
     }
 
     // 引数なしの UnityEvent やコードから直接呼び出す用

@@ -167,13 +167,6 @@ MonoBehaviour:
   m_runeTraceView: {fileID: 1457169296}
   m_gameDragInput: {fileID: 8271864336177666055}
   m_showPageTabs: 1
-  m_obstacleSettings: {fileID: 0}
-  m_rightObstacleArea:
-    serializedVersion: 2
-    x: 0.1
-    y: 0.15
-    width: 0.8
-    height: 0.7
   m_pageDatabase: {fileID: 11400000, guid: 262c5c96532bc7b4aaf8fbc2bbe1eda6, type: 2}
 --- !u!1 &92516299
 GameObject:
@@ -1735,7 +1728,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::hatake.BookFlipView
   m_shader: {fileID: 4800000, guid: ad04cfc886e4c5e469445ae7c780b92f, type: 3}
-  m_material: {fileID: 2100000, guid: bd5c91c8d1fd2034e801decb2967b9c9, type: 2}
+  m_material: {fileID: 2100000, guid: 9ebbc132b2e542ef94d7ea46f001fc9f, type: 2}
   m_outputTexture: {fileID: 0}
   m_display: {fileID: 0}
   m_outputSize: {x: 1600, y: 1000}
@@ -1803,8 +1796,8 @@ MonoBehaviour:
   m_autoLift: 0.12
   m_releaseSpeed: 8
   m_flickSpeed: 1.8
-  m_frontCover: {fileID: 0}
-  m_backCover: {fileID: 0}
+  m_frontCover: {fileID: 2800000, guid: d993bd361b794c4ebae7d04b94d0b573, type: 3}
+  m_backCover: {fileID: 2800000, guid: 646beaf6bfd8486598f17c704a09a386, type: 3}
   m_rigidCovers: 1
   m_turnGlow: 0.8
   m_stackThickness: 0.035

@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: HeadingDark
+  m_Shader: {fileID: 4800000, guid: da9a4ac85e694fcb89e93e27ffa5595c, type: 3}
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Art:
+        m_Texture: {fileID: 2800000, guid: ece75d816fd247268c404db9fa81d2e2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Guide: 0
+    m_Colors: []

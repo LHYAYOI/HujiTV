@@ -4,6 +4,7 @@
 // 概要：CartController が実際に移動している間だけ、指定した SE をループ再生するコンポーネント
 //-----------------------------------------------
 using UnityEngine;
+using YasudaHaruto;
 
 public class CartMoveLoopSePlayer : MonoBehaviour
 {
@@ -20,6 +21,9 @@ public class CartMoveLoopSePlayer : MonoBehaviour
 
     [Tooltip("移動中とみなす最小速度（m/s）")]
     [SerializeField, Min(0.001f)] private float m_minMoveSpeed = 0.05f;
+
+    [Tooltip("上下ホバー揺れで誤再生しないよう水平（XZ）速度で移動判定を行うか")]
+    [SerializeField] private bool m_useHorizontalSpeedFlag = true;
 
     [Tooltip("音量倍率（SoundData.m_volume に乗算）")]
     [SerializeField, Range(0f, 2f)] private float m_volumeMultiplier = 1.0f;
@@ -83,14 +87,22 @@ public class CartMoveLoopSePlayer : MonoBehaviour
             return;
         }
 
-        float actualSpeed = deltaTime > MIN_VALID_DELTA_TIME
-            ? Vector3.Distance(currentPosition, m_lastPosition) / deltaTime
-            : 0f;
+        Vector3 displacement = currentPosition - m_lastPosition;
         m_lastPosition = currentPosition;
 
-        bool cartActiveFlag = m_cartController != null && m_cartController.isActiveAndEnabled;
+        float measuredDistance = m_useHorizontalSpeedFlag
+            ? new Vector3(displacement.x, 0f, displacement.z).magnitude
+            : displacement.magnitude;
+
+        float actualSpeed = deltaTime > MIN_VALID_DELTA_TIME
+            ? measuredDistance / deltaTime
+            : 0f;
+
+        bool cartObjectActiveFlag = m_cartController != null && m_cartController.gameObject.activeInHierarchy;
+        bool waitingAtTitleFlag = RideSceneFlow.Instance != null && RideSceneFlow.Instance.IsAtTitle;
         bool rawMovingFlag = deltaTime > MIN_VALID_DELTA_TIME
-            && cartActiveFlag
+            && cartObjectActiveFlag
+            && !waitingAtTitleFlag
             && actualSpeed > m_minMoveSpeed
             && actualSpeed < TELEPORT_SPEED_THRESHOLD;
 

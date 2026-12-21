@@ -11,17 +11,37 @@ namespace YasudaHaruto
     {
         [SerializeField] private CartController m_cart;
         [SerializeField] private Texture2D m_titleLogo;
+        [SerializeField] private Texture2D m_departArt;
+        [SerializeField] private Texture2D m_spiralArt;
+        [Tooltip("タイトルで V を押すとループ再生、もう一度 V または Esc で停止")]
+        [SerializeField] private UnityEngine.Video.VideoClip m_digestClip;
+        internal UnityEngine.Video.VideoClip DigestClip => m_digestClip;
+        [SerializeField] private bool m_startAtTitle = true;
+        [Tooltip("宇宙のターミナル、帰着トンネル、壁お化けの追加演出を使う")]
+        [SerializeField] private bool m_useObservatoryPresentation;
+
+        internal bool StartsAtTitle => m_startAtTitle && m_titleLogo && m_cart && m_bedroom;
+        internal bool UseObservatoryPresentation => m_useObservatoryPresentation;
         [SerializeField] private BedroomWakeUpEntry m_wakeUp;
         [SerializeField] private SplineContainer m_bedroom;
         [SerializeField] private SplineController2 m_hall;
+        [SerializeField] private AreaBgmTrigger m_hallEntryMusic;
+        [SerializeField, Min(0f)] private float m_maestroLeadIn = 5f;
         [SerializeField] private BedroomEncounterMarker m_firstEncounter;
         [SerializeField] private BedroomBedClearance m_bedClearance;
         [SerializeField] private GimmickSplineStop m_catchBallStop;
         [SerializeField] private PageRewardBattle m_maestroSpawn;
         [SerializeField] private WallRoomBranch m_doors;
+        [Tooltip("分岐・壁戦へ直接移動したときに適用する、指揮者戦終了時と同じフォグ設定")]
+        [SerializeField] private GimmickSplineFogSetter m_maestroCompletionFog;
+
+        [SerializeField, Range(0, .15f)] private float m_wagonLift;
 
         private void Awake()
         {
+            if (m_wagonLift > 0 && m_cart && m_cart.transform.Find("wagon") is Transform wagon)
+                wagon.localPosition += Vector3.up * m_wagonLift;
+
             // 途中開始時は AreaBgmTrigger.Start より先に寝室の自動再生を止める。
             var flow = RideSceneFlow.Instance;
             if (!m_titleLogo || !flow || !(flow.PendingStop >= RideStop.Hall)) return;
@@ -39,14 +59,14 @@ namespace YasudaHaruto
                 if (view)
                 {
                     var seat = view.gameObject.AddComponent<CinemachineCameraOffset>();
-                    seat.Offset = Vector3.up * .069f;
+                    seat.Offset = Vector3.up * (.069f + m_wagonLift * .5f);
                 }
             }
 
             var flow = RideSceneFlow.Instance;
-            if (flow && m_titleLogo)
+            if (flow && StartsAtTitle)
             {
-                flow.StationLogo = m_titleLogo;
+                flow.SetStationArt(m_titleLogo, m_departArt, m_spiralArt);
                 if (!flow.PendingStop.HasValue)
                 {
                     flow.Park(m_cart, m_bedroom, m_wakeUp);
@@ -58,14 +78,16 @@ namespace YasudaHaruto
             flow.ConsumeStop();
             if (m_titleLogo && stop >= RideStop.Hall)
             {
-                // 廊下の途中からでも一斉出現のトリガーが鳴らす。そこを飛ばす指揮者戦だけ先に再生。
-                if (stop == RideStop.Maestro)
+                // 廊下冒頭は寝室出口と同じ曲。大量出現直前は無音、指揮者戦は出現後の曲から始める。
+                if (stop == RideStop.Hall && m_hallEntryMusic)
+                    m_hallEntryMusic.TriggerBgm();
+                else if (stop == RideStop.Maestro)
                 {
                     var spawn = m_hall.GetComponentInChildren<HallwaySimultaneousSpawnTrigger>(true);
                     if (spawn && spawn.TryGetComponent(out AreaBgmTrigger music)) music.TriggerBgm();
                     else Debug.LogWarning("廊下のBGMトリガーが見つかりません。", this);
                 }
-                else if (AudioManager.Instance) AudioManager.Instance.StopBGMFadeOut(1.5f);
+                else if (stop != RideStop.Result && AudioManager.Instance) AudioManager.Instance.StopBGMFadeOut(1.5f);
             }
             var server = BookNetworkServer.Instance;
             if (server && (flow.StartsNewSession || !server.IsGameStarted)) server.BeginNewRide();
@@ -93,10 +115,12 @@ namespace YasudaHaruto
                     if (crowd) crowd.StartPrewarm();
                     break;
                 case RideStop.Maestro:
-                    Place(m_hall.Spline, m_maestroSpawn.GimmickPoint - 5f);
+                    Place(m_hall.Spline, m_maestroSpawn.GimmickPoint - m_maestroLeadIn);
                     break;
                 case RideStop.Doors:
                 case RideStop.Wall:
+                    // 戦闘完了通知を経由しないため、分岐を描画する前に霧だけを終了時の濃度にする。
+                    if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
                     Place(m_doors.Spline, 0f);
                     if (stop == RideStop.Wall) m_doors.SetRoute(1);
                     break;

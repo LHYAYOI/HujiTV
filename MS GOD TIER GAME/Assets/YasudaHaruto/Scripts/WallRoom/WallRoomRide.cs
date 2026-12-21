@@ -16,6 +16,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_stopDistance = 4f;
         [SerializeField, Min(.1f)] private float m_speed = 3f;
         [Header("壁オバケとの対面")]
+        [Tooltip("壁戦中だけ乗車視点を上げる距離（m）")]
+        [SerializeField, Min(0f)] private float m_battleEyeLift;
         [SerializeField, Range(15f, 60f)] private float m_distantWallFov = 33f;
         [SerializeField, Min(.1f)] private float m_dollySeconds = .85f;
         [SerializeField, Range(1, 10)] private int m_advancesPerZoom = 3;
@@ -40,15 +42,33 @@ namespace YasudaHaruto.WallRoom
         [SerializeField, Min(0f)] private float m_wallRumbleFadeOutSeconds = 0.6f;
         [Tooltip("地響きクリップのループ折り返し秒数（0以下でクリップ末尾まで再生）")]
         [SerializeField, Min(0f)] private float m_wallRumbleLoopEndSeconds = 4.5f;
+        [SerializeField] private string m_exitDoorCreakSeId = "DoorCreakBig_SE";
+        [SerializeField, Min(0f)] private float m_exitDoorCreakSeDelay = 0f;
+        [Header("WallRoom BGM")]
+        [SerializeField] private string m_wallRoomBgmId = "WallRoom_BGM";
+        [SerializeField, Min(0f)] private float m_wallRoomBgmFadeInSeconds = 1.5f;
+        [SerializeField, Min(0f)] private float m_wallRoomEntryBgmFadeOutSeconds = 1.2f;
+        [SerializeField, Min(0f)] private float m_wallRoomBgmAttackFadeOutSeconds = 0.6f;
+        [SerializeField, Min(0f)] private float m_wallRoomBgmDefeatFadeOutSeconds = 1.2f;
+        [Header("リザルト BGM")]
+        [SerializeField] private string m_resultBgmId = "Title_BGM";
+        [SerializeField, Min(0f)] private float m_resultBgmFadeInSeconds = 1.5f;
+        [Tooltip("出口扉を通り抜けてから Result_BGM を開始する距離（m）")]
+        [SerializeField, Min(0f)] private float m_resultBgmAfterDoorDistance = 0.5f;
         private bool m_restoreDecal;
         private float m_exitDistance;
         private GuideReturnRide m_returnRide;
         private bool m_released;
         private bool m_doorOpening;
+        private bool m_hasFadedOutEntryBgmFlag;
+        private bool m_hasStartedWallRoomBgmFlag;
+        private bool m_hasFadedOutWallRoomBgmFlag;
+        private bool m_hasStartedResultBgmFlag;
         private Quaternion m_closedRotation;
         private Quaternion m_otherClosedRotation;
         private int m_advancesSinceZoom;
         private float m_closeWallFov;
+        private CinemachineCameraOffset m_battleSeat;
         private CinemachineBasicMultiChannelPerlin m_wallNoise;
         private AudioSource m_candleRoomAudioSource;
         private SoundData m_candleRoomSoundData;
@@ -58,8 +78,48 @@ namespace YasudaHaruto.WallRoom
         private float m_wallRumbleFadeWeight;
         private bool m_wallRumbleAudioActiveFlag;
 
+        private Mesh m_ceilingCover;
+        [SerializeField, Tooltip("壁ルートに光が届く踊り場のスポット。乗車画面に限って抑える。")]
+        private Light m_landingSpot;
+        private RideNeutralSun m_wallSun;
+        private SplineContainer m_entrance, m_doorway;
+        private float m_entranceStart;
+
+        // 着弾後の点滅から開扉、発進までを連続させる。照準中のプレビューでは開始しない。
+        internal void BeginEntranceLighting(SplineContainer entrance, SplineContainer doorway)
+        {
+            m_entrance = entrance;
+            m_doorway = doorway;
+            m_entranceStart = Time.time;
+        }
+
+        private void UpdateWallLighting(bool inRoom)
+        {
+            if (!m_wallSun) return;
+            // 分岐の停車線と室内の走行線の間に、扉を抜ける専用の線路がある。
+            bool approaching = m_entrance && m_cart &&
+                (m_cart.CurrentSpline == m_entrance || m_cart.CurrentSpline == m_doorway);
+            if (!approaching && !inRoom) m_entrance = m_doorway = null;
+            m_wallSun.enabled = approaching || inRoom;
+            // 壁復帰チャプターのように室内から始まる場合は最初から遮光。
+            const float seconds = 3.6f;
+            m_wallSun.Weight = m_entrance
+                ? Mathf.SmoothStep(0f, 1f, (Time.time - m_entranceStart) / seconds)
+                : 1f;
+        }
+
         private void Start()
         {
+            m_ceilingCover = WallRoomCeiling.Cover(transform);
+            if (RideSceneFlow.UsesObservatory(gameObject.scene))
+            {
+                m_wallSun = gameObject.AddComponent<RideNeutralSun>();
+                // この乗車カメラの描画中だけ消光する。Light 自体を無効にすると
+                // URP の主光源が切り替わり、レールや燭台の陰影まで変わってしまう。
+                m_wallSun.TargetColor = Color.black;
+                m_wallSun.ExcludedSpot = m_landingSpot;
+                m_wallSun.enabled = false;
+            }
             m_closedRotation = m_doorLeaf.localRotation;
             if (m_otherDoorLeaf) m_otherClosedRotation = m_otherDoorLeaf.localRotation;
             if (!m_startHere) return;
@@ -76,6 +136,9 @@ namespace YasudaHaruto.WallRoom
 
         public bool AtStop => m_cart.CurrentSpline == m_route && m_cart.SplineOffset >= m_stopDistance;
 
+        // 点火中は通常の乗車視点を維持し、照準・ドリー・戦闘タイマーはまだ開始しない。
+        internal void StopForLighting() => m_cart.SetSpeed(0f);
+
         public void StopAndLook(GameObject target)
         {
             // 左手が通過する範囲に重なるデカールと、その子のブラックライトを一緒に退避。
@@ -91,7 +154,14 @@ namespace YasudaHaruto.WallRoom
             m_camera.SetRateOnTrolleyShake(0f);
             m_camera.RegisterLookTarget(target);
             m_camera.SetLookTarget(.6f);
-            m_closeWallFov = m_camera.GetCameraByName("BattleCamera").GetCamera().Lens.FieldOfView;
+            var battle = m_camera.GetCameraByName("BattleCamera").GetCamera();
+            m_closeWallFov = battle.Lens.FieldOfView;
+            if (m_battleEyeLift > 0f && !m_battleSeat)
+            {
+                // ドリーの基準位置を動かさず、ズーム中も目線の高さだけを補正する。
+                m_battleSeat = battle.gameObject.AddComponent<CinemachineCameraOffset>();
+                m_battleSeat.Offset = Vector3.up * m_battleEyeLift;
+            }
             m_advancesSinceZoom = 0;
             m_camera.DollyCamera(m_dollySeconds, m_distantWallFov, .35f);
         }
@@ -99,16 +169,22 @@ namespace YasudaHaruto.WallRoom
         public void StartWallRumble()
         {
             m_wallRumbleAudioActiveFlag = true;
+            StartWallRoomBgmIfNeeded();
             m_camera.SetRateOnTrolleyShake(1f);
             // Happyou のワゴン内 BattleCamera は通常の揺れがゼロ。
             // 壁戦だけ、倍率を掛ける前の Perlin の標準値を使う。
-            if (gameObject.scene.path != RideSceneFlow.Happyou) return;
+            if (!RideSceneFlow.IsPresentation(gameObject.scene)) return;
             var battle = m_camera.GetCameraByName("BattleCamera").GetCamera();
             if (!battle || !battle.TryGetComponent(out CinemachineBasicMultiChannelPerlin noise)) return;
             if (noise.AmplitudeGain != 0f || noise.FrequencyGain != 0f) return;
             m_wallNoise = noise;
             noise.AmplitudeGain = .1f;
             noise.FrequencyGain = 1f;
+        }
+
+        internal void UpdateApproachRumble(float scale)
+        {
+            if (m_wallNoise) m_wallNoise.AmplitudeGain = .1f * scale;
         }
 
         public void RestartWallRumbleAudio()
@@ -138,6 +214,9 @@ namespace YasudaHaruto.WallRoom
 
         private void OnDisable()
         {
+            m_entrance = m_doorway = null;
+            if (m_wallSun) m_wallSun.enabled = false;
+            if (m_battleSeat) Destroy(m_battleSeat);
             StopWallRumble();
             StopAllLoopSeImmediate();
             RestoreDecal();
@@ -145,6 +224,7 @@ namespace YasudaHaruto.WallRoom
 
         private void OnDestroy()
         {
+            if (m_ceilingCover) Destroy(m_ceilingCover);
             StopAllLoopSeImmediate();
         }
 
@@ -186,7 +266,17 @@ namespace YasudaHaruto.WallRoom
             // ブレンド元の戦闘カメラは壁を向いたままにする。
             // 先に姿勢を戻すと、補間の最初のフレームで視点が跳ぶ。
             m_camera.SwitchCamera("FPSCamera");
+            if (m_battleSeat) StartCoroutine(ReleaseBattleSeat());
             m_cart.SetSpeed(m_speed);
+        }
+
+        private System.Collections.IEnumerator ReleaseBattleSeat()
+        {
+            // 切替が終わるまではブレンド元の高さを維持する。
+            var battle = m_battleSeat.GetComponent<CinemachineCamera>();
+            yield return null;
+            while (battle && CinemachineCore.IsLiveInBlend(battle)) yield return null;
+            if (m_battleSeat) Destroy(m_battleSeat);
         }
 
         private void IlluminateExit()
@@ -205,6 +295,17 @@ namespace YasudaHaruto.WallRoom
         private void Update()
         {
             bool inWallRoomFlag = m_cart != null && m_route != null && m_cart.CurrentSpline == m_route;
+
+            UpdateWallLighting(inWallRoomFlag);
+
+            if (inWallRoomFlag && !m_hasFadedOutEntryBgmFlag && !m_hasStartedWallRoomBgmFlag && !m_hasStartedResultBgmFlag)
+            {
+                m_hasFadedOutEntryBgmFlag = true;
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.StopBGMFadeOut(m_wallRoomEntryBgmFadeOutSeconds);
+                }
+            }
             UpdateLoopSeChannel(
                 inWallRoomFlag,
                 m_candleRoomSeId,
@@ -240,12 +341,22 @@ namespace YasudaHaruto.WallRoom
             {
                 m_released = false;
                 if (m_exitToResult)
+                {
+                    if (m_wallSun) m_wallSun.enabled = false;
+                    StartResultBgmIfNeeded();
                     m_returnRide.BeginTerminalReturn(m_cart);
+                }
                 else m_exitStairs.Enter();
                 return;
             }
-            if (!m_doorOpening)
-                m_doorOpening = Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance;
+            if (!m_doorOpening && Vector3.Distance(m_cart.transform.position, m_doorLeaf.position) <= m_doorOpenDistance)
+            {
+                m_doorOpening = true;
+                if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_exitDoorCreakSeId))
+                {
+                    AudioManager.Instance.PlaySE(m_exitDoorCreakSeId, m_doorLeaf.position, m_exitDoorCreakSeDelay);
+                }
+            }
             if (m_doorOpening)
             {
                 m_doorLeaf.localRotation = Quaternion.RotateTowards(m_doorLeaf.localRotation,
@@ -253,6 +364,68 @@ namespace YasudaHaruto.WallRoom
                 if (m_otherDoorLeaf)
                     m_otherDoorLeaf.localRotation = Quaternion.RotateTowards(m_otherDoorLeaf.localRotation,
                         m_otherClosedRotation * Quaternion.Euler(0f, -90f, 0f), 90f * Time.deltaTime);
+
+                if (m_exitToResult && !m_hasStartedResultBgmFlag && m_doorLeaf != null && m_route != null)
+                {
+                    Vector3 exitDirection = ((Vector3)m_route.EvaluateTangent(1f)).normalized;
+                    if (exitDirection.sqrMagnitude > 0.0001f
+                        && Vector3.Dot(m_cart.transform.position - m_doorLeaf.position, exitDirection) >= m_resultBgmAfterDoorDistance)
+                    {
+                        StartResultBgmIfNeeded();
+                    }
+                }
+            }
+        }
+
+        public void FadeOutWallRoomBgmOnAttack()
+        {
+            FadeOutWallRoomBgm(m_wallRoomBgmAttackFadeOutSeconds);
+        }
+
+        public void FadeOutWallRoomBgmOnDefeat()
+        {
+            FadeOutWallRoomBgm(m_wallRoomBgmDefeatFadeOutSeconds);
+        }
+
+        private void FadeOutWallRoomBgm(float fadeDuration)
+        {
+            if (!m_hasStartedWallRoomBgmFlag || m_hasFadedOutWallRoomBgmFlag || m_hasStartedResultBgmFlag)
+            {
+                return;
+            }
+
+            m_hasFadedOutWallRoomBgmFlag = true;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGMFadeOut(fadeDuration);
+            }
+        }
+
+        private void StartWallRoomBgmIfNeeded()
+        {
+            if (m_hasStartedWallRoomBgmFlag)
+            {
+                return;
+            }
+
+            m_hasStartedWallRoomBgmFlag = true;
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_wallRoomBgmId))
+            {
+                AudioManager.Instance.PlayBGMCrossFade(m_wallRoomBgmId, m_wallRoomBgmFadeInSeconds);
+            }
+        }
+
+        private void StartResultBgmIfNeeded()
+        {
+            if (m_hasStartedResultBgmFlag)
+            {
+                return;
+            }
+
+            m_hasStartedResultBgmFlag = true;
+            if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_resultBgmId))
+            {
+                AudioManager.Instance.PlayBGMCrossFade(m_resultBgmId, m_resultBgmFadeInSeconds);
             }
         }
 

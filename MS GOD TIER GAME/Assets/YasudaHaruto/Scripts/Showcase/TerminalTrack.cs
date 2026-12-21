@@ -6,8 +6,10 @@ using UnityEngine.Splines;
 namespace YasudaHaruto
 {
     /// <summary>駅モデルの座標で定義した同じ軌道を、乗車用スプラインと左右のレールに使う。</summary>
-    public sealed class TerminalTrack : MonoBehaviour
+    public sealed partial class TerminalTrack : MonoBehaviour
     {
+        [SerializeField] private Mesh m_stationTile;
+        [SerializeField] private Material m_stationRailMaterial;
         [SerializeField] private Material m_railMetal;
         [SerializeField] private Material m_sleeperWood;
         // ホームの開放端から溝（底面 y=-2.84）に入り、正面の円形ゲートを見ながら停車する。
@@ -36,6 +38,12 @@ namespace YasudaHaruto
         {
             if (m_platformLights != null) return;
             m_platformLights = GetComponentsInChildren<Light>();
+            if (m_observatory)
+            {
+                // 往復ホームでは照度を維持し、暗転は乗車画面のフェードに任せる。
+                ArrangePlatformLights();
+                return;
+            }
             m_baseIntensity = new float[m_platformLights.Length];
             for (int i = 0; i < m_platformLights.Length; i++)
                 m_baseIntensity[i] = m_platformLights[i].intensity;
@@ -94,6 +102,7 @@ namespace YasudaHaruto
                 new(.01f, PlatformHeight, -3f), new(.01f, PlatformHeight, -5f)
             };
             for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
+            m_observatory = RideSceneFlow.UsesObservatory(gameObject.scene);
             PreparePlatformLights();
         }
 
@@ -121,16 +130,29 @@ namespace YasudaHaruto
 
         private void Start()
         {
-            if (m_approach != Stops) BuildDepartureTunnel();
+            if (m_observatory) BuildObservatory();
+            else if (m_approach != Stops) BuildDepartureTunnel();
             var center = m_returnTrack ?? new Spline();
             // タイトル単独時だけ、ゲートの奥に短い引き込み線を作る。
             if (m_approach != Stops && m_returnTrack == null)
-                center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)), TangentMode.Linear);
+                center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)),
+                    m_observatory ? TangentMode.AutoSmooth : TangentMode.Linear);
             foreach (var point in m_approach) center.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
             // 停車したワゴンの前にも軌道が続いて見えるようにする。
             Vector3 extension = m_approach == Stops ? new Vector3(.01f, -2.53f, 3.6f)
                 : m_approach[m_approach.Length - 1] + Vector3.back * (TunnelEntrance + TunnelLength);
-            center.Add(new BezierKnot((float3)extension), TangentMode.Linear);
+            if (m_observatory)
+            {
+                for (int i = 1; i <= 36; i++)
+                    center.Add(new BezierKnot((float3)LocalExit(i)), TangentMode.AutoSmooth);
+            }
+            else center.Add(new BezierKnot((float3)extension), TangentMode.Linear);
+            if (m_observatory && m_stationTile && m_stationRailMaterial)
+            {
+                BuildModelTrack(center);
+                return;
+            }
+            float widthScale = m_observatory ? .6f : 1f;
             var vertices = new List<Vector3>();
             var rails = new List<int>();
             var sleepers = new List<int>();
@@ -143,7 +165,7 @@ namespace YasudaHaruto
                 for (int side = -1; side <= 1; side += 2)
                 {
                     int index = vertices.Count;
-                    AddSection(vertices, pos, frame, side * .93f, .14f, .16f);
+                    AddSection(vertices, pos, frame, side * .93f * widthScale, .14f, .16f);
                     if (i > 0) Bridge(rails, index - 8, index);
                 }
             }
@@ -155,8 +177,8 @@ namespace YasudaHaruto
                 var frame = Quaternion.LookRotation(center.EvaluateTangent(t), Vector3.up);
                 int index = vertices.Count;
                 var basePos = pos - frame * Vector3.up * .16f;
-                AddSection(vertices, basePos - frame * Vector3.forward * .11f, frame, 0f, 2.45f, .14f);
-                AddSection(vertices, basePos + frame * Vector3.forward * .11f, frame, 0f, 2.45f, .14f);
+                AddSection(vertices, basePos - frame * Vector3.forward * .11f, frame, 0f, 2.45f * widthScale, .14f);
+                AddSection(vertices, basePos + frame * Vector3.forward * .11f, frame, 0f, 2.45f * widthScale, .14f);
                 Bridge(sleepers, index, index + 4);
                 sleepers.AddRange(new[]{index,index+2,index+1,index,index+3,index+2,
                     index+4,index+5,index+6,index+4,index+6,index+7});
@@ -191,6 +213,68 @@ namespace YasudaHaruto
             }
         }
 
-        private void OnDestroy() { if (m_trackMesh) Destroy(m_trackMesh); }
+        // 通常線と同じ RailStraight を幅60%で分割済み。帰還地点によって変わる軌道に沿わせる。
+        private void BuildModelTrack(Spline center)
+        {
+            var bounds = m_stationTile.bounds;
+            int tiles = Mathf.Max(1, Mathf.RoundToInt(center.GetLength() / bounds.size.z));
+            var source = m_stationTile.vertices;
+            var normals = m_stationTile.normals;
+            var uv = m_stationTile.uv;
+            var indices = m_stationTile.triangles;
+            var positions = new Vector3[source.Length * tiles];
+            var directions = new Vector3[positions.Length];
+            var coords = new Vector2[positions.Length];
+            var triangles = new int[indices.Length * tiles];
+            var frames = new Dictionary<float, Pose>();
+            for (int tile = 0; tile < tiles; tile++)
+            {
+                frames.Clear();
+                int first = tile * source.Length;
+                for (int i = 0; i < source.Length; i++)
+                {
+                    Vector3 point = source[i];
+                    if (!frames.TryGetValue(point.z, out var pose))
+                    {
+                        float t = (tile + Mathf.InverseLerp(bounds.min.z, bounds.max.z, point.z)) / tiles;
+                        center.Evaluate(t, out var position, out var tangent, out _);
+                        pose = new Pose(position, Quaternion.LookRotation(tangent, Vector3.up));
+                        frames.Add(point.z, pose);
+                    }
+                    // レール上面を元の走行高に合わせる。
+                    point.y -= bounds.max.y;
+                    point.z = 0f;
+                    positions[first + i] = pose.position + pose.rotation * point;
+                    directions[first + i] = pose.rotation * normals[i];
+                    coords[first + i] = uv[i];
+                }
+                for (int i = 0; i < indices.Length; i++)
+                    triangles[tile * indices.Length + i] = first + indices[i];
+            }
+            m_trackMesh = new Mesh { name = "帰還線とホームの軌道" };
+            if (positions.Length > 65535) m_trackMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m_trackMesh.vertices = positions;
+            m_trackMesh.normals = directions;
+            m_trackMesh.uv = coords;
+            m_trackMesh.triangles = triangles;
+            m_trackMesh.RecalculateTangents();
+            gameObject.AddComponent<MeshFilter>().sharedMesh = m_trackMesh;
+            gameObject.AddComponent<MeshRenderer>().sharedMaterial = m_stationRailMaterial;
+        }
+
+        private void OnDestroy()
+        {
+            if (m_stationVolume && m_stationVolume.HasInstantiatedProfile())
+            {
+                var profile = m_stationVolume.profile;
+                foreach (var component in profile.components) Destroy(component);
+                Destroy(profile);
+            }
+            if (m_trackMesh) Destroy(m_trackMesh);
+            if (m_gateMaterial) Destroy(m_gateMaterial);
+            if (m_starMaterial) Destroy(m_starMaterial);
+            if (m_beamMaterial) Destroy(m_beamMaterial);
+            if (m_channelMaterial) Destroy(m_channelMaterial);
+        }
     }
 }

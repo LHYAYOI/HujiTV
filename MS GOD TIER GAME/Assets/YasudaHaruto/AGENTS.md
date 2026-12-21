@@ -1,7 +1,7 @@
 # YasudaHaruto 開発・引き継ぎガイド
 
 ## 作業開始時（新しい会話でも必須）
-- 最初に本ファイル `Assets/YasudaHaruto/AGENTS.md` と `Assets/YasudaHaruto/PROJECT_STATUS.md` の両方を読む。パスはUnityプロジェクトルート基準。
+- 最初に本ファイルと Assets/YasudaHaruto/PROJECT_STATUS.md の冒頭の最新記録を読み、対象のシーン名・クラス名・機能名で関連履歴を検索する。古い記録は当時の状態として扱い、現在のコード・シーン・参照で確認する。パスはUnityプロジェクトルート基準。
 - サブフォルダのAGENTS.mdは、プロジェクトルートから開始した会話で自動読込される保証がない。新しい会話の最初に「Assets/YasudaHaruto/AGENTS.md と PROJECT_STATUS.md を最初に読み、ルールに従って作業してください」と伝える。
 - 管理ファイルはこのフォルダに配置する。プロジェクトルートには作成しない。
 - `git status --short --branch`、`git fetch`、追跡先とのコミット差分・ファイル差分を可能な範囲で実行する。失敗時は理由と未確認範囲を報告する。
@@ -9,9 +9,9 @@
 
 ## プロジェクト概要
 - チーム共有のUnityゲームプロジェクト「MS GOD TIER GAME」。担当領域は本の操作、ルーン入力・判定、ページ管理、魔法通信の連携。
-- ユーザー報告では新しい本モデルへの統合が完了し、ルーン入力・ページめくり・魔法通信は動作確認済み。
+- 上画面の候補は Assets/YasudaHaruto/Scenes/YasudaGameScene.unity と Assets/Main/Main_Game_Scene_Happyou.unity。Assets/YasudaHaruto/Scripts/Showcase/RideSceneFlow.cs の Game と Happyou は別シーン。依頼の対象と実際の起動経路を確認する。
 - Unity 6000.3.23f1 / C#。URP 17.3.0、Input System 1.20.0、Unity Transport 2.7.4。正確な構成はProjectSettings/ProjectVersion.txt、Packages/manifest.json、packages-lock.jsonを参照する。
-- 新構成はBookGameBootstrap / BookGameController / BookGameDragInputからhatakeの本表示へ連携する。旧BookModel系も残っている。
+- 本は Assets/YasudaHaruto/Scenes/BookScene.unity と Assets/YasudaHaruto/Scripts/Book/Validation の BookGameBootstrap、BookGameController、BookGameDragInput から追う。
 - 他プロジェクトの同名担当フォルダの仕様・担当・ルールを本プロジェクトへ流用しない。ゲーム全体の詳細仕様・完成条件は未確認。
 
 ## 変更権限
@@ -24,9 +24,9 @@
 - 2026-10-21、ユーザーは「命名規則が元のコードと一致してれば反映して大丈夫」と承認。命名確認・調整後、提示済みの候補構成をAssets/YasudaHaruto/Scenes/BookScene.unityへ反映してよい。Scene名・GUIDと接続処理は維持する。hatake原本変更・既存ファイル削除は引き続き未許可。
 
 ## 実装方針
-- 旧Book整理の最新状態：Hamada側BookSceneの削除を確認し、2026-10-21に旧グローバルBook構成16スクリプト、候補Scene、移行補助を削除済み。BookSceneと検証Prefabの非アクティブな旧コンポーネントも除去した。以下のHamada側参照に関する過去記録は当時の状態。現行はValidation配下の専用版を使用する。
-- 着弾ルーンはユーザー確定で「魔法ごとに固定の画像1枚」。MagicDataを着弾画像の唯一の設定場所とし、RuneData・PageData・弾Prefabへ同じ用途の画像設定を追加しない。2026-10-28にImpactRuneTextureを追加済み。画像の割り当て・着弾表示への接続は未実施。本の表示用画像は既存BookPageDataで管理する。
-- 2026-10-21、ユーザー承認により未使用のDebugPageInteraction.cs、TransportClientTest.cs、TransportServerTest.csと各.metaを削除。旧Book系も新構成への切り替え完了を条件に削除可能との方針。ただしHamada側Sceneは旧BookTestBootstrapがアクティブなため、現時点では参照中の旧構成を保持する。
+- 複数の調整では対象ごとの完了条件と共通の依存先を押さえる。見た目やタイミングは対象シーンの該当区間を通常速度で再生し、変更前後を同じ視点で比較する。検証用Unityは無音にする。
+- 着弾ルーンは魔法ごとに固定画像1枚。画像と色は MagicData の ImpactRuneTexture / ImpactRuneColor で管理し、RuneData・PageData・弾Prefabに設定を重複させない。本の表示用画像は BookPageData で管理する。
+- 旧Bookの移行経緯は PROJECT_STATUS.md の2026-10-21の記録を参照。参照中の旧構成は維持する。
 - 既存の命名・責務分離・コーディング形式を維持する。既存C#は主にm_フィールド形式。文字コードは変更前に確認し、一括変換しない。
 - 担当側のクラス・メソッド・プロパティはPascalCase、インスタンスフィールドはm_、staticフィールドはs_。担当側のenum型・要素は既存のPAGE_TYPE等に合わせてUPPER_SNAKE_CASEとする。複製元hatakeの公開型名はそのまま利用する。
 - 本表示、ページの状態、ルーン判定、通信の責務と参照関係を確認してから変更する。

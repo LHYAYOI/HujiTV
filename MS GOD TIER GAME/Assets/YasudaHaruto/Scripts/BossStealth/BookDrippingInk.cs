@@ -67,10 +67,10 @@ namespace YasudaHaruto
 
                 // 通常の4段階目と同じ8枚を、同じ順番・見開き座標で重ねる。
                 var art = Resources.Load<ObstacleData>("BookObstacles/Rub");
-                for (int slot = 0; slot < PageObstacleState.SLOT_COUNT; slot++)
+                for (int slot = 0; slot < ObstacleData.SLOT_COUNT; slot++)
                     AddPatch(art, slot, 0);
                 for (int part = 1; part <= art.ExtraPartCount; part++)
-                    AddPatch(art, PageObstacleState.SLOT_COUNT - 1, part);
+                    AddPatch(art, ObstacleData.SLOT_COUNT - 1, part);
             }
             ink.SetFloat("_WaxAmount", tint.HasValue ? 1f : 0f);
             if (tint.HasValue) ink.SetColor("_WaxTint", tint.Value);
