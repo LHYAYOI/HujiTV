@@ -225,7 +225,7 @@ namespace YasudaHaruto.BookValidation.Editor
             string label = spell.CastType == MAGIC_CAST_TYPE.INSTANT ? "発動" : "発射";
             if (!GUI.Button(rect, label)) return;
             // NONE なら PlayerController が照準先の画面位置から軌道を決める。
-            m_player.FireBullet(slot, spell, MAGIC_CAST_DIRECTION.NONE);
+            m_player.FireBullet(slot, spell);
             if (BookNetworkServer.Instance)
                 BookNetworkServer.Instance.SetDebugReticle(slot, false);
             int number = slot == PLAYER_SLOT.PLAYER1 ? 1 : 2;

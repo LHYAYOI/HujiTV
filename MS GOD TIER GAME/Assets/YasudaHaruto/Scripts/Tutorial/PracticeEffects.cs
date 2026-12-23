@@ -80,7 +80,7 @@ namespace YasudaHaruto.Tutorial
             {
                 if (!prefab || prefab.GetMagicData().MagicId != magic) continue;
                 var shot = Instantiate(prefab, muzzle.position, Quaternion.identity);
-                shot.FireBullet(target, direction);
+                shot.FireBullet(target);
                 var flash = shot.GetKiranEffect();
                 if (flash) Instantiate(flash, muzzle.position, Quaternion.identity);
                 if (hit)
