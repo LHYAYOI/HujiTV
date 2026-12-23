@@ -37,7 +37,7 @@ namespace YasudaHaruto.Tutorial
         private void StateChanged()
         {
             var next = (LESSON_STEP)m_client.LessonStep;
-            if ((next != LESSON_STEP.NONE) != (m_lesson != null))
+            if (PracticeLesson.IsPractice((byte)next) || (next != LESSON_STEP.NONE) != (m_lesson != null))
             {
                 m_reload();
                 return;

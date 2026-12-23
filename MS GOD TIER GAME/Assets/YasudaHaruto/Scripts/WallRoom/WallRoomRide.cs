@@ -79,6 +79,7 @@ namespace YasudaHaruto.WallRoom
         private bool m_wallRumbleAudioActiveFlag;
 
         private Mesh m_ceilingCover;
+        private WallRoomLighting m_lighting;
         [SerializeField, Tooltip("壁ルートに光が届く踊り場のスポット。乗車画面に限って抑える。")]
         private Light m_landingSpot;
         private RideNeutralSun m_wallSun;
@@ -110,7 +111,9 @@ namespace YasudaHaruto.WallRoom
 
         private void Start()
         {
-            m_ceilingCover = WallRoomCeiling.Cover(transform);
+            m_lighting = GetComponentInChildren<WallRoomLighting>(true);
+            // 破棄対象にするのはこのクラスが生成した旧シーン用メッシュだけ。
+            if (!m_lighting) m_ceilingCover = WallRoomCeiling.Cover(transform);
             if (RideSceneFlow.UsesObservatory(gameObject.scene))
             {
                 m_wallSun = gameObject.AddComponent<RideNeutralSun>();
@@ -281,6 +284,12 @@ namespace YasudaHaruto.WallRoom
 
         private void IlluminateExit()
         {
+            if (m_lighting)
+            {
+                if (m_lighting.Exit) m_lighting.Exit.gameObject.SetActive(true);
+                return;
+            }
+
             // 開く前の扉の手前に固定し、扉が回っても光源は動かさない。
             var lamp = new GameObject("出口の鍵と扉の照明").AddComponent<Light>();
             lamp.transform.SetParent(m_doorLeaf.parent, false);

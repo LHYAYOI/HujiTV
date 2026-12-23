@@ -125,7 +125,9 @@ namespace YasudaHaruto
                 spline.Add(new BezierKnot((float3)end), TangentMode.AutoSmooth);
             else
             {
-                var station = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
+                var station = upperGate
+                    ? RideSceneFlow.AcquireStation(gameObject.scene, tunnel.transform)
+                    : Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"), tunnel.transform);
                 if (upperGate)
                 {
                     station.UseUpperGate();

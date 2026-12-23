@@ -18,11 +18,14 @@ namespace YasudaHaruto.RollerCoaster
         private bool m_onLandingRoute;
 
         [Header("蜘蛛の部屋への出口")]
+        [SerializeField, Tooltip("踊り場の子に置いた出口。配置済みの場合はシーン上の位置と向きをそのまま使う。")]
+        private SplineContainer m_exitTunnel;
+        [Header("出口が未配置のシーン用")]
         [SerializeField] private SplineContainer m_exitTunnelPrefab;
         [SerializeField] private Vector3 m_exitSocketLocal;
+        [Header("出口の走行設定")]
         [SerializeField, Min(0f)] private float m_rejoinDistance = 44f;
         [SerializeField, Min(.1f)] private float m_exitSpeed = 2.4f;
-        private SplineContainer m_exitTunnel;
         private RollerCoasterExitMouth m_exitMouth;
         private Light m_transferSun;
         private Quaternion m_originalSunRotation;
@@ -94,13 +97,15 @@ namespace YasudaHaruto.RollerCoaster
             if (m_landingRoom != null)
                 transform.SetParent(m_landingRoom, true);
 
-            // 踊り場は分岐選択で移動する。穴と出口線を常に同じ座標系に置く。
-            if (m_exitTunnelPrefab != null && m_landingRoom != null)
+            // 旧シーンだけ、分岐で動く踊り場の下に出口を補う。
+            if (m_exitTunnel == null && m_exitTunnelPrefab != null && m_landingRoom != null)
             {
                 m_exitTunnel = Instantiate(m_exitTunnelPrefab, m_landingRoom, false);
                 m_exitTunnel.transform.localPosition = m_exitSocketLocal;
-                m_exitMouth = m_exitTunnel.GetComponentInChildren<RollerCoasterExitMouth>();
             }
+
+            if (m_exitTunnel != null)
+                m_exitMouth = m_exitTunnel.GetComponentInChildren<RollerCoasterExitMouth>(true);
         }
 
         public void EnterLanding(HitData hit)

@@ -29,6 +29,70 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private BookInventorySettings m_inventorySettings;
         private BookInventory m_inventory;
         private BookInventory m_otherCatalog;
+        // 練習で大全を読んでいる間は、裏側の呪文一覧だけ更新する。
+        // 表示中の本は通常の編集APIに任せ、キャプチャ中なら次のフレームで再試行する。
+        internal bool UnlockPracticePages(PageFactory factory, Tutorial.PracticeLesson lesson, Tutorial.PRACTICE_STEP step)
+        {
+            if (step < Tutorial.PRACTICE_STEP.GUIDE) return true;
+            if (!CanNavigate || BookView.IsBusy) return false;
+            m_otherCatalog ??= new BookInventory(factory, new[] { lesson.Ghost },
+                m_firstFixedPage, m_lastFixedPage, MaxPageCount);
+            if (step < Tutorial.PRACTICE_STEP.WEAKNESS) return true;
+
+            var spells = m_inventory.Contains(lesson.Ball.PageId) ? m_inventory : m_otherCatalog;
+            if (!Ensure(lesson.Smell)) return false;
+            return step < Tutorial.PRACTICE_STEP.DOOR || Ensure(lesson.Open);
+
+            bool Ensure(PageData data)
+            {
+                if (spells.Contains(data.PageId)) return true;
+                if (spells == m_inventory)
+                {
+                    RequestAdd(data, false);
+                    return false;
+                }
+                var current = spells.GetPageAtSpread(m_otherSpread);
+                var next = spells.Add(data, out _);
+                spells.Commit(next);
+                if (current != null) m_otherSpread = next.IndexOf(current) + 1;
+                return true;
+            }
+        }
+
+        /// <summary>練習終了時は既存の表紙を閉じ、通常の見開きが描き終わってから操作を戻す。</summary>
+        internal IEnumerator RestoreCatalogs(PageFactory factory, PageData[] pages, Action<bool> completed)
+        {
+            while (!CanNavigate || !BookView.IsReady || BookView.IsBusy) yield return null;
+            m_editing = true;
+            EndCurrentInteraction();
+            if (!BookView.IsClosed && BookView.CloseBook())
+                while (BookView.IsBusy) yield return null;
+
+            var spells = new BookInventory(factory, Array.FindAll(pages, p => p && p.PageType == PAGE_TYPE.MAGIC),
+                m_firstFixedPage, m_lastFixedPage, MaxPageCount);
+            var guides = new BookInventory(factory, Array.FindAll(pages, p => p && p.PageType == PAGE_TYPE.GUIDE),
+                m_firstFixedPage, m_lastFixedPage, MaxPageCount);
+            m_captureCandidate = spells.Pages;
+            var visuals = spells.BuildVisualPages(spells.Pages);
+            bool? applied = null;
+            while (BookView.IsBusy) yield return null;
+            if (BookView.TryApplyInventory(visuals, 1, false, success => applied = success))
+                while (!applied.HasValue) yield return null;
+
+            m_captureCandidate = null;
+            if (applied == true)
+            {
+                m_inventory = spells;
+                m_otherCatalog = guides;
+                m_otherSpread = 1;
+                m_presentedGuideMask = 0;
+            }
+            else Debug.LogError("通常の本への切り替えに失敗しました。", this);
+            m_editing = false;
+            if (!BookView.IsClosed) ActivateSpread(BookView.CurrentSpread);
+            completed(applied == true);
+        }
+
         private int m_otherSpread = 1;
         internal bool HasOtherCatalog => m_otherCatalog != null;
         internal bool CanSwitchCatalog => HasOtherCatalog && !m_turningToTab && CanSelectTab && !BookView.IsClosed;

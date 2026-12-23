@@ -27,6 +27,14 @@ namespace YasudaHaruto
         private bool m_atTitle;
         public bool IsAtTitle => m_atTitle;
         private TerminalTrack m_platform;
+        public Tutorial.PracticeRoom ActivePractice { get; private set; }
+
+        private void CinemachineCleanup()
+        {
+            CinemachineCore.CameraUpdatedEvent.RemoveListener(HoldStationView);
+            m_titleCamera = null;
+            m_heldView = null;
+        }
         private Pose? m_arrivalPose;
         private CartController m_cart;
         private SplineContainer m_bedroom;
@@ -36,22 +44,45 @@ namespace YasudaHaruto
         private GUIStyle m_button;
         private Font m_font;
 
+        // 同一シーンでは、出発後に休止した駅をそのまま帰還線の終点に移す。
+        // 配置参照を持たない旧シーンでは、従来どおり必要時に生成する。
+        internal static TerminalTrack AcquireStation(UnityEngine.SceneManagement.Scene scene, Transform parent = null)
+        {
+            var entry = Checkpoints(scene);
+            if (entry && entry.Station)
+            {
+                var station = entry.Station;
+                if (parent) station.transform.SetParent(parent, true);
+                station.gameObject.SetActive(true);
+                return station;
+            }
+
+            string asset = UsesObservatory(scene) ? "ObservatoryPlatform" : "TerminalPlatform";
+            return Instantiate(Resources.Load<TerminalTrack>(asset), parent);
+        }
+
         // StageSpline の初期化後、寝室の起床判定より先にホームへ停める。
         public void Park(CartController cart, SplineContainer bedroom, BedroomWakeUpEntry wakeUp)
         {
             m_cart = cart;
             m_bedroom = bedroom;
             m_wakeUp = wakeUp;
-            if (!m_atTitle) BookNetworkServer.Instance?.OpenBookAtTitle();
+            var server = BookNetworkServer.Instance;
+            if (!m_atTitle) server?.OpenBookAtTitle();
+            if (server && Checkpoints(cart.gameObject.scene).Practice)
+                server.SetLessonState((byte)Tutorial.PRACTICE_STEP.READY, 0);
             if (AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlayBGMCrossFade(TITLE_BGM_ID, TITLE_BGM_FADE_IN_SECONDS);
             }
             // 帰着直後だけは駅の位置と向きを引き継ぎ、平行光と光芒の向きを変えない。
-            var pose = m_arrivalPose ?? new Pose(Vector3.down * 400f, Quaternion.identity);
+            var scene = cart.gameObject.scene;
+            m_platform = AcquireStation(scene);
+            if (m_arrivalPose.HasValue)
+                m_platform.transform.SetPositionAndRotation(m_arrivalPose.Value.position, m_arrivalPose.Value.rotation);
+            else if (!Checkpoints(scene).Station)
+                m_platform.transform.SetPositionAndRotation(Vector3.down * 400f, Quaternion.identity);
             m_arrivalPose = null;
-            m_platform = Instantiate(Resources.Load<TerminalTrack>("TerminalPlatform"),
-                pose.position, pose.rotation);
             m_platform.UseUpperGate();
             // 初期カメラが廊下の判定に入る前に、ホームで使われる最終照明を適用する。
             // 再読込時に紫色の初期照明から4秒かけて変化するのを防ぐ。
@@ -78,6 +109,27 @@ namespace YasudaHaruto
             CameraManager.Instance?.SwitchCamera("FPSCamera");
             ResetCameraHistory();
             m_atTitle = true;
+            CinemachineCore.CameraUpdatedEvent.RemoveListener(HoldStationView);
+            m_titleCamera = m_platform.IsObservatory ? camera : null;
+            m_heldView = null;
+            if (m_titleCamera) CinemachineCore.CameraUpdatedEvent.AddListener(HoldStationView);
+        }
+
+        private Camera m_titleCamera;
+        private Pose? m_heldView;
+
+        // 停車中の上下動や微振動を背景に伝えない。UI カメラと車体の動きはそのまま。
+        private void HoldStationView(CinemachineBrain brain)
+        {
+            if (!m_atTitle || !m_titleCamera || brain.OutputCamera != m_titleCamera || !m_platform) return;
+            if (!m_heldView.HasValue)
+            {
+                // 浮遊周期のどこで開始しても、目線の高さは同じ位置にそろえる。
+                var eye = brain.State.GetFinalPosition() - m_cart.transform.position;
+                m_heldView = new Pose(m_platform.Berth + Vector3.up * .105f + eye, brain.State.GetFinalOrientation());
+            }
+            var pose = m_heldView.Value;
+            m_titleCamera.transform.SetPositionAndRotation(pose.position, pose.rotation);
         }
 
         private static void ResetCameraHistory()
@@ -89,6 +141,14 @@ namespace YasudaHaruto
         private void Update()
         {
             if (HandleDigestInput() || !m_atTitle) return;
+#if UNITY_EDITOR
+            if (m_startPractice && !m_loading)
+            {
+                m_startPractice = false;
+                Depart();
+                return;
+            }
+#endif
             if (m_platform && m_cart)
                 m_cart.transform.position = m_platform.Berth + m_platform.HoverOffset;
             m_logoAlpha = Mathf.MoveTowards(m_logoAlpha, 1, Mathf.Min(Time.unscaledDeltaTime, .05f) / .85f);
@@ -166,16 +226,35 @@ namespace YasudaHaruto
             m_loading = true;
             m_atTitle = false;
             var camera = Camera.main;
+            CinemachineCore.CameraUpdatedEvent.RemoveListener(HoldStationView);
+            var held = m_heldView;
+            m_heldView = null;
+            m_titleCamera = null;
             float departureTime = Time.time;
             float weight = 0f;
             void Sway(CinemachineBrain brain)
             {
                 if (brain.OutputCamera != camera) return;
+                // 本編の照準は Camera.main を向く。合成用カメラと同じ位置に合わせておく。
+                if (ActivePractice && ActivePractice.View)
+                {
+                    var eye = ActivePractice.View.transform;
+                    camera.transform.SetPositionAndRotation(eye.position, eye.rotation);
+                    return;
+                }
                 float phase = (Time.time - departureTime) * 9f;
                 var rotation = brain.State.GetFinalOrientation();
                 float lift = .017f * Mathf.Sin(phase) * weight;
-                camera.transform.SetPositionAndRotation(brain.State.GetFinalPosition() + rotation * Vector3.up * lift,
-                    rotation * Quaternion.Euler(.38f * Mathf.Cos(phase) * weight, 0, .22f * Mathf.Sin(phase * .53f) * weight));
+                var position = brain.State.GetFinalPosition() + rotation * Vector3.up * lift;
+                rotation *= Quaternion.Euler(.38f * Mathf.Cos(phase) * weight, 0, .22f * Mathf.Sin(phase * .53f) * weight);
+                if (held.HasValue)
+                {
+                    // 出発の加速中に、固定していた目線から通常の乗車カメラへ戻す。
+                    float blend = Mathf.SmoothStep(0f, 1f, (Time.time - departureTime) / .6f);
+                    position = Vector3.Lerp(held.Value.position, position, blend);
+                    rotation = Quaternion.Slerp(held.Value.rotation, rotation, blend);
+                }
+                camera.transform.SetPositionAndRotation(position, rotation);
             }
             CinemachineCore.CameraUpdatedEvent.AddListener(Sway);
             try
@@ -186,6 +265,16 @@ namespace YasudaHaruto
             {
                 CinemachineCore.CameraUpdatedEvent.RemoveListener(Sway);
             }
+#if UNITY_EDITOR
+            if (m_afterPractice.HasValue)
+            {
+                var next = m_afterPractice.Value;
+                m_afterPractice = null;
+                m_loading = false;
+                Go(next);
+                yield break;
+            }
+#endif
             m_cart.SetSpeed(1f);
             m_cart.enabled = true;
             BookNetworkServer.Instance?.BeginGame();
@@ -282,7 +371,25 @@ namespace YasudaHaruto
 
                 camera.clearFlags = m_clearFlags;
                 camera.backgroundColor = m_background;
-                Destroy(m_platform.gameObject);
+                if (m_platform.IsObservatory) m_platform.gameObject.SetActive(false);
+                else Destroy(m_platform.gameObject);
+                m_platform = null;
+                // 駅を抜けた黒背景と乗車用の合成カメラをそのまま使う。未配置のシーンは従来どおり。
+                var practice = Checkpoints(m_cart.gameObject.scene).Practice;
+                var server = BookNetworkServer.Instance;
+                if (practice && server)
+                {
+                    ActivePractice = practice;
+                    int mask = 3;
+#if UNITY_EDITOR
+                    mask = PracticePlayers;
+#endif
+                    yield return practice.Run(server, m_cart.transform, capture, mask);
+                    ActivePractice = null;
+#if UNITY_EDITOR
+                    if (m_afterPractice.HasValue) yield break;
+#endif
+                }
                 m_cart.SetSpline(m_bedroom, 0, false, true);
                 ResetCameraHistory();
                 // 見回しを使わない場合は、明転中に通常走行の初速まで加速する。
@@ -403,6 +510,7 @@ namespace YasudaHaruto
 
         private void OnDestroy()
         {
+            CinemachineCore.CameraUpdatedEvent.RemoveListener(HoldStationView);
             ReleaseView();
             if (m_font) Destroy(m_font);
         }

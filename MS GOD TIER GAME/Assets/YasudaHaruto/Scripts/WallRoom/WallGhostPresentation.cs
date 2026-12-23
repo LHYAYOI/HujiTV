@@ -239,14 +239,15 @@ namespace YasudaHaruto.WallRoom
 
         public void RevealCorner()
         {
-            if (m_cornerLightIntensity > 0f) StartCoroutine(ShineFromCorner());
+            var lighting = GetComponentInChildren<WallRoomLighting>(true);
+            if (lighting && !lighting.Corner) return;
+            float peak = lighting ? lighting.Corner.intensity : m_cornerLightIntensity;
+            if (peak > 0f) StartCoroutine(ShineFromCorner(lighting, peak));
         }
 
-        private System.Collections.IEnumerator ShineFromCorner()
+        // 事前配置のないシーンでのみ、従来の位置に照明一式を組み立てる。
+        private Light CreateCornerLight(Vector3 corner, Vector3 right)
         {
-            // 壁の正面はワゴン側。退避先を基準に、乗客から見て右の通路から床を斜めに照らす。
-            Vector3 corner = m_star.position + m_wall.forward * 2.8f;
-            Vector3 right = -m_wall.right;
             var lamp = new GameObject("曲がり角からの光").AddComponent<Light>();
             lamp.transform.SetParent(transform, false);
             // 右通路から交差部の床まで光の中心を届かせる。
@@ -262,8 +263,6 @@ namespace YasudaHaruto.WallRoom
             shaft.m_blockByWallsFlag = true;
             shaft.m_edgeSoftness = .9f;
 
-            // 停車中から明るくし、カーブを曲がったら視界に光源が残らないよう消す。
-            var camera = Camera.main;
             // 遠景の霧でも右の開口が読めるよう、壁の手前に奥行き判定付きの光を一枚だけ置く。
             var shader = Resources.Load<Shader>("WallCornerLight");
             if (shader)
@@ -280,10 +279,24 @@ namespace YasudaHaruto.WallRoom
                 spill.GetComponent<Renderer>().sharedMaterial = m_cornerGlow;
                 spill.transform.SetParent(lamp.transform, true);
             }
+            return lamp;
+        }
+
+        private System.Collections.IEnumerator ShineFromCorner(WallRoomLighting lighting, float peak)
+        {
+            // フェードの判定は従来の曲がり角を基準にし、ライトの位置調整と切り離す。
+            Vector3 corner = m_star.position + m_wall.forward * 2.8f;
+            Vector3 right = -m_wall.right;
+            var lamp = lighting ? lighting.Corner : CreateCornerLight(corner, right);
+            var shaft = lamp.GetComponent<LightShaftLab.LightShaftEmitter>();
+            var spill = lamp.GetComponentInChildren<MeshRenderer>(true);
+            var glow = new MaterialPropertyBlock();
+            var camera = Camera.main;
             bool timed = RideSceneFlow.UsesObservatory(gameObject.scene);
             float elapsed = 0f;
             float weight = 0f;
-            shaft.m_scattering = 0f;
+            lamp.intensity = 0f;
+            lamp.gameObject.SetActive(true);
             while (camera)
             {
                 bool leaving = Vector3.Dot(camera.transform.position - corner, right) >= 1.5f;
@@ -293,16 +306,28 @@ namespace YasudaHaruto.WallRoom
                 float brightness = Mathf.SmoothStep(0f, 1f, weight);
                 float distance = Vector3.Dot(camera.transform.position - corner, m_wall.forward);
                 // 床の照明、霧の散乱、遠景用の光を同じカーブで出し入れする。
-                shaft.m_scattering = brightness * Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
-                lamp.intensity = m_cornerLightIntensity * brightness;
-                if (m_cornerGlow) m_cornerGlow.SetFloat("_Strength", brightness * Mathf.SmoothStep(0f, 1.8f,
-                    Mathf.InverseLerp(4f, 20f, distance)));
+                if (shaft) shaft.m_scattering = brightness * Mathf.SmoothStep(.008f, .2f, Mathf.InverseLerp(2f, 10f, distance));
+                lamp.intensity = peak * brightness;
+                if (spill)
+                {
+                    glow.SetFloat("_Strength", brightness * Mathf.SmoothStep(0f, 1.8f,
+                        Mathf.InverseLerp(4f, 20f, distance)));
+                    spill.SetPropertyBlock(glow);
+                }
                 if (leaving && weight <= 0f) break;
                 elapsed += Time.deltaTime;
                 yield return null;
             }
-            Destroy(lamp.gameObject);
-            if (m_cornerGlow) Destroy(m_cornerGlow);
+            if (lighting)
+            {
+                lamp.gameObject.SetActive(false);
+                lamp.intensity = peak;
+            }
+            else
+            {
+                Destroy(lamp.gameObject);
+                if (m_cornerGlow) Destroy(m_cornerGlow);
+            }
         }
 
         private void ShowStepDust()
