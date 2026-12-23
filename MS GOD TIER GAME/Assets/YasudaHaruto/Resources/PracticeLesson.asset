@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5d401086fa0e1947b7db1aec0a920cb, type: 3}
+  m_Name: PracticeLesson
+  m_EditorClassIdentifier: Assembly-CSharp::YasudaHaruto.Tutorial.PracticeLesson
+  Ball: {fileID: 11400000, guid: bc1d710beea17de4b8f658d3e4d39fa1, type: 2}
+  Ghost: {fileID: 11400000, guid: 2d8e5ed72153e764aa10394559ef62d3, type: 2}
+  Smell: {fileID: 11400000, guid: 992c0a84a267b6145ac444db66fc687e, type: 2}
+  Open: {fileID: 11400000, guid: 027087e6411f8ce4d8264ba15e946d3d, type: 2}
+  Welcome: "\u3088\u3046\u3053\u305D\uFF01\u3000\u3075\u305F\u308A\u3067\u9B54\u6CD5\u3092\u7DF4\u7FD2\u3057\u3088\u3046"
+  First: "\u30DC\u30FC\u30EB\u306E\u30EB\u30FC\u30F3\u3092\u306A\u305E\u3063\u3066\u3001\u81EA\u5206\u306E\u7684\u306B\u5F53\u3066\u3088\u3046\uFF01"
+  Again: "\u9752\u3044\u304A\u5316\u3051\u3060\uFF01\u3000\u3082\u3046\u4E00\u5EA6\u30DC\u30FC\u30EB\u3092\u5F53\u3066\u3066\u307F\u3088\u3046"
+  Hint: "\u52B9\u304B\u306A\u3044\u307F\u305F\u3044\u2026\u3000\u5DE6\u4E0A\u306E\u681E\u304B\u3089\u30AA\u30D0\u30B1\u5927\u5168\u3092\u958B\u3053\u3046"
+  Solve: "\u30B8\u30E5\u30E2\u30F3\u5927\u5168\u306B\u623B\u3063\u3066\u3001\u9752\u3044\u304A\u5316\u3051\u306E\u82E6\u624B\u306A\u9B54\u6CD5\u3092\u5F53\u3066\u3088\u3046"
+  Door: "\u6700\u5F8C\u306F\u300C\u958B\u3051\u308B\u300D\u3092\u771F\u3093\u4E2D\u306E\u6249\u306B\u5F53\u3066\u3088\u3046\uFF01"
+  Exit: "\u304A\u307F\u3054\u3068\uFF01\u3000\u3044\u3063\u3066\u3089\u3063\u3057\u3083\u3044\uFF01"
+  IntroSeconds: 2.8
+  ReadSeconds: 3
+  FlightSeconds: 0.45

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace YasudaHaruto.WallRoom
 {
-    /// <summary>壁のくぼみ専用。既存の浮遊燭台は取付位置・材質・炎の参照元として残す。</summary>
+    /// <summary>部屋内の燭台を走行順に点火し、最後の炎が立ち上がるまで待つ。</summary>
     internal sealed class WallCandleSequence
     {
         // candle_wall_mdl の芯の先端。FBX の cm を Unity の m に換算したローカル位置。
@@ -19,6 +19,30 @@ namespace YasudaHaruto.WallRoom
         private int m_lit;
 
         public WallCandleSequence(Transform room)
+        {
+            // 部屋は分岐選択まで非アクティブ。配置済みの燭台は位置・向きに触れない。
+            var candles = room.GetComponentsInChildren<WallCandle>(true);
+            if (candles.Length == 0)
+            {
+                CreateLegacyCandles(room);
+                return;
+            }
+
+            foreach (var candle in candles)
+            {
+                if (!candle.isActiveAndEnabled) continue;
+                if (!candle.Flames)
+                {
+                    Debug.LogWarning("壁の燭台に点火対象が設定されていません。", candle);
+                    continue;
+                }
+                candle.Flames.gameObject.SetActive(false);
+                m_flames.Add(candle.Flames);
+            }
+        }
+
+        // 従来の浮遊燭台を配置している他シーンだけ、旧方式で壁付け燭台に差し替える。
+        private void CreateLegacyCandles(Transform room)
         {
             // この枝の中だけを検索し、寝室・廊下にある同じ浮遊燭台には触れない。
             GameObject fixture = null;

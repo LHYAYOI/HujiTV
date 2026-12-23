@@ -6,7 +6,12 @@ namespace YasudaHaruto
     {
         [SerializeField, Min(1f)] private float m_stopDistance = 4f;
         [SerializeField, Min(0.1f)] private float m_departureSeconds = 0.55f;
-        [Tooltip("扉の中心から上にずらす注視点の高さ。0なら進入時の視点を維持する。")]
+        [Header("寝室出口の目印")]
+        [Tooltip("停車中に見る位置。照準・衝突判定は扉の中央のまま。")]
+        [SerializeField] private Transform m_focus;
+        [Tooltip("扉が開いた時の床霧と煙の発生位置。流れる向きは扉側で決定する。")]
+        [SerializeField] private Transform m_fogOrigin;
+        [Tooltip("注視点の指定がない場合の扉中央からの高さ。0なら進入時の視点を維持する。")]
         [SerializeField, Min(0f)] private float m_lookHeight;
         [SerializeField] private DoorAutoOpen m_door;
         [SerializeField] private SplineController2 m_hallway;
@@ -47,7 +52,7 @@ namespace YasudaHaruto
                     offset.sqrMagnitude <= m_stopDistance * m_stopDistance)
                 {
                     m_door.enabled = true;
-                    m_door.Open();
+                    OpenDoor();
                     gameObject.SetActive(false);
                     return;
                 }
@@ -67,16 +72,31 @@ namespace YasudaHaruto
                 m_target.SetTargetable(true);
                 // 照準と当たり判定は扉の中央に残し、停車中の注視点だけを上げる。
                 var cameras = CameraManager.Instance;
-                if (m_lookHeight > 0f && cameras)
+                if (cameras && (m_focus || m_lookHeight > 0f))
                 {
-                    var focus = new GameObject("Bedroom door focus");
-                    focus.transform.SetParent(transform, false);
-                    focus.transform.position = transform.position + Vector3.up * m_lookHeight;
+                    if (!m_focus)
+                    {
+                        m_focus = new GameObject("Bedroom door focus").transform;
+                        m_focus.SetParent(transform, false);
+                        m_focus.position = transform.position + Vector3.up * m_lookHeight;
+                    }
+
                     cameras.SwitchCamera("BattleCamera");
-                    cameras.RegisterLookTarget(focus);
+                    cameras.RegisterLookTarget(m_focus.gameObject);
                     cameras.SetLookTarget(.65f);
                 }
             }
+        }
+
+        private void OpenDoor()
+        {
+            // DoorAutoOpen は Open 内で開く方向に合わせて霧を置き直す。
+            // その直後に共通の親を移し、床霧と煙の相対位置・向きはそのまま保つ。
+            m_door.Open();
+            if (!m_fogOrigin) return;
+
+            var smoke = m_door.GetComponentInChildren<LightShaftLab.DoorSmoke>(true);
+            if (smoke) smoke.transform.position = m_fogOrigin.position;
         }
 
         public void OnSpellHit(HitData hit)
@@ -93,7 +113,7 @@ namespace YasudaHaruto
                 impact.SetHitObject(gameObject);
                 bullet.HitProcess(impact);
             }
-            m_door.Open();
+            OpenDoor();
             // このゲートは直後に無効になるため、扉側で開度に同期する。
             if (m_glowMaterial) m_door.StartCoroutine(GlowOnOpen());
             if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_doorCreakSeId))

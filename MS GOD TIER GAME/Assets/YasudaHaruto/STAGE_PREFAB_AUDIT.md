@@ -1,0 +1,68 @@
+# YasudaGameScene のステージ配置とPrefab化候補
+
+2026-12-21 調査。対象は [YasudaGameScene](Scenes/YasudaGameScene.unity)。コースター出口、壁の部屋の燭台・天井裏板・照明、廊下の稲光、寝室出口の注視点と霧、壁のロウの目印は事前配置済み。パスは Assets/YasudaHaruto 基準。末尾の調査件数は移行前の記録。
+
+## どこから手を付けるか
+
+|順|対象|今の配置と再生時の動作|編集できるようにする方法|
+|---|---|---|---|
+|済|蜘蛛の部屋側のコースター出口|[Spider Room Exit 40](Data/YasudaTracks/Spider%20Room%20Exit%2040.prefab) を踊り場の子に配置。口・天井・レールなど計41オブジェクトを含む|Sceneビューで出口のルートを移動する。下記の合流地点も確認する|
+|済|壁の部屋の燭台|[WallCandle](Data/WallRoom/WallCandle.prefab) を22か所に配置。各台に炎3つと中央のライト1つ|Hierarchy で `t:WallCandle` を検索し、各台の Transform を調整する|
+|済|壁の部屋の天井、出口と曲がり角の光|[WallRoomLighting](Data/WallRoom/WallRoomLighting.prefab) を Straight hallway の子に配置|板4枚とライト2灯を個別に調整できる。点灯と減光は進行に連動|
+|済|廊下の雷|[HallWindowFlash](Prefabs/HallWindowFlash.prefab) を Hallway の子に配置|親で窓の位置・方向と絵の主光、子の Left Wall Fill で左壁の補助光を調整|
+|済|寝室出口|BedRoom の子に Bedroom Door Anchors を配置|Camera Focus は停車中の注視点、Fog Origin は開扉時の床霧と煙の開始位置。各子の Position を調整する|
+|済|壁のロウの発生点|壁10区間の子に左右各22本の目印を配置|Hierarchy で `Wax Origin` を検索し、各目印の Position を調整する|
+
+## 先に知っておきたい位置の上書き
+
+- **分岐の接続位置**　`StageSpline/SP_03_Branch_Main/Bunki` の [WallRoomBranch](Scripts/WallRoom/WallRoomBranch.cs) が選択時に `StageSpline/Room4_Odoriba` のワールド座標を上書きする。接続全体の調整は各ルートの `m_position`、室内の家具の調整は各部屋の子のローカル座標で行う。表示対象は `m_objects` も確認する。親の外にある参照先は一緒には動かない。
+
+|選択|用途|現在の親の移動先 XYZ|
+|---|---|---|
+|第1|カギの小部屋側|2.19, 1.05, -90.05|
+|第2|壁の部屋|-2.40, 1.05, -90.05|
+|第3|踊り場・蜘蛛・コースター側|-7.82, 1.05, -90.05|
+
+- **扉から見える景色**　`View through Target1～3` は扉付近のメッシュを寄せて見せるための一時表示。分岐確認時の子は順に7、10、3個。編集対象は元の部屋。分岐の配置作業が多い場合は、選択したルートの座標と表示状態を一時的に再現して復元するEditorプレビューが有用。プレビューの複製は保存しない。
+- **レール上のイベント**　[AraiのGimmickSpline](../Arai/Script/Gimmick/GimmickSpline.cs) が付いた物は親のスプラインと `m_gimmickPoint` から位置を再計算する。イベント発動場所はこの距離、装飾のずれは子のTransformで調整する。レールの表示切替だけを行う RideRailReveal もある。
+- **ターミナル**　[ObservatoryPlatform](Resources/ObservatoryPlatform.prefab) は配置済み。帰還時は既存のホームが `BattleManager/帰還トンネル` の下に移る。家具はホーム内で動かし、ホームの初期ワールド座標を帰着位置の指定に使わない。
+
+## 区間別の移行時の注意
+
+### コースターと蜘蛛の部屋
+
+[RollerCoasterStageEntry](Scripts/RollerCoaster/RollerCoasterStageEntry.cs) の Awake で既存の `RideAction` が踊り場の子に移る。コース本体は編集時に `RideAction/RollerCoaster Course/SP_07_Coaster_Main` から確認できる。
+
+1. `StageSpline/Room4_Odoriba/Spider Room Exit 40` の Transform で位置と回転を調整する。初期ローカル位置は (45.55, -6.44, -10.8)。シーンに保存する。共有Prefabへの Apply は不要。
+2. RideAction の RollerCoasterStageEntry はシーン上の Exit Tunnel を優先する。未指定なら旧シーン用の生成に戻る。出口を動かすと転送先も追従する。終端の合流先は Path_06_Landing_Main の44m地点に固定されているので、位置と向きを合わせる。合流位置を変更するときは Rejoin Distance も確認する。
+3. 第3分岐で出口が1つだけあること、Keep Outの板の複製と転送、口の開閉、蜘蛛の部屋との床・天井の継ぎ目を確認。第1・第2選択時の表示も確認する。走行用スプラインと破片は引き続き実行時に扱う。
+
+### 壁の部屋
+
+`StageSpline/Room4_Odoriba/WallBranchRoom` は [既存の部屋Prefab](Data/WallRoom/WallBranchRoom.prefab)。Main_Game_Scene_Happyou や他担当のシーンも参照している。最初はYasudaGameSceneのインスタンスに限定し、共有元に一括反映しない。Variant化する場合は分岐、扉、レール、ワゴンへの参照を照合する。
+
+- 燭台は `Straight hallway` 内の各区間にある `Wall Candle NN` を動かす。壁の部屋が非表示なら編集用に一時的に有効化し、保存前に元の非アクティブ状態へ戻す。炎とライトは `Wick flames` の下にある。点灯をプレビューしたらこの子を消灯状態に戻す。
+- [WallCandleSequence](Scripts/WallRoom/WallCandleSequence.cs) は WallCandle コンポーネントを集め、入口・正面・右折後の区間ごとに位置から順番を求める。番号や名前には依存しない。追加は同じ区間の1台を複製する。点火時間は WallGhostEncounter の Ignition Seconds で調整する。配置済み燭台がない旧シーンのみ従来の動的生成を使う。
+- `Straight hallway/WallRoomLighting` は Hierarchy で `t:WallRoomLighting` と検索できる。編集用に部屋を一時表示した場合は保存前に元の状態に戻す。共有の WallBranchRoom への Apply は不要。
+- `Ceiling backing` の子は入口、壁オバケ前、曲がり角、出口の4枚。各 Transform の Position と Scale の X・Z で調整する。初期の高さはローカル Y 5.29。隣の板との隙間に注意。暗い裏板の色は再生時に [WallRoomCeiling](Scripts/WallRoom/WallRoomCeiling.cs) の共通値を適用する。
+- `曲がり角からの光` は Spot Light。Transform、色、範囲、角度、Intensity（最大値、初期135）を調整する。子の `右通路の光` は霧越しに見える明かりの補助面。光源を動かすと一緒に動く。光量と光の筋は [WallGhostPresentation](Scripts/WallRoom/WallGhostPresentation.cs) が時間と距離に応じて変化させる。
+- `出口の鍵と扉の照明` は扉手前の Point Light（初期強度5、範囲4.5）。扉と一緒には回らない。両ライトは編集時に点灯しており、再生時には消灯から始める。曲がり角は壁の退避後、出口灯は [WallRoomRide](Scripts/WallRoom/WallRoomRide.cs) の再発進時に点灯する。
+- [WallWaxRunoff](Scripts/WallRoom/WallWaxRunoff.cs) の目印は「Wax Origin 区間番号 Left/Right Ceiling/Sill 通し番号」。番号は Sections 配列順。Ceiling は天井、Sill は燭台のくぼみ。各区間内のローカル Z で壁に沿って移動、Y で高さ、X で壁からの出具合を調整する。床の高さは固定。
+- 凹凸の形状は元の位置で計測した値を維持するため、枠やくぼみをまたぐ場合は X も確認する。配列の並びは維持し、シーンの目印を移動する。発生点が未指定なら従来の位置を使う。ロウのメッシュは近づいたときだけ生成。敵本体の顔・指は別系統。
+
+### 廊下と寝室
+
+- 位置合わせは Hallway/HallWindowFlash を一時的に有効にして確認し、保存前に無効へ戻す。両灯の Light の Intensity がそれぞれ最大光量。親を回すと子も連動する。絵の左半分と左壁の境目、絵の右外への光漏れを確認する。
+- Bunki の [HallWindowLightning](Scripts/WallRoom/HallWindowLightning.cs) で発光地点と点滅カーブ、雷鳴を設定する。窓桟と左壁の投影は HallPortraitCookie と HallWallCookie。旧シーン用の座標・光量は両灯の参照が揃っていれば使わない。
+- 寝室の `Bedroom entry bookshelf` と時計は配置済み。[BedroomDoorSpellGate](Scripts/Network/BedroomDoorSpellGate.cs) が寝室出口の目印を参照。Camera Focus を動かしても照準と停止位置は変わらない。Fog Origin は扉が開き始める瞬間の位置。以降は扉に追従し、向きと生成は [DoorAutoOpen](../hatake/script/DoorAutoOpen.cs) に任せる。参照がないシーンでは従来の自動計算を使う。額縁の移動、ベッドの上下、オーラと会話はタイミングを維持する。
+
+### ターミナル・帰還・らせん階段
+
+- [TerminalTrack.Observatory](Scripts/Showcase/TerminalTrack.Observatory.cs) は出発用の固定レールと帰着口を切り替え、専用照明と帰還時の線路を用意する。帰還トンネルと線路は壁の出口に合わせるため、経路計算を維持する。専用照明を保存する場合はタイトルと帰還でのVolumeの重み、太陽、星空の切替を維持する。
+- 階段の元モデル `rasenkaidan` と `SP_08_Spiral_Descent` は配置済み。[SpiralStairRoute](Scripts/BossStealth/SpiralStairRoute.cs) が設定距離に合わせて中間部と継ぎ目を増やし、下端と経路を合わせる。編集対象は繰り返す1区間と接続位置に絞る。
+
+## 調査範囲
+
+シーンファイルのハッシュが一致する検証コピーで、無音の画面ありPlay Modeを使用。非アクティブを含む対象シーン内のGameObject数は編集時1,994、タイトル2,055、分岐2,077、第2選択後2,294、リザルト確認時2,059。別シーンとDontDestroyOnLoadは集計外。ローカルの `Logs/StageLayoutAudit` に各時点のTSVを保存。
+
+チャプター移動とルート指定による抜き取り調査。寝室から全区間の連続走行、雷の発光中、コースター転送中、階段延長中の挙動は今回コードと保存データで確認。検証コピーの起動時にUnity Editorの検索インデックスで例外が2件出たが、5時点の一覧は取得できた。個数は負荷測定値ではない。Prefab化後の速度評価は同じ区間のProfilerで生成時間、GC Alloc、描画負荷を比較する。

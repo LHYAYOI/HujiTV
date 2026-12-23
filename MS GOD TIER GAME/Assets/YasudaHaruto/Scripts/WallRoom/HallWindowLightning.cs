@@ -7,12 +7,18 @@ namespace YasudaHaruto.WallRoom
     {
         [SerializeField] private CartController m_cart;
         [SerializeField] private SplineController2 m_hall;
+        [Header("事前配置した窓の稲光（各 Light の Intensity が最大光量）")]
+        [SerializeField] private Light m_flash;
+        [SerializeField] private Light m_fill;
+        [SerializeField] private float m_passDistance;
+
+        [Header("未配置の旧シーン用（位置・照射先・光量）")]
         [SerializeField] private Vector3 m_window;
         [SerializeField] private Vector3 m_portrait;
-        [SerializeField] private float m_passDistance;
         [SerializeField, Min(0f)] private float m_intensity = 235f;
         [Tooltip("同じ窓から画面左の壁・床に広がる稲光。絵への投影は別のライトで維持。")]
         [SerializeField, Min(0f)] private float m_leftFill = 125f;
+        [Header("点滅")]
         [Tooltip("横軸は発光からの秒数、縦軸は額縁と左壁に共通の明るさの倍率。最後のキーで消灯。")]
         [SerializeField] private AnimationCurve m_flashPulse = new AnimationCurve(
             // 短い予光の後に暗い間を挟み、二度目だけ長く余韻を残す。
@@ -27,8 +33,8 @@ namespace YasudaHaruto.WallRoom
         [SerializeField] private string m_thunderSeId = "Thunder_SE";
         [SerializeField, Min(0f)] private float m_thunderSeDelay = 0f;
 
-        private Light m_fill;
-        private Light m_flash;
+        private float m_flashPeak;
+        private float m_fillPeak;
         private Texture2D m_cookie;
         private Texture2D m_fillCookie;
         private const float FillGain = 4f;
@@ -38,12 +44,31 @@ namespace YasudaHaruto.WallRoom
         private const float PortraitRange = 11.85f;
         private const float CookieGain = 8f;
 
+        private void Awake()
+        {
+            // 予熱で光量を書き換える前に、シーン上の調整値を一度だけ保持する。
+            if (m_flash && m_fill)
+            {
+                m_flashPeak = m_flash.intensity;
+                m_fillPeak = m_fill.intensity;
+                m_flash.gameObject.SetActive(false);
+                return;
+            }
+
+            // 片側だけ参照が切れた場合にも、配置済みの光が残らないようにする。
+            if (m_flash) m_flash.gameObject.SetActive(false);
+            if (m_fill) m_fill.gameObject.SetActive(false);
+            m_flash = m_fill = null;
+            m_flashPeak = CookieGain * m_intensity;
+            m_fillPeak = FillGain * m_leftFill;
+        }
+
         private void Update()
         {
             if (m_cart.CurrentSpline != m_hall.Spline)
             {
                 m_armed = false;
-                if (m_flash) m_flash.gameObject.SetActive(false);
+                if (m_flash && m_flash.gameObject.activeSelf) m_flash.gameObject.SetActive(false);
                 return;
             }
 
@@ -67,7 +92,7 @@ namespace YasudaHaruto.WallRoom
                 m_elapsed = 0f;
                 if (AudioManager.Instance != null && !string.IsNullOrEmpty(m_thunderSeId))
                 {
-                    AudioManager.Instance.PlaySE(m_thunderSeId, m_window, m_thunderSeDelay);
+                    AudioManager.Instance.PlaySE(m_thunderSeId, m_flash.transform.position, m_thunderSeDelay);
                 }
             }
 
@@ -79,8 +104,8 @@ namespace YasudaHaruto.WallRoom
             }
 
             float pulse = Mathf.Clamp01(m_flashPulse.Evaluate(m_elapsed));
-            m_flash.intensity = CookieGain * m_intensity * pulse;
-            m_fill.intensity = FillGain * m_leftFill * pulse;
+            m_flash.intensity = m_flashPeak * pulse;
+            m_fill.intensity = m_fillPeak * pulse;
             m_elapsed += Time.deltaTime;
         }
 
@@ -134,7 +159,7 @@ namespace YasudaHaruto.WallRoom
                     pixels[y * size + x] = new Color32(light, light, light, light);
                 }
             m_cookie.SetPixels32(pixels);
-            m_cookie.Apply(false, true);
+            m_cookie.Apply(false, Application.isPlaying);
             m_flash.cookie = m_cookie;
             m_fillCookie = CreateFillCookie();
             m_fill.cookie = m_fillCookie;
@@ -169,7 +194,7 @@ namespace YasudaHaruto.WallRoom
                 }
             }
             cookie.SetPixels32(pixels);
-            cookie.Apply(false, true);
+            cookie.Apply(false, Application.isPlaying);
             return cookie;
         }
 

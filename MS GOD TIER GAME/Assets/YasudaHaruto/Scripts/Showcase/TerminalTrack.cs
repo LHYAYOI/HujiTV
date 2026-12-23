@@ -38,12 +38,6 @@ namespace YasudaHaruto
         {
             if (m_platformLights != null) return;
             m_platformLights = GetComponentsInChildren<Light>();
-            if (m_observatory)
-            {
-                // 往復ホームでは照度を維持し、暗転は乗車画面のフェードに任せる。
-                ArrangePlatformLights();
-                return;
-            }
             m_baseIntensity = new float[m_platformLights.Length];
             for (int i = 0; i < m_platformLights.Length; i++)
                 m_baseIntensity[i] = m_platformLights[i].intensity;
@@ -102,8 +96,8 @@ namespace YasudaHaruto
                 new(.01f, PlatformHeight, -3f), new(.01f, PlatformHeight, -5f)
             };
             for (int i = 0; i < m_approach.Length; i++) m_approach[i].z += offset;
-            m_observatory = RideSceneFlow.UsesObservatory(gameObject.scene);
-            PreparePlatformLights();
+            // 新ホームの灯りは Prefab に配置済み。Inspector で決めた値を上書きしない。
+            if (!IsObservatory) PreparePlatformLights();
         }
 
         public void DockAt(Vector3 mouth, Vector3 heading)
@@ -126,33 +120,22 @@ namespace YasudaHaruto
             }
             foreach (var point in m_approach)
                 route.Add(new BezierKnot((float3)transform.TransformPoint(point)), TangentMode.AutoSmooth);
+
+            if (IsObservatory) PrepareObservatory();
         }
 
         private void Start()
         {
-            if (m_observatory) BuildObservatory();
-            else if (m_approach != Stops) BuildDepartureTunnel();
+            if (IsObservatory) return;
+            if (m_approach != Stops) BuildDepartureTunnel();
             var center = m_returnTrack ?? new Spline();
-            // タイトル単独時だけ、ゲートの奥に短い引き込み線を作る。
             if (m_approach != Stops && m_returnTrack == null)
-                center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)),
-                    m_observatory ? TangentMode.AutoSmooth : TangentMode.Linear);
+                center.Add(new BezierKnot((float3)(m_approach[0] + Vector3.forward * 6f)), TangentMode.Linear);
             foreach (var point in m_approach) center.Add(new BezierKnot((float3)point), TangentMode.AutoSmooth);
-            // 停車したワゴンの前にも軌道が続いて見えるようにする。
             Vector3 extension = m_approach == Stops ? new Vector3(.01f, -2.53f, 3.6f)
                 : m_approach[m_approach.Length - 1] + Vector3.back * (TunnelEntrance + TunnelLength);
-            if (m_observatory)
-            {
-                for (int i = 1; i <= 36; i++)
-                    center.Add(new BezierKnot((float3)LocalExit(i)), TangentMode.AutoSmooth);
-            }
-            else center.Add(new BezierKnot((float3)extension), TangentMode.Linear);
-            if (m_observatory && m_stationTile && m_stationRailMaterial)
-            {
-                BuildModelTrack(center);
-                return;
-            }
-            float widthScale = m_observatory ? .6f : 1f;
+            center.Add(new BezierKnot((float3)extension), TangentMode.Linear);
+            const float widthScale = 1f;
             var vertices = new List<Vector3>();
             var rails = new List<int>();
             var sleepers = new List<int>();
@@ -271,10 +254,6 @@ namespace YasudaHaruto
                 Destroy(profile);
             }
             if (m_trackMesh) Destroy(m_trackMesh);
-            if (m_gateMaterial) Destroy(m_gateMaterial);
-            if (m_starMaterial) Destroy(m_starMaterial);
-            if (m_beamMaterial) Destroy(m_beamMaterial);
-            if (m_channelMaterial) Destroy(m_channelMaterial);
         }
     }
 }

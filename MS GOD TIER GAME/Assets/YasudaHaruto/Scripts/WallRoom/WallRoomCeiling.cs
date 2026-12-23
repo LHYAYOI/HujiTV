@@ -4,9 +4,17 @@ using UnityEngine.Rendering;
 
 namespace YasudaHaruto.WallRoom
 {
-    /// <summary>通路の外側に暗い裏板を一枚のメッシュで張り、直線と角の天井の隙間を隠す。</summary>
+    /// <summary>天井裏板の共通色と、未配置の旧シーン用のメッシュ生成。</summary>
     internal static class WallRoomCeiling
     {
+        public static MaterialPropertyBlock BackingColor()
+        {
+            var color = new MaterialPropertyBlock();
+            color.SetColor("_BaseColor", new Color(.035f, .018f, .03f));
+            color.SetColor("_EmissionColor", Color.black);
+            return color;
+        }
+
         public static Mesh Cover(Transform room)
         {
             var hall = room.Find("Straight hallway");
@@ -32,10 +40,7 @@ namespace YasudaHaruto.WallRoom
             var lid = obj.GetComponent<MeshRenderer>();
             lid.sharedMaterial = renderer.sharedMaterial;
             lid.shadowCastingMode = ShadowCastingMode.TwoSided;
-            var color = new MaterialPropertyBlock();
-            color.SetColor("_BaseColor", new Color(.035f, .018f, .03f));
-            color.SetColor("_EmissionColor", Color.black);
-            lid.SetPropertyBlock(color);
+            lid.SetPropertyBlock(BackingColor());
             return mesh;
 
             void AddPanel(float left, float right, float start, float end)

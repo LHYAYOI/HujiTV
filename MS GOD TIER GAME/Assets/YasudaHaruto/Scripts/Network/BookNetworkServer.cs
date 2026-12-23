@@ -78,6 +78,8 @@ public class BookNetworkServer : MonoBehaviour
     private byte m_lessonStep;
     private int m_lessonMask;
     public event System.Action<PLAYER_SLOT, byte> LessonAction;
+    // 練習中は本編の発射処理に同じ弾を二重に流さない。
+    public event System.Action<PLAYER_SLOT, byte, MAGIC_CAST_DIRECTION> PracticeCast;
 
     public void SetLessonState(byte step, int completedMask)
     {
@@ -128,8 +130,24 @@ public class BookNetworkServer : MonoBehaviour
 
     public bool IsPlayerSelectingCast(PLAYER_SLOT slot) => Owner.m_castSelectingPlayers.Contains(slot);
 
-    public bool IsPlayerAiming(PLAYER_SLOT slot) =>
-        Owner.m_targetFeedbackSlots.Contains(slot) && Owner.m_castSelectingPlayers.Contains(slot);
+#if UNITY_EDITOR
+    // 発射ウィンドウからの照準は表示専用。実機の詠唱状態や振動通知には混ぜない。
+    private readonly HashSet<PLAYER_SLOT> m_debugReticles = new();
+
+    public void SetDebugReticle(PLAYER_SLOT slot, bool visible)
+    {
+        if (visible) Owner.m_debugReticles.Add(slot);
+        else Owner.m_debugReticles.Remove(slot);
+    }
+#endif
+
+    public bool IsPlayerAiming(PLAYER_SLOT slot)
+    {
+#if UNITY_EDITOR
+        if (Owner.m_debugReticles.Contains(slot)) return true;
+#endif
+        return Owner.m_targetFeedbackSlots.Contains(slot) && Owner.m_castSelectingPlayers.Contains(slot);
+    }
 
 
     private readonly Dictionary<PLAYER_SLOT, byte> m_aimMagic = new();
@@ -203,6 +221,7 @@ public class BookNetworkServer : MonoBehaviour
     public void ResetRideInput()
     {
         if (Owner != this) { Owner.ResetRideInput(); return; }
+        SetLessonState(0, 0);
         m_isGameStarted = false;
         m_bookReady = false;
         m_startNotified.Clear();
@@ -588,7 +607,8 @@ public class BookNetworkServer : MonoBehaviour
             }
         }
         SetCastSelection(playerSlot, false);
-        m_castMagicReceived?.Invoke(playerSlot, skillId, direction);
+        if (PracticeCast != null) PracticeCast.Invoke(playerSlot, skillId, direction);
+        else m_castMagicReceived?.Invoke(playerSlot, skillId, direction);
     }
 
 

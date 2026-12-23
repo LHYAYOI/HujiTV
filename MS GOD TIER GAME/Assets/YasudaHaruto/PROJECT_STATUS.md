@@ -1,5 +1,153 @@
 # Project Status
 
+### 2026-12-22　練習用の的の視認性と寝室BGMの初回デコード
+
+- Prefabs/Practice/PracticeRoom.prefab の左右の的を調整。白い照準が回る帯に既存の濃い Ink を使用し、色付きの縁を広げ、中心とお化けの絵を縮小。照準、本編の共通素材、命中位置と判定は変更なし。
+- 録画なしの比較で寝室進入時に AudioManager.CrossFadeBgmCoroutine → SoundManager.LoadFMODSound が198.7ms。YasudaGameScene の RideCheckpoints に BedRoom_BGM の SoundData を参照させ、通常のタイトル準備中に未読込の音声だけ LoadAudioData する。同期デコードのコストはタイトル準備側に移る。再生タイミングは AreaBgmTrigger を維持。音源・インポート設定・担当外コードは未変更。
+- 無音・通常速度の画面ありPlay Mode。録画なしの約9秒間のProfiler比較でメインスレッド最長213.4→41.9ms。Logs/TwoBooksRide/{baseline,after}/markers.txt には10ms以上のサンプルを保存。PC上で本2冊を同時接続し、入力自動化でターミナルから寝室へ。前回Bと今回Cで寝室進入の前3秒～後5秒の乗車映像の最大フレーム間隔582→105ms。両方とも表紙閉じ・呪文13件・busy=False。完成動画はローカル Logs/TwoBooksRide/C/Tutorial-C.mp4 と Bedroom-Entry.mp4。今回の全編23秒付近（初回ボール命中）には別の約508msの録画間隔があり原因未特定。実機負荷・音の聴感は未検証。
+
+### 2026-12-22　扉通過時の本の再読込を廃止・練習室の本編演出
+
+- 練習終了時に PracticeTablet が BookScene 全体を再ロードしていた。EXIT で CloseBook を再生し、BookGameBootstrap.FinishPractice と BookGameController.RestoreCatalogs で通常の呪文・大全を同じ描画先に入れ替える。セッション変更と交換失敗時の再ロードは維持。通常の LessonTablet は練習状態の解除後に購読する。
+- PracticeRoom.prefab に本編の TargetLockUICanvas と StoryText を事前配置。PracticeEffects が練習専用の左右・中央の判定を本編 LockOnTargetController、MagicBulletController の追尾と着弾に接続。PracticeCaption は StoryTextController.Appear を使い、ルーンのお手本だけ従来の描画を維持。Hamada側ファイル変更なし。
+- PC上の画面あり・無音Play Mode 3つで両冊からポインター自動操作。ターミナル→練習→P1が「開ける」→寝室まで確認。両冊とも同じインスタンスで spells=13、closed=True、init=True、busy=False。録画59～69秒の最大フレーム間隔はP1 796→116ms、P2 2225→119ms。乗車側の暗転に582msの間隔あり。白い未選択レティクルがクリーム色の的に重なる所はやや見えにくい。実機の所要時間は未確認。
+- 動画はローカル Logs/TwoBooksRide/B/Bedroom-Entry.mp4（扉～寝室）、Tutorial-Updated.mp4（全編）。前回はAフォルダ。
+
+### 2026-12-22　練習室をPC上の2冊の本で通し確認
+
+- 検証用コピー3つの画面あり・無音Play Mode（Time.timeScale=1）で YasudaGameScene に BookScene の Player 1・2 を同時接続。実際のタブレットの代わりにルーン座標に沿ってポインター入力を自動化し、栞ボタンを使用。両席ともボール2回、大全の閲覧、においで撃破、最後にP1が中央へ「開ける」を撃ち、寝室の起床演出に到達。乗車側で全7発の方向と魔法IDを確認。ゲーム本体の変更なし。
+- 録画はローカルの Logs/TwoBooksRide/A/Tutorial.mp4（72.52秒）。寝室移行時の本の再読込で灰色表示とP2の約2.2秒のフレーム間隔あり。両方とも表紙に復帰。実機でのタッチと切替負荷は未確認。
+
+### 2026-12-22　YasudaGameScene 出発時の練習とチャプター移動
+
+- 通常の出発で駅から寝室に移る間に、シーン直下の非アクティブな PracticeRoom を使用。Prefabs/Practice/PracticeRoom.prefab の P1・P2 配下に本・的・発射位置、BedroomDoor に扉、SP_Practice_Exit に走路を事前配置。原点はワゴン停車位置で Y=-1000。レイヤー30を維持し、配置はシーンのインスタンスで調整。Resources/PracticeLesson.asset で案内・秒数・ページ参照を設定。Assets/item/book の既存モデル・アニメ・画像を使用。
+- Scripts/Tutorial の PracticeRoom がPC側の段階を管理。PracticeLane が各席の演出、PracticeCaption が乗車画面、PracticeTablet がタブレットの案内と閲覧報告を担当。両席でボール命中→青い的にボール無効→オバケ大全閲覧→においで撃破。最後はどちらかの「開ける」中央命中で進む。通過後に本編のページ構成へ復帰。旧 LessonDirector とは状態値を分離。共通発表シーンには配置なし。
+- 旧数字キーでの章移動は廃止。Play Mode で Tools/YasudaHaruto/Ride Chapters。次の練習の参加者、各席の命中・閲覧テスト、従来の11地点への移動を用意。寝室直接指定は練習を経由しない。
+- 作業用コピーで通常速度・画面あり・無音のPlay Mode。PC上の2接続で練習段階の送受信、片方で開扉、寝室復帰と寝室2戦目への章移動を確認。別途 BookScene に段階を入力し大全切替、ボール→におい→開けるの追加と通常13種に戻ることを確認。実機2台での通し操作は未確認。検証後に未接続時の案内と通信バナーの重なりを防止。
+
+### 2026-12-22　最適化を一旦保留、チュートリアルは方針検討中
+
+- 再開時の候補は音声の先読み（寝室・廊下のBGM読み込みが再走でも約210〜240ms）、廊下の追加灯の影と他区間の描画、ターミナルの高密度メッシュ、敵初回生成。左右のロウは第一段階を実施済み。さらに手を入れる場合は法線・接線の負荷を個別計測し、見た目を比較。Editor固有の初回コンパイルと章移動時のGCを分け、Development Buildでも検証する。下記2件の実測記録を参照。
+- 対象候補は YasudaGameScene の通常出発から寝室まで。旧 LessonDirector は中央方向と段階で判定し、BookGameBootstrap は練習時に栞を作らない。2人の個別命中、大全閲覧、ページ開放には変更が必要。添付 book_mdl_tex_anim.unitypackage の5素材は既存 Assets/item/book と内容・GUID一致。インポートや実装は未実施。
+
+### 2026-12-22　壁の左右のロウを軽量化
+
+- WallWaxRunoff は区間ローカルの最大範囲と Renderer.isVisible を併用。視野外で影や別カメラにも使われない流れは時刻と乱数だけ進め、再表示時に更新する。WallWaxMesh は標準 URP/Lit の未使用頂点色を省略。法線・接線、流速、44本の目印、壁の材質は維持。
+- YasudaGameScene の検証コピーで変更前後とも通常速度・画面あり・無音、Doors から第2分岐へ。戦闘中の WallWaxRunoff.LateUpdate 中央値15.405→11.998ms、フレーム時間中央値34.038→30.422ms。各1走、4フレーム間隔で抽出、撮影と集計付近を除外。35本の頂点位置と法線を5段階で比較しバイナリ一致。ローカル資料 Logs/WaxPerfQA/Compare.html。実機ビルド未計測。
+
+### 2026-12-22　YasudaGameScene の負荷調査（実装変更なし）
+
+- ローカル資料 Logs/RideProfileQA/Report.html。無音・画面あり・等速の検証コピーで Unity Profiler を使用。章移動でタイトルから寝室、廊下、指揮者、第2分岐と壁戦、リザルトを区間別に計測。タイトル・寝室・廊下は再走。実機ビルドとGPU律速は未確認。
+- 改善候補は壁戦の WallWaxRunoff.LateUpdate（等間隔サンプル中央値12.73ms）、BGM切替の SoundManager.LoadFMODSound（再走でも約210〜240ms）、廊下の追加灯の影。初回の寝室約1秒停止にはEditorのシェーダーコンパイルが含まれ、再走は約86ms。章移動直後のGCは通常走行と分けて扱う。
+
+### 2026-12-22　壁オバケの部屋の左右のロウをシーンで調整
+
+- YasudaGameScene の壁10区間に Wax Origin を左右22本ずつ配置。[配置資料](STAGE_PREFAB_AUDIT.md)参照。壁の共有Prefab・材質・敵本体のしずくは変更なし。
+- 無音・画面あり・通常速度の検証コピーで変更前後とも Doors から第2分岐を選択。進入・点火・ドリーズームと戦闘時の乗車画像を比較。44本の位置・乱数・初期速度・太さ、Flow Rate 0.17 を照合。今回の視野と距離で生成された35本の流れを記録。検証中だけ左の1本を25cm下げ、上端が2.66→2.41m、隣は2.66mを維持。
+
+### 2026-12-22　寝室出口の注視点と霧の位置を事前配置
+
+- YasudaGameScene の BedRoom/Bedroom Door Anchors 配下で Camera Focus と Fog Origin を個別に移動できる。共有の BedRoom と hatake の DoorAutoOpen は未変更。[配置資料](STAGE_PREFAB_AUDIT.md)参照。
+- 変更前後の検証コピーで通常速度・画面あり・無音の Play Mode を実行。CatchBall から2戦目の時間切れと反撃を経て、魔法発射デバッグの P1「開ける」で扉を開き、廊下約4mまで乗車画面を比較。
+
+### 2026-12-21　廊下の窓の稲光を事前配置
+
+- YasudaGameScene の Hallway/HallWindowFlash に額縁と左壁の2灯を配置。調整方法は[配置資料](STAGE_PREFAB_AUDIT.md)を参照。未配置のシーンでは従来の生成処理を維持。
+- 無音・画面ありの検証コピーで変更前後に Hall の入口から通常速度で走行。初回発光は10.007m→10.008m、消灯まで0.944秒→0.958秒。絵の左半分・窓桟の影・左壁への広がりと二段の点滅を乗車画像で比較。両灯の最大光量は25600と500のまま。
+
+### 2026-12-21　壁オバケの部屋の天井裏板と照明を事前配置
+
+- YasudaGameScene の WallBranchRoom/ Straight hallway 直下に Data/WallRoom/WallRoomLighting.prefab を追加。入口・戦闘・角・出口の裏板4枚は WallCeilingPanel.asset を共用。曲がり角のスポットと補助面、出口の点光源をシーンで編集できる。[配置資料](STAGE_PREFAB_AUDIT.md) 参照。共有の部屋Prefabは未変更。未配置シーンは従来の生成経路を使用。
+- 検証コピーで変更前後に無音・通常速度・画面ありで Doors から第2分岐を選択。発射ウィンドウのP1の「火をつける」で5回命中し撃退。それぞれ同じワゴンで扉を通って帰還トンネルへ進んだ。最終版と検証シーンのSHA256一致。
+- 戦闘中は2灯とも消灯、角は最大135で約4秒後に消灯、出口灯は再発進時に5。比較画像で天井の隙間や出口照明に目立つ変化なし。Logs/WallLightingQA の before と final に test.txt と乗車画像を保存。走行中の例外なし。Unity終了時の既存のJobTempAlloc警告あり。時間切れと他シーンは未確認。
+
+### 2026-12-21　魔法発射デバッグの2列表示とPlayer 2有効化
+
+- Tools → YasudaHaruto → Magic Fire Debug。左がPlayer 1、右がPlayer 2。上部の「Player 2 をデバッグ用に有効化」で再生中のTargetSelectorの強制有効フラグを切り替える。ウィンドウ終了時に元の設定へ復帰。実機の接続状態は変更しない。
+- YasudaGameScene とウィンドウのファイルが一致する検証コピーで、無音・通常速度・画面あり。寝室1戦目でチェックのオン→オフ→オン、両列のスライダー操作、P1から青に「におい」、P2からオレンジに「水」を確認。2体が倒れ、撃破記録も成立。閉じた後はP2無効・照準解除。Logs/ParallelMagicQA の test.txt、locked.jpg、hit.jpg 参照。実機未確認。終了時に従来のJobTempAlloc警告あり。
+
+### 2026-12-21　魔法発射デバッグの照準表示と操作簡略化
+
+- Tools → YasudaHaruto → Magic Fire Debug でスライダーを動かしたプレイヤーのレティクルを表示。魔法ごとの「発射」から方向 NONE を渡し、既存の照準先に応じた軌道を使用。即時魔法は「発動」。発射時はその人のデバッグ照準を解除し、ウィンドウ終了時に両方を解除する。BookNetworkServer の追加状態は UNITY_EDITOR 限定。通信の詠唱状態には書き込まない。
+- YasudaGameScene の無音・通常速度・画面ありの検証コピーで寝室1戦目を再生。P2を一時的に有効化し、スライダー操作前、P1のみ、両者、P1発射後、P2発射後の照準状態を確認。P1のにおいで青、P2の水でオレンジを撃破し全滅記録も成立。Logs/AimWindowQA の dual3.txt、locked.jpg、hit.jpg 参照。実機未確認。Unity終了時の既存の JobTempAlloc 警告あり。
+
+### 2026-12-21　寝室1戦目で2人分のデバッグ発射を確認
+
+- YasudaGameScene と発射ウィンドウが一致する検証コピーで、無音・画面あり・通常速度。Voices から開始し、TargetSelector の m_forceEnablePlayer2ForDebug を再生中だけ有効化。ウィンドウのプレイヤータブ、照準スライダー、方向ボタンを操作した。ゲームコード、シーン、既定設定の変更なし。
+- P1 は照準0.856で青の MiniGhostA に「におい」左、P2 は0.195でオレンジの MiniGhostB に「水」右。2発目まで別々の照準先が維持され、両方の弾生成・撃破状態・全滅記録の成立を確認。実機通信は対象外。Logs/DualSpellQA の dual3.txt、Run3.log、locked.png、hit.png、after.png を参照。終了時に従来の JobTempAlloc 警告あり。
+
+### 2026-12-21　魔法発射デバッグウィンドウ
+
+- Unity の Tools → YasudaHaruto → Magic Fire Debug から開く。上画面の Play 中に、魔法ごとの左・中央・右ボタンで現在の照準先へ発射。照準位置はスライダーで変更可能。即時魔法は照準不要。Player 2 はゲーム側で有効なときに使用可能。
+- Scripts/Book/Validation/Editor/MagicFireDebugWindow.cs が PlayerController の参照を SerializedObject で読み、既存の FireBullet を呼ぶ。キー割当やシーンには変更なし。実行中に登録を変えたら再読込する。
+- 無音の画面あり検証コピーで YasudaGameScene を再生。ウィンドウに13種を読み込み、Player 1 で照準なしの点灯イベント、MouthTarget に火の3方向の異なる制御点、落とす・開けるの弾生成を確認。Logs/SpellWindowQA/test2.txt に記録。Player 2、実機通信、全魔法の着弾効果は未確認。
+
+### 2026-12-21　壁の部屋の燭台を事前配置
+
+- YasudaGameScene で旧燭台22台を Data/WallRoom/WallCandle.prefab に置換。既存の親、位置、回転を維持。従来の WallCandleSequence が組み立てる L 字型から、炎3つと中央の LightShake 付きライト1つを保存。左右の休止ライトは除外。共有の WallBranchRoom と Arai の素材は変更なし。
+- Hierarchy で t:WallCandle を検索し各台の Transform を調整する。[配置資料](STAGE_PREFAB_AUDIT.md) に手順を記載。WallCandle がない部屋だけ旧方式で生成する。
+- 画面あり・無音・通常速度で Doors から SetRoute(1) を使い、旧配置と新配置を比較。22台の位置・回転と点火順が一致。最終版は2.807秒で全点火し、0.259秒後からドリーで画角60度→33度。乗車画像とログは Logs/CandlePlacement の before、final。最終版に例外なし。終了時に従来の JobTempAlloc 警告あり。戦闘終了以降と他シーンは未確認。
+
+### 2026-12-21　蜘蛛の部屋側の出口を事前配置
+
+- YasudaGameScene の StageSpline/Room4_Odoriba/Spider Room Exit 40 を従来と同じローカル位置 (45.55, -6.44, -10.8) で配置。RideAction の RollerCoasterStageEntry がこの SplineContainer を優先し、未配置のシーンのみ従来どおり生成する。共有Prefabの変更なし。位置調整時は [配置資料](STAGE_PREFAB_AUDIT.md) を参照。
+- 最終版のシーンとスクリプトのSHA256が一致するコピーで無音・画面あり・通常速度。Doors から SetRoute(2) を呼び、PCの FireBullet で MouthTarget に OpenMagic を発射。出口の口は1つ。ワゴン112830が事前配置した出口線から Path_06_Landing_Main の44.012mへ合流し、蜘蛛と戦わず SP_08_Spiral_Descent に到達。Logs/ExitPlacement の ride.txt、Run.log と乗車画像を参照。
+- 初回コピーのパッケージ不足を復旧し、Unityの再保存で生じた無関係な変更を除いて再試走。最終走行で例外とゼロ方向警告は0件。終了時に過去の検証でも出ていた JobTempAlloc 警告あり。実機の本と他シーンの再生は未確認。
+
+### 2026-12-21　YasudaGameScene のステージ配置調査
+
+- [ステージ配置とPrefab化候補](STAGE_PREFAB_AUDIT.md) に編集時と検証コピーのPlay Mode 4時点の差、上書きされる座標、移行順を記録。既存のコースター出口Prefabの事前配置、壁の燭台22台、天井裏と照明の順で提案。
+- 資料のみ。ゲーム側は未変更。通し走行と負荷比較は未実施。検証時の一覧はローカルの Logs/StageLayoutAudit に保存。
+
+### 2026-12-21　通常の音声設定でのリプレイ確認（調査のみ）
+
+- YasudaGameScene、AudioManager.asset、EditorDiskReplayRecorder.cs が元と同一の検証コピーで、-noaudio なし、Unity の出音だけミュートして3回再生。いずれも 48000 Hz / Stereo。以前の音声無効化検証で出た 44100 / 48000 Hz の要求エラーは0件。
+- 別件で初回映像の遅れにより Capture clock gap exceeded 2 seconds が3回とも発生。最初の試走でチャプター移動後に作り直された録画セッションは映像・音声とも進行。今回は音声設定の確認までとの指定で未修正。Logs/ReplaySoundAudit の results.txt、settled.txt を参照。
+
+### 2026-12-21　第1・第2分岐の走行方向と乗車視点
+
+- YasudaGameScene と SHA256 が一致する検証コピーで、無音・画面あり・通常速度。Doors で停止後に WallRoomBranch.SetRoute(0)、別走で SetRoute(1) を呼び、各3回確認。第1は KeyRoom_Entry から KeyRoom_Main の約31m地点まで、第2は壁オバケに正対して照準が出るまで。Look rotation viewing vector is zero は全走行で0件。各ルート内のワゴンIDは同一。ゲーム側の変更なし。
+- Logs/Branch12Audit の b1-overview.jpg、b2-overview.jpg が乗車画面。画像保存を外した angles.txt では乗換時のワゴンとカメラの角度差は前フレーム比でともに0.00度。試走中の最大カメラ変化は第1が3.38度、第2が1.12度。小部屋では LookTargetToilet と MoveLookTarget が設定済み。無音設定によりエディターのリプレイ録画で音声サンプルレートのエラーあり。
+
+### 2026-12-21　第3分岐でのワゴンの向きの警告を修正
+
+- YasudaGameScene の Path_03_Branch_ToLanding で、乗換先の1m地点が3番目のノットに一致。手前側のハンドルが長さ0で、Unityが返す接線の長さが約0.00000358になり、CartController.MoveUpdate の LookRotation で警告を再現した。
+- このノットの TangentIn.z だけを -0.08766667（直前の直線0.263mの1/3）に変更。接線の長さは約0.263。乗換座標とレール全長11.1496077mは一致。共通コード、他の分岐、切替設定は変更なし。
+- 画面あり・無音・等速の検証コピーで変更前後を比較。該当警告は1件から0件。Doors から SetRoute(2) で進み、PCの FireBullet で口に「開ける」を当てて同じワゴンでコースター本線24m超まで確認。Logs/DirectionAudit 内の old.txt、run.txt、Old.log、Run.log、new-overview.jpg を参照。
+
+### 2026-12-21　旧ドアレール削除後の第3分岐からコースター入口
+
+- YasudaGameScene と SHA256 が一致する無音の検証コピーで、画面あり・通常速度の Play Mode を実施。Doors から SetRoute(2) で第3分岐を選択。ToLanding → Landing_Entry → Landing_Main の4.821mで停車。PC側の照準を MouthTarget に合わせ、PlayerController.FireBullet で「開ける」を発射。約1秒後に着弾し、Landing_ToCoaster → Stage Coaster Spline の36.169mまで同一ワゴンで進行。タブレット入力、コースター後半は未確認。
+- 最初のレール切替直後に CartController.MoveUpdate の LookRotation で方向ベクトルがゼロという警告が1件。停止や進行不能は再現せず、ゲーム側の変更なし。Logs/ThirdRideAudit の run.txt、Run.log、run-overview.jpg が再試走の記録。初回は検証側の着弾状態の読み取りに失敗したため除外。
+
+### 2026-12-21　踊り場の旧ドアレール削除と寝室の試走
+
+- YasudaGameScene から SP_06_Landing_Door、子の Path_06_Landing_Door と BunkiBasePosition、親の子リストと WallRoomBranch の第3分岐の表示参照を削除。Unity で表示先の残り6件を確認。踊り場の走行用 Entry と Main は維持。削除後の第3分岐自体は未走行。
+- シーンの SHA256 が一致する検証コピーで、無音・画面あり・等速でタイトルから寝室を経て廊下まで2回再生。正面発進、額縁からの登場と会話、照準、ベッド浮上と通過、扉前の2戦目を確認。両戦で時間切れと反撃、別の試走で水・におい、ボール・水による撃破と再発進を確認。どちらも「開ける」着弾後に廊下へ移行。検証コードから PlayerController.FireBullet を使用し、タブレット操作は未確認。
+- Logs/BedroomAudit の play.txt と rail-overview.jpg が時間切れ、win.txt と win-overview.jpg が撃破時。下の旧レール整理時の未確認事項はこの試走で更新。
+
+### 2026-12-21　寝室の旧レール整理と廊下から第3分岐の試走
+
+- YasudaGameScene の旧 Sp_BedRoom（49.4m）と SP_01_Bedroom_Main の未設定の SplineController2（1183142330）を削除。旧レール下には親のコントローラーから位置を求める演出があった。子20個とその配下を Bedroom_Events に残し、計49個のローカル位置が削除前のUnity上の値と一致（誤差0.0001以内）。これらは固定配置となり、今後レールを編集しても自動追従しない。寝室の通し再生は未確認。
+- 無音・画面ありの検証コピーで廊下チャプターから等速再生。群れと指揮者戦を時間切れで進み、約108秒で分岐へ切り替わり、3択で停止。廊下の SwitchPoint は81.6m指定だが、GimmickSpline の位置計算で Unity Splines が正規化値を1に制限し、約76.9mの終端に置かれる。動作に問題がないため設定維持。
+- 分岐で SetRoute(2) を呼び、ToLanding → Landing_Entry → Landing_Main → 口の扉前まで確認。SP_06_Landing_Door は第3の表示対象だが、この走行では通らない。子の BunkiBasePosition は OnHit 0件。表示対象リストとコライダーが残るため未削除。Logs/RailAudit/play.txt、rail1096.png、rail1284.png を参照。
+
+### 2026-12-21　YasudaGameScene のスプライン早見表
+
+Hierarchy で `SP_` はワゴンの走行区間、`Path_` はその子の形状、`Look_` は視線、`Enemy_Bedroom_` は寝室の敵用。壁・コースター・階段は走行と形状が同一オブジェクト。番号は区間の識別用で、章移動キーとは別。
+
+- StageSpline の開始は SP_01_Bedroom_Main → 02_Hallway_Main → 03_Branch_Main。分岐の切替先は WallRoomBranch.SetRoute が選択時に設定する。
+- 第1は 03_Branch_ToKeyRoom → 04_KeyRoom_Entry → 04_KeyRoom_Main の12.7m地点。
+- 第2は 03_Branch_ToWallRoom → 05_WallRoom_Main（WallBranchRoom 内）。
+- 第3は 03_Branch_ToLanding → 06_Landing_Entry → BunkiBasePosition の OnHit から EnterLanding → 06_Landing_Main。SpiderSet から 06_Landing_ToCoaster → 07_Coaster_Main。出口は実行時に生成して踊り場へ合流。08_Spiral_Descent は SpiralStealthEncounter が参照。
+- 保留中の候補は StageSpline 直下の旧 Sp_BedRoom（49.4m、自己参照のみ）と SP_01_Bedroom_Main の Spline 未設定の追加 SplineController2（1183142330）。06_Landing_Door は第3の表示切替対象で、直接の走行先としては未確認。いずれも残した。
+- 廊下の切替設定は81.6m、実測長は約76.9m。位置は変更せず、実走での終端判定は要確認。
+- シーン内36件の名前のみ変更。無音のUnity検証コピーで変更前後の関連コンポーネント62件、参照99件、切替9件を照合。Logs/RailAudit/Before.txt と After.txt。Play Modeは未実施。
+
+- 2026-12-21　YasudaGameScene の整理前のシーンを Scenes/Yasuda_GameSceneOld.unity に別GUIDで複製。元とSHA256一致。シーンのみでスクリプトと素材は共用。UpperScreenWindows の設定、Main_Game_Scene_Happyou は変更なし。
+- タイトルの ObservatoryPlatform はシーン直下（Y=-400）。Resources/ObservatoryPlatform.prefab に両ホーム、灯り11、吊り本棚の光6、空、暗幕、溝の光、帰着口、出発レールを配置。RideCheckpoints の Station が参照し、出発後に非表示、リザルトで再利用。帰還線のみ接続先に合わせメッシュ生成。出発レールは Art/Terminal/DepartureRail.asset で、走行点は TerminalTrack.UseUpperGate に残る。線路形状を変える際は走行点と双方を合わせる。
+- タイトルに駅は1つ。鏡像は奥の延長であり、待機視点の微動を止めると壁・本棚のちらつきが収まった。RideSceneFlow.Station で待機視点を固定し、出発0.6秒で追従に戻す。無音の画面あり等速Playでタイトル→出発→寝室、章移動でリザルト→帰還→タイトルを確認。待機24枚でカメラ位置は同一、帰還線1本・帰着後の駅1つ。Logs/StationInspect/Verify/overview.jpg と run.txt を参照。全編通し・実機未確認。既存のTAA/MSAA警告は残る。
+
 - 2026-12-18　BookSpreadCover の _CoverTex の X 倍率を負にして、見開き外周を左オレンジ・右紫へ反転。前後の閉じた表紙と両大全を検証コピーで確認（Logs/UraReverse/check.jpg）。
 
 - 2026-12-18　タイトルのダイジェスト動画の再生・停止を V キーに変更。Esc 停止も維持。

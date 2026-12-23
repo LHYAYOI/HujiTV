@@ -20,6 +20,14 @@ namespace YasudaHaruto
         [Tooltip("宇宙のターミナル、帰着トンネル、壁お化けの追加演出を使う")]
         [SerializeField] private bool m_useObservatoryPresentation;
 
+        [Tooltip("タイトルとリザルトで共用するシーン配置済みの駅。旧シーンでは未指定。")]
+        [SerializeField] private TerminalTrack m_station;
+        internal TerminalTrack Station => m_station;
+        [SerializeField] private Tutorial.PracticeRoom m_practice;
+        internal Tutorial.PracticeRoom Practice => m_practice;
+        [Tooltip("タイトル準備中に音声データだけ読み込む。再生とフェードは寝室の AreaBgmTrigger が担当。")]
+        [SerializeField] private SoundData m_bedroomBgm;
+
         internal bool StartsAtTitle => m_startAtTitle && m_titleLogo && m_cart && m_bedroom;
         internal bool UseObservatoryPresentation => m_useObservatoryPresentation;
         [SerializeField] private BedroomWakeUpEntry m_wakeUp;
@@ -39,6 +47,8 @@ namespace YasudaHaruto
 
         private void Awake()
         {
+            // Editor では配置を見せ、実行時は出発・帰還の準備が整うまで消灯する。
+            if (m_station) m_station.gameObject.SetActive(false);
             if (m_wagonLift > 0 && m_cart && m_cart.transform.Find("wagon") is Transform wagon)
                 wagon.localPosition += Vector3.up * m_wagonLift;
 
@@ -69,6 +79,10 @@ namespace YasudaHaruto
                 flow.SetStationArt(m_titleLogo, m_departArt, m_spiralArt);
                 if (!flow.PendingStop.HasValue)
                 {
+                    // 進入時の初回デコードでワゴンを止めない。章移動時・読み込み済みの場合は何もしない。
+                    var music = m_bedroomBgm ? m_bedroomBgm.m_clip : null;
+                    if (music && music.loadState == AudioDataLoadState.Unloaded && !music.LoadAudioData())
+                        Debug.LogWarning("寝室BGMの先読みに失敗したため、進入時に通常読み込みします。", this);
                     flow.Park(m_cart, m_bedroom, m_wakeUp);
                     return;
                 }
