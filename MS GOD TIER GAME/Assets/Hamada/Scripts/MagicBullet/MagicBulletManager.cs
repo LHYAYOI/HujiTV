@@ -9,18 +9,18 @@ public class MagicBulletManager : MonoBehaviour
     [SerializeField] Transform m_bulletSpawnPoint;
 
     //弾の発射（後方互換：PLAYER1として発射）
-    public void FireBullet(MagicData magicData, MAGIC_CAST_DIRECTION direction, TargetableObject target)
+    public void FireBullet(MagicData magicData, TargetableObject target)
     {
-        Fire(PLAYER_SLOT.PLAYER1, magicData, direction, target);
+        Fire(PLAYER_SLOT.PLAYER1, magicData, target);
     }
 
     //プレイヤー指定での弾の発射
-    public void FireBullet(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction, TargetableObject target)
+    public void FireBullet(PLAYER_SLOT slot, MagicData magicData, TargetableObject target)
     {
-        Fire(slot, magicData, direction, target);
+        Fire(slot, magicData, target);
     }
 
-    private void Fire(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction, TargetableObject target)
+    private void Fire(PLAYER_SLOT slot, MagicData magicData, TargetableObject target)
     {
         if (magicData == null || target == null)
         {
@@ -37,14 +37,14 @@ public class MagicBulletManager : MonoBehaviour
             //魔法データの表示名で比較して、該当する弾のプレハブを見つける
             if (prefab.GetMagicData().DisplayName == magicData.DisplayName)
             {
-                ProjectileMagicProcess(slot, prefab, target, direction);
+                ProjectileMagicProcess(slot, prefab, target);
                 break;
             }
         }
     }
 
     // 弾の発射処理
-    private void ProjectileMagicProcess(PLAYER_SLOT slot, MagicBulletController prefab, TargetableObject target, MAGIC_CAST_DIRECTION direction) 
+    private void ProjectileMagicProcess(PLAYER_SLOT slot, MagicBulletController prefab, TargetableObject target) 
     {
         if (CameraManager.Instance != null)
         {
@@ -54,7 +54,7 @@ public class MagicBulletManager : MonoBehaviour
         //球の生成
         MagicBulletController bullet = Instantiate(prefab, m_bulletSpawnPoint.position, Quaternion.identity);
         bullet.SetHitUIManager(m_targetHitUIManager);
-        bullet.FireBullet(target, direction);
+        bullet.FireBullet(target);
 
         GameObject kiranEffect = bullet.GetKiranEffect();
         if (kiranEffect != null)

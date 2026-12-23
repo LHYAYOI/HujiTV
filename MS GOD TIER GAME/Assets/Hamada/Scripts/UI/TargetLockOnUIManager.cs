@@ -335,12 +335,6 @@ public class TargetLockOnUIManager : MonoBehaviour
         return null;
     }
 
-    public void PlaySelectedEffect(MAGIC_CAST_DIRECTION direction, MagicBulletController bullet)
-    {
-        TargetableObject targetable = m_targetSelector != null ? m_targetSelector.GetSelectedTarget(PLAYER_SLOT.PLAYER1) : null;
-        PlaySelectedEffect(targetable, bullet, PLAYER_SLOT.PLAYER1);
-    }
-
     public void PlaySelectedEffect(TargetableObject targetable, MagicBulletController bullet)
     {
         PlaySelectedEffect(targetable, bullet, PLAYER_SLOT.NONE);

@@ -180,7 +180,7 @@ public class MagicBulletController : MonoBehaviour
         m_hitUIManager = manager;
     }
 
-    public void FireBullet(TargetableObject target, MAGIC_CAST_DIRECTION direction)
+    public void FireBullet(TargetableObject target)
     {
         if (target == null) 
         {
@@ -192,21 +192,58 @@ public class MagicBulletController : MonoBehaviour
 
         Vector3 centerPoint = Vector3.Lerp(transform.position, target.transform.position, 0.5f);
 
-        CalculateControlPoint(centerPoint, direction);
+        CalculateControlPoint(centerPoint, target);
 
         float initialDistance = (target.transform.position - transform.position).magnitude;
 
         StartCoroutine(HomingRoutine(target, initialDistance));
     }
 
-    private void CalculateControlPoint(Vector3 centerPoint,MAGIC_CAST_DIRECTION direction) 
+    private void CalculateControlPoint(Vector3 centerPoint, TargetableObject target) 
     {
-        BezierControlPoint controlPoint = m_bezierControlPoints[(int)direction];
+        if (m_bezierControlPoints == null || m_bezierControlPoints.Count == 0)
+        {
+            m_controlPoint = centerPoint;
+            return;
+        }
+
+        Camera mainCamera = Camera.main;
+        Vector3 rightAxis = mainCamera != null ? mainCamera.transform.right : Vector3.right;
+        Vector3 upAxis = mainCamera != null ? mainCamera.transform.up : Vector3.up;
+
+        float viewportX = mainCamera != null ? mainCamera.WorldToViewportPoint(target.transform.position).x : 0.5f;
+
+        int controlIndex;
+        if (viewportX < 0.33f)
+        {
+            controlIndex = 0; // 左ターゲット
+        }
+        else if (viewportX > 0.66f)
+        {
+            controlIndex = 2; // 右ターゲット
+        }
+        else
+        {
+            controlIndex = 1; // 中央ターゲット
+        }
+
+        controlIndex = Mathf.Clamp(controlIndex, 0, m_bezierControlPoints.Count - 1);
+        BezierControlPoint controlPoint = m_bezierControlPoints[controlIndex];
 
         float curveHeight = UnityEngine.Random.Range(controlPoint.m_curveHeight.x, controlPoint.m_curveHeight.y);
         float curveWidth = UnityEngine.Random.Range(controlPoint.m_curveWidth.x, controlPoint.m_curveWidth.y);
 
-        m_controlPoint = centerPoint + Vector3.up * curveHeight + Vector3.right * curveWidth;
+        // 左の敵は画面右側(+rightAxis)、右の敵は画面左側(-rightAxis)へ寄せて内側からカーブさせる
+        if (viewportX < 0.33f)
+        {
+            curveWidth = Mathf.Abs(curveWidth);
+        }
+        else if (viewportX > 0.66f)
+        {
+            curveWidth = -Mathf.Abs(curveWidth);
+        }
+
+        m_controlPoint = centerPoint + upAxis * curveHeight + rightAxis * curveWidth;
     }
 
     private IEnumerator HomingRoutine(TargetableObject target, float initialDistance)

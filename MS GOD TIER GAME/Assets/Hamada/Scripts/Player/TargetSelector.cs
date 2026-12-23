@@ -476,38 +476,6 @@ public class TargetSelector : MonoBehaviour
         return m_inRangeTargetList;
     }
 
-    public TargetableObject GetSelectedTarget(MAGIC_CAST_DIRECTION index)
-    {
-        return GetSelectedTarget(PLAYER_SLOT.PLAYER1);
-    }
-
-    //疑似レティクルの位置から魔法弾のカーブ方向を返す
-    public MAGIC_CAST_DIRECTION GetReticleDirection()
-    {
-        return GetReticleDirection(PLAYER_SLOT.PLAYER1);
-    }
-
-    public MAGIC_CAST_DIRECTION GetReticleDirection(PLAYER_SLOT slot)
-    {
-        PLAYER_SLOT normalizedSlot = NormalizeSlot(slot);
-        PlayerSelectionState state = normalizedSlot == PLAYER_SLOT.PLAYER2 ? m_player2State : m_player1State;
-        float reticlePositionX = normalizedSlot == PLAYER_SLOT.PLAYER2 ? m_player2ReticlePositionX : m_reticlePositionX;
-
-        float x = state.m_selectedTarget != null ? state.m_selectedTargetInfo.m_screenPos.x : reticlePositionX;
-
-        if (x < 0.33f)
-        {
-            return MAGIC_CAST_DIRECTION.LEFT;
-        }
-
-        if (x > 0.66f)
-        {
-            return MAGIC_CAST_DIRECTION.RIGHT;
-        }
-
-        return MAGIC_CAST_DIRECTION.CENTER;
-    }
-
     private void OnGUI()
     {
         if (!m_drawDebugReticle)

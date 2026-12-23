@@ -79,34 +79,34 @@ public class PlayerController : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.LeftArrow))
         {
-            FireBullet(PLAYER_SLOT.PLAYER1, magicDataLeft, MAGIC_CAST_DIRECTION.LEFT);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataLeft);
         }
 
         if (Input.GetKeyDown(KeyCode.UpArrow))
         {
-            FireBullet(PLAYER_SLOT.PLAYER1, magicDataCenter, MAGIC_CAST_DIRECTION.CENTER);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataCenter);
         }
 
         if (Input.GetKeyDown(KeyCode.RightArrow))
         {
-            FireBullet(PLAYER_SLOT.PLAYER1, magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
+            FireBullet(PLAYER_SLOT.PLAYER1, magicDataRight);
         }
 
         if (m_usePlayer2DebugKey && IsPlayer2Active())
         {
             if (Input.GetKeyDown(m_player2FireLeftKey))
             {
-                FireBullet(PLAYER_SLOT.PLAYER2, magicDataLeft, MAGIC_CAST_DIRECTION.LEFT);
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataLeft);
             }
 
             if (Input.GetKeyDown(m_player2FireCenterKey))
             {
-                FireBullet(PLAYER_SLOT.PLAYER2, magicDataCenter, MAGIC_CAST_DIRECTION.CENTER);
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataCenter);
             }
 
             if (Input.GetKeyDown(m_player2FireRightKey))
             {
-                FireBullet(PLAYER_SLOT.PLAYER2, magicDataRight, MAGIC_CAST_DIRECTION.RIGHT);
+                FireBullet(PLAYER_SLOT.PLAYER2, magicDataRight);
             }
         }
     }
@@ -135,12 +135,10 @@ public class PlayerController : MonoBehaviour
 
         //シェイク
         CameraManager.Instance.ShakeCamera(.5f, 10);
-
-        //音再生
     }
 
     //弾の発射イベント
-    private void OnReceiveCastMagic(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION direction)
+    private void OnReceiveCastMagic(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION _)
     {
         if (m_magicDatabase == null)
         {
@@ -148,17 +146,17 @@ public class PlayerController : MonoBehaviour
         }
 
         MagicData data = m_magicDatabase.Find(id);
-        FireBullet(slot, data, direction);
+        FireBullet(slot, data);
     }
 
     //弾の発射（後方互換：PLAYER1として発射）
-    public void FireBullet(MagicData magicData, MAGIC_CAST_DIRECTION direction)
+    public void FireBullet(MagicData magicData)
     {
-        FireBullet(PLAYER_SLOT.PLAYER1, magicData, direction);
+        FireBullet(PLAYER_SLOT.PLAYER1, magicData);
     }
 
     //プレイヤー指定での弾の発射
-    public void FireBullet(PLAYER_SLOT slot, MagicData magicData, MAGIC_CAST_DIRECTION direction)
+    public void FireBullet(PLAYER_SLOT slot, MagicData magicData)
     {
         if (magicData == null || m_bulletManager == null)
         {
@@ -186,16 +184,11 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        if (direction == MAGIC_CAST_DIRECTION.NONE)
-        {
-            direction = m_targetSelector.GetReticleDirection(shooterSlot);
-        }
-
         if (AudioManager.Instance != null)
         {
             AudioManager.Instance.PlaySE("MagicShoot");
         }
 
-        m_bulletManager.FireBullet(shooterSlot, magicData, direction, target);
+        m_bulletManager.FireBullet(shooterSlot, magicData, target);
     }
 }
