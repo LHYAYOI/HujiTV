@@ -63,8 +63,10 @@ namespace YasudaHaruto.BookValidation
             BookNetworkService networkService = networkClient != null ? new BookNetworkService(networkClient) : null;
 
             bool training = networkClient != null && networkClient.LessonStep != 0;
-            var lesson = training ? Tutorial.RideLesson.Load() : null;
-            var initialPages = m_pageDatabase.GetInitialPages();
+            bool practice = training && Tutorial.PracticeLesson.IsPractice(networkClient.LessonStep);
+            var lesson = training && !practice ? Tutorial.RideLesson.Load() : null;
+            var course = practice ? Tutorial.PracticeLesson.Load() : null;
+            var initialPages = course ? new[] { course.Ball } : m_pageDatabase.GetInitialPages();
             if (m_showPageTabs && !training)
             {
                 m_resultCatalog = GuideResultCatalog.Load();
@@ -83,15 +85,19 @@ namespace YasudaHaruto.BookValidation
             }
 
             m_gameDragInput.Initialize(m_runeTraceController, inputController);
-            if (m_showPageTabs && !training)
+            if (practice || (m_showPageTabs && !training))
                 gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput);
             Debug.Log("BookGameBootstrap : 初期化完了");
             m_networkClient = networkClient;
             gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
             if (m_networkClient != null)
             {
-                gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
-                    m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
+                if (course)
+                    gameObject.AddComponent<Tutorial.PracticeTablet>().Bind(m_gameController, pageFactory,
+                        m_runeTraceController, networkClient, course, () => StartCoroutine(FinishPractice(pageFactory)));
+                else
+                    gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
+                        m_runeTraceController, networkClient, lesson, ReloadBookForNewSession);
                 m_networkClient.GameSessionChanged += ReloadBookForNewSession;
                 gameObject.AddComponent<BookConnectionStatusView>().Initialize(m_networkClient);
             }
@@ -127,6 +133,29 @@ namespace YasudaHaruto.BookValidation
             m_pendingCastSelection = null;
         }
 
+
+        // 通常のゲームセッションは継続中。シーン、描画用カメラ、接続を残し、表紙の裏で中身を入れ替える。
+        private System.Collections.IEnumerator FinishPractice(PageFactory factory)
+        {
+            var pages = m_pageDatabase.GetInitialPages();
+            m_resultCatalog = GuideResultCatalog.Load();
+            m_resultCatalog.PrepareHiddenPages(pages);
+            bool restored = false;
+            yield return m_gameController.RestoreCatalogs(factory, pages, ok => restored = ok);
+            if (!restored)
+            {
+                ReloadBookForNewSession();
+                yield break;
+            }
+            while (m_networkClient && m_networkClient.LessonStep == (byte)Tutorial.PRACTICE_STEP.EXIT)
+                yield return null;
+            if (m_isReloadingSession || !m_networkClient) yield break;
+
+            // 後続のセッション変更には通常の本と同じ購読だけを残す。
+            Destroy(GetComponent<Tutorial.PracticeTablet>());
+            gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
+                m_runeTraceController, m_networkClient, null, ReloadBookForNewSession);
+        }
 
         private void ReloadBookForNewSession()
         {

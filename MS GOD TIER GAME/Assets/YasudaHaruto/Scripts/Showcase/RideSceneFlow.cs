@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.Controls;
 using UnityEngine.SceneManagement;
 
 namespace YasudaHaruto
@@ -48,7 +46,7 @@ namespace YasudaHaruto
         private bool m_loading;
         private float m_black;
         private readonly List<ENCOUNTER_SPECIES> m_history = new();
-        private InputAction m_jump;
+
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Install()
@@ -65,36 +63,37 @@ namespace YasudaHaruto
             DontDestroyOnLoad(Instance.gameObject);
         }
 
-        private void OnEnable()
-        {
-            m_jump = new InputAction("上画面の区間選択", InputActionType.Button);
-            for (int i = 0; i <= 9; i++) m_jump.AddBinding($"<Keyboard>/{i}");
-            m_jump.AddBinding("<Keyboard>/minus");
-            m_jump.performed += OnJump;
-            m_jump.Enable();
-        }
+        private void OnDisable() => StopDigest();
 
-        private void OnDisable()
-        {
-            StopDigest();
-            m_jump.performed -= OnJump;
-            m_jump.Dispose();
-        }
+#if UNITY_EDITOR
+        public int PracticePlayers { get; set; } = 3;
+        public bool CanJump => !m_digest && (!m_loading || ActivePractice);
+        private RideStop? m_afterPractice;
+        private bool m_startPractice;
 
-        private void OnJump(InputAction.CallbackContext input)
+        // 章指定は通常の「出発」と分ける。練習中も受信先とカメラを片付けてから移動する。
+        public void JumpTo(RideStop stop, bool practice = false)
         {
-            var scene = SceneManager.GetActiveScene();
-            if (scene.path != Title && scene.path != Lobby && !IsPresentation(scene)) return;
-            if (m_digest) return;
-            if ((m_atTitle || scene.path == Title) && input.control is KeyControl { keyCode: Key.Digit2 }) return;
-            if (input.control is KeyControl key)
-                Go(key.keyCode switch
-                {
-                    Key.Minus => RideStop.Result,
-                    Key.Digit0 => RideStop.WallReturned,
-                    _ => (RideStop)((int)key.keyCode - (int)Key.Digit1 + 1)
-                });
+            if (!CanJump) return;
+            m_startPractice = practice;
+            if (ActivePractice)
+            {
+                m_afterPractice = stop;
+                ActivePractice.Cancel();
+                return;
+            }
+            if (practice && m_atTitle)
+            {
+                m_startPractice = false;
+                Depart();
+                return;
+            }
+            if (m_atTitle && stop == RideStop.Title) return;
+            m_atTitle = false;
+            CinemachineCleanup();
+            Go(stop);
         }
+#endif
 
         public void Go(RideStop stop)
         {
