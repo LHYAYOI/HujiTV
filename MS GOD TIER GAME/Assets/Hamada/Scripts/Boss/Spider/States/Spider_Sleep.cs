@@ -28,6 +28,7 @@ public class Spider_Sleep : StateBase
 
         m_controller.GetAnimator().SetTrigger("Sleep");
         m_controller.StartSleepRotation(m_rotateSpeed, m_returnRotateSpeed);
+        m_controller.SetSleepEffectActive(true);
     }
 
     public override void UpdateState()
@@ -40,6 +41,7 @@ public class Spider_Sleep : StateBase
         if (m_controller != null)
         {
             m_controller.StopSleepRotation();
+            m_controller.SetSleepEffectActive(false);
         }
     }
 }

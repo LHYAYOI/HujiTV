@@ -174,6 +174,12 @@ public class PlayerController : MonoBehaviour
         if (magicData.CastType == MAGIC_CAST_TYPE.INSTANT)
         {
             m_instantMagicManager.Execute(shooterSlot, magicData);
+
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySE("MagicShoot");
+            }
+
             return;
         }
 

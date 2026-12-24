@@ -320,6 +320,32 @@ namespace YasudaHaruto.WallRoom
             cart.SetSpeed(0f);
         }
 
+        internal void PlaceAtSpiderRoom(CartController cart)
+        {
+            if (m_routes == null || m_routes.Length <= 2 || !cart) return;
+            var landing = m_routes[2];
+            foreach (var route in m_routes)
+                if (route != landing)
+                    foreach (var item in route.m_objects) item.gameObject.SetActive(false);
+            m_rooms.position = landing.m_position;
+            SplineController2 mainSpline = null;
+            foreach (var item in landing.m_objects)
+            {
+                item.gameObject.SetActive(true);
+                if (item.name == "SP_06_Landing_Main" && item.TryGetComponent(out SplineController2 sc))
+                    mainSpline = sc;
+            }
+            if (!mainSpline || !mainSpline.Spline)
+            {
+                Debug.LogError("クモの部屋のスプライン（SP_06_Landing_Main）が見つかりません。", this);
+                return;
+            }
+            // 階段を下りて右折しクモ戦（図1→図2）へスムーズに入れる位置から開始する。
+            float startOffset = Mathf.Min(28f, mainSpline.Spline.CalculateLength());
+            cart.SetSpline(mainSpline.Spline, startOffset, false, true);
+            cart.SetSpeed(2f);
+        }
+
         public void SetRoute(int index)
         {
             if (m_cart.CurrentSpline != Spline || index < 0 || index >= m_routes.Length) return;

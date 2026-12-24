@@ -141,6 +141,10 @@ namespace YasudaHaruto
                 case RideStop.WallReturned:
                     m_doors.BeginWallReturn();
                     break;
+                case RideStop.Spider:
+                    if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
+                    m_doors.PlaceAtSpiderRoom(m_cart);
+                    break;
                 case RideStop.Result:
                     var result = gameObject.AddComponent<GuideReturnRide>();
                     if (m_titleLogo) result.BeginResultPreview(m_cart);

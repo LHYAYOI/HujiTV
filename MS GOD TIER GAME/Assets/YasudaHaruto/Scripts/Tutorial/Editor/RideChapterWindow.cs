@@ -57,6 +57,7 @@ namespace YasudaHaruto.Tutorial.Editor
                 Jump("ドア選択", RideStop.Doors);
                 Jump("迫るカベ", RideStop.Wall);
                 Jump("迫るカベ・後退後", RideStop.WallReturned);
+                Jump("クモの部屋", RideStop.Spider);
                 Jump("リザルト", RideStop.Result);
             }
             EditorGUILayout.EndScrollView();

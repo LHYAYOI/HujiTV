@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace YasudaHaruto
 {
-    public enum RideStop { Title = 1, Bedroom, Voices, CatchBall, Hall, HallCrowd, Maestro, Doors, Wall, WallReturned, Result }
+    public enum RideStop { Title = 1, Bedroom, Voices, CatchBall, Hall, HallCrowd, Maestro, Doors, Wall, WallReturned, Spider, Result }
 
     /// <summary>上画面専用の移動窓口。シーン読み込み中も暗転とサーバー接続を維持する。</summary>
     public sealed partial class RideSceneFlow : MonoBehaviour

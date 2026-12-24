@@ -22,6 +22,8 @@ public class SpiderHitColliderController : MonoBehaviour
 
         gameObject.SetActive(false);
 
+        CameraManager.Instance.ShakeCamera(1.0f, 10.0f);
+
         m_spiderController.CheckIfDead();
     }
 

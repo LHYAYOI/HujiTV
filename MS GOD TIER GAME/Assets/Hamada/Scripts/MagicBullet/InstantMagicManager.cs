@@ -1,5 +1,6 @@
 ﻿using System;
 using UnityEngine;
+using System.Collections.Generic;
 
 public class InstantMagicManager : MonoBehaviour
 {
@@ -7,6 +8,8 @@ public class InstantMagicManager : MonoBehaviour
 
     // このマネージャー経由で即時魔法が発動したときのイベント。
     public event Action<MagicData> OnInstantMagicExecuted;
+
+   [SerializeField] List<InstantMagicBase> m_InstantMagicsList = new List<InstantMagicBase>();
 
     private void Awake()
     {
@@ -33,13 +36,16 @@ public class InstantMagicManager : MonoBehaviour
             return;
         }
 
-        // 魔法固有の演出・処理が Prefab として設定されていれば生成して実行する
-        if (magicData.InstantMagicPrefab != null)
+        foreach (InstantMagicBase instantMagic in m_InstantMagicsList)
         {
-            InstantMagicBase instance = Instantiate(magicData.InstantMagicPrefab, transform.position, Quaternion.identity);
-            instance.Execute();
-        }
+            if (instantMagic.GetMagicData().DisplayName == magicData.DisplayName)
+            {
+                InstantMagicBase instance = Instantiate(instantMagic, transform.position, Quaternion.identity);
+                instance.Execute();
 
-        OnInstantMagicExecuted?.Invoke(magicData);
+                OnInstantMagicExecuted?.Invoke(magicData);
+                break;
+            }
+        }
     }
 }
