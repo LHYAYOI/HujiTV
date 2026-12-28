@@ -32,9 +32,21 @@ public class PoltergeistController : EnemyBase
     [SerializeField] float m_extraLeadTime = 0.0f;
     [SerializeField] Vector3 m_targetOffset = Vector3.zero;
 
+    [Header("サイズ・アンカー配置調整")]
+    [SerializeField, Range(0.1f, 2.0f), Tooltip("各パーツ（頭・手・足）の大きさ倍率（1.0で元のサイズ）")]
+    float m_bodyPartScaleMultiplier = 1.0f;
+    [SerializeField, Range(0.0f, 1.0f), Tooltip("アンカーを中心へ寄せる割合（0=元の位置、1=完全に中心）")]
+    float m_anchorCenterPull = 0.0f;
+    [SerializeField, Tooltip("アンカー配置の軸別倍率（X=左右、Y=上下、Z=前後。通常は1,1,1）")]
+    Vector3 m_anchorSpreadAxisScale = Vector3.one;
+
     [SerializeField] UnityEvent m_onDeadEvent;
 
     List<BodyPartMover> m_wholeBody;
+
+    float m_appliedBodyPartScaleMultiplier = float.NaN;
+    float m_appliedAnchorCenterPull = float.NaN;
+    Vector3 m_appliedAnchorSpreadAxisScale = new Vector3(float.NaN, float.NaN, float.NaN);
 
     int m_attackedCount = 0;
 
@@ -58,9 +70,16 @@ public class PoltergeistController : EnemyBase
     {
     }
 
+    private void Awake()
+    {
+        EnsureWholeBody();
+        ApplyBodyLayoutIfNeeded(true);
+    }
+
     private void Start()
     {
-        m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        EnsureWholeBody();
+        ApplyBodyLayoutIfNeeded(false);
 
         foreach (BodyPartMover leg in m_legs)
         {
@@ -75,8 +94,46 @@ public class PoltergeistController : EnemyBase
         SetBodyPartsPosition(new Vector3(0, -5, 0));
     }
 
+    private void EnsureWholeBody()
+    {
+        if (m_wholeBody == null)
+        {
+            m_wholeBody = m_upperBody.Concat(m_legs).ToList();
+        }
+    }
+
+    public void ApplyBodyLayoutIfNeeded(bool force = false)
+    {
+        if (!force &&
+            Mathf.Approximately(m_appliedBodyPartScaleMultiplier, m_bodyPartScaleMultiplier) &&
+            Mathf.Approximately(m_appliedAnchorCenterPull, m_anchorCenterPull) &&
+            m_appliedAnchorSpreadAxisScale == m_anchorSpreadAxisScale)
+        {
+            return;
+        }
+
+        EnsureWholeBody();
+
+        m_appliedBodyPartScaleMultiplier = m_bodyPartScaleMultiplier;
+        m_appliedAnchorCenterPull = m_anchorCenterPull;
+        m_appliedAnchorSpreadAxisScale = m_anchorSpreadAxisScale;
+
+        float spread = 1.0f - Mathf.Clamp01(m_anchorCenterPull);
+        Vector3 anchorSpread = m_anchorSpreadAxisScale * spread;
+
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part != null)
+            {
+                part.ApplyLayoutScale(anchorSpread, m_bodyPartScaleMultiplier);
+            }
+        }
+    }
+
     private void Update()
     {
+        ApplyBodyLayoutIfNeeded(false);
+
         if (Input.GetKeyDown(KeyCode.P))
         {
             ChangeState("Encounter");

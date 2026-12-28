@@ -31,6 +31,14 @@ namespace YasudaHaruto
         [SerializeField, Min(.1f)] private float rideSpeed = 2.4f;
         [SerializeField] private PoltergeistController secondPhase;
         [SerializeField] float m_bossHeight;
+        [SerializeField, Min(0.1f), Tooltip("トロッコからボスまでの前後距離（m）。大きいほど奥、小さいほど手前")]
+        private float m_bossDistance = 10f;
+        [SerializeField, Tooltip("ボス戦カメラの注視点の高さオフセット（トロッコ基準・ボスの高さとは独立）")]
+        private float m_bossCameraLookHeight = 0f;
+        [SerializeField] private float m_riderEyeHeight = 1.45f;
+        [SerializeField] private string m_bossCameraName = "BossBattleCamera";
+        [SerializeField, Min(0f), Tooltip("前方を向くカメラに切り替わってからボスを有効化して登場させるまでの待機時間（秒）")]
+        private float m_bossAppearDelay = 2f;
         [SerializeField] private UnityEvent onCleared = new UnityEvent();
         [SerializeField] private ScreenEffectManager damageScreen;
         [Header("デバッグ")]
@@ -52,10 +60,11 @@ namespace YasudaHaruto
         private SpiralStairRoute m_route;
         private StateMachine m_bossStates;
         private CinemachineCameraOffset m_battleLean;
-        private bool m_battle, m_landing;
+        private bool m_battle, m_bossSpawned, m_landing;
         private float m_arrivalSpeed;
         private float m_defeatedAt;
         private GameObject m_arrivalLook;
+        private GameObject m_centerLook;
         private bool m_lit;
         private float m_darkRemaining;
         private bool m_holdForPass;
@@ -73,6 +82,7 @@ namespace YasudaHaruto
             if (server) server.CastMagicReceived -= OnCast;
             server = null;
             if (IsRunning && view) PauseStairEffects();
+            if (m_centerLook) { Destroy(m_centerLook); m_centerLook = null; }
         }
 
         private void PauseStairEffects()
@@ -145,7 +155,7 @@ namespace YasudaHaruto
                 SetLit(m_lit);
             }
             var reaction = m_onLandingApproach ? SpiralPortraitPatrol.Reaction.NONE
-                : m_patrol.Advance(cart.transform.position + Vector3.up * 1.45f, m_lit, Time.deltaTime);
+                : m_patrol.Advance(cart.transform.position + Vector3.up * m_riderEyeHeight, m_lit, Time.deltaTime);
             if (reaction == SpiralPortraitPatrol.Reaction.DISCOVERED)
             {
                 portrait.StartRampage();
@@ -163,8 +173,8 @@ namespace YasudaHaruto
             if (wasIntroduction != m_patrol.IsIntroduction) SetLit(m_lit);
             m_lighting.UpdateFeedback(m_lit, m_patrol.WarningWeight, Time.deltaTime);
             Vector3 focus = portrait.ShaftCenter;
-            focus.y = m_patrol.PatrolAltitude(cart.transform.position.y + 1.45f);
-            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, false);
+            focus.y = m_patrol.PatrolAltitude(cart.transform.position.y + m_riderEyeHeight);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, false, m_riderEyeHeight);
         }
 
         public void AlignEntrance(SplineContainer exit)
@@ -204,12 +214,19 @@ namespace YasudaHaruto
             return Mathf.Max(0f, landingLength - .3f);
         }
 
+        public void JumpToPreBoss()
+        {
+            if (!Application.isPlaying || m_battle || IsCleared) return;
+            float startOffset = ResolveLandingEnd() + 4f;
+            BeginBossDirectly(startOffset);
+        }
+
         private void BeginBossDirectly(float startOffset)
         {
             if (!Application.isPlaying || m_battle || IsCleared) return;
             if (m_route == null) m_route = new SpiralStairRoute(descent, stairWallSeam);
             float battleOffset = Mathf.Max(startOffset, ResolveLandingEnd());
-            m_route.SetMiddleEnd(battleOffset + 8f);
+            m_route.SetMiddleEnd(battleOffset + 24f);
             cart.SetSpline(descent, battleOffset, false, true);
             StartCoroutine(HandOff());
         }
@@ -233,21 +250,41 @@ namespace YasudaHaruto
             previousPosition = cart.transform.position;
             IsRunning = true;
             portrait.gameObject.SetActive(true);
-            m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * 1.45f);
+            m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * m_riderEyeHeight);
             view = gameObject.AddComponent<SpiralStealthView>();
             view.Begin(shaftFogShader);
             m_lighting = gameObject.AddComponent<SpiralStealthLighting>();
             m_lighting.Begin(damageScreen, lantern);
             var focus = portrait.ShaftCenter;
-            focus.y = m_patrol.PatrolAltitude(previousPosition.y + 1.45f);
-            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, true);
+            focus.y = m_patrol.PatrolAltitude(previousPosition.y + m_riderEyeHeight);
+            view.Aim(cart.transform, focus, portrait.transform.position, m_patrol.LookWeight, m_patrol.PortraitLight, m_patrol.IsIntroduction, m_onLandingApproach, true, m_riderEyeHeight);
             SetLit(true);
+        }
+
+        private Vector3 ComputeBossCenterPosition(bool forBoss, out Vector3 inward)
+        {
+            Vector3 seat = cart.transform.position;
+            inward = Vector3.ProjectOnPlane(portrait.ShaftCenter - seat, Vector3.up).normalized;
+
+            if (forBoss)
+            {
+                return seat + inward * m_bossDistance + Vector3.up * m_bossHeight;
+            }
+
+            return seat + inward * 10f;
+        }
+
+        private void UpdateCenterLookPosition()
+        {
+            if (!m_centerLook) return;
+            m_centerLook.transform.position = ComputeBossCenterPosition(false, out _) + Vector3.up * m_bossCameraLookHeight;
         }
 
         private IEnumerator HandOff()
         {
             IsRunning = false;
             m_battle = true;
+            m_bossSpawned = false;
             cart.SetSpeed(rideSpeed);
             if (lantern) lantern.enabled = false;
             if (m_lighting) m_lighting.enabled = false;
@@ -255,29 +292,55 @@ namespace YasudaHaruto
             if (!RoutineRunner.instance) RoutineRunner.instance = gameObject.AddComponent<RoutineRunner>();
             var boss = secondPhase;
             m_bossStates = boss.GetComponent<StateMachine>();
-            PositionBattleBoss();
-            boss.gameObject.SetActive(true);
             if (view) view.enabled = false;
+
+            // ステージ中心（ボスが出現する位置）を注視するアンカーを用意
+            if (!m_centerLook) m_centerLook = new GameObject("Boss Stage Center Look");
+            UpdateCenterLookPosition();
+
             if (CameraManager.Instance)
             {
-                CameraManager.Instance.SwitchCamera("BattleCamera");
-                CameraManager.Instance.DollyCamera(.8f, 65f, 0f);
-                var battleCamera = CameraManager.Instance.GetCurrentCamera().GetCamera();
-                if (battleCamera && !m_battleLean) m_battleLean = battleCamera.gameObject.AddComponent<CinemachineCameraOffset>();
-                CameraManager.Instance.RegisterLookTarget(boss.gameObject);
-                CameraManager.Instance.SetLookTarget(1f);
+                bool hasBossCamera = CameraManager.Instance.GetCameraByName(m_bossCameraName).GetCamera() != null;
+                string targetCamera = hasBossCamera ? m_bossCameraName : "BattleCamera";
+                CameraManager.Instance.SwitchCamera(targetCamera);
+                if (!hasBossCamera)
+                {
+                    CameraManager.Instance.DollyCamera(.8f, 65f, 0f);
+                    var battleCamera = CameraManager.Instance.GetCurrentCamera().GetCamera();
+                    if (battleCamera && !m_battleLean) m_battleLean = battleCamera.gameObject.AddComponent<CinemachineCameraOffset>();
+                }
+                CameraManager.Instance.RegisterLookTarget(m_centerLook);
+                CameraManager.Instance.SetLookTarget(0f);
+
+                float waitTime = 0.1f;
+                while (!CameraManager.Instance.IsCameraBlending() && waitTime > 0f)
+                {
+                    waitTime -= Time.deltaTime;
+                    yield return null;
+                }
+                while (CameraManager.Instance.IsCameraBlending())
+                {
+                    yield return null;
+                }
             }
+
+            if (m_bossAppearDelay > 0f)
+            {
+                yield return new WaitForSeconds(m_bossAppearDelay);
+            }
+
+            PositionBattleBoss();
+            boss.gameObject.SetActive(true);
+            m_bossSpawned = true;
             yield return null;
             boss.ChangeState("Encounter");
         }
 
         private void PositionBattleBoss()
         {
-            Vector3 seat = cart.transform.position;
-            Vector3 inward = Vector3.ProjectOnPlane(portrait.ShaftCenter - seat, Vector3.up).normalized;
+            Vector3 bossPos = ComputeBossCenterPosition(true, out Vector3 inward);
             // Keep the animated frames in the shaft, facing the rider throughout each revolution.
-            secondPhase.transform.SetPositionAndRotation(seat + inward * 10f + Vector3.up * m_bossHeight,
-                Quaternion.LookRotation(inward));
+            secondPhase.transform.SetPositionAndRotation(bossPos, Quaternion.LookRotation(inward));
         }
 
         private void AdvanceBattle()
@@ -285,6 +348,12 @@ namespace YasudaHaruto
             if (m_battleLean)
                 m_battleLean.Offset = Vector3.MoveTowards(m_battleLean.Offset, m_landing ? Vector3.zero :
                     new Vector3(0f, .12f, .65f), Time.deltaTime);
+            if (!m_arrivalLook) UpdateCenterLookPosition();
+            if (!m_bossSpawned)
+            {
+                m_route.SetMiddleEnd(cart.SplineOffset + 8f);
+                return;
+            }
             if (!m_arrivalLook) PositionBattleBoss();
             if (!m_landing)
             {
@@ -307,6 +376,11 @@ namespace YasudaHaruto
                 m_arrivalLook.transform.localPosition = new Vector3(0f, .8f, 6f);
                 CameraManager.Instance.RegisterLookTarget(m_arrivalLook);
                 CameraManager.Instance.SetLookTarget(1f);
+                if (m_centerLook)
+                {
+                    Destroy(m_centerLook);
+                    m_centerLook = null;
+                }
             }
             float end = descent.CalculateLength();
             float remaining = end - cart.SplineOffset;
@@ -319,6 +393,11 @@ namespace YasudaHaruto
             cart.SetSpeed(0f);
             cart.SetSpline(descent, end, false, true);
             if (m_battleLean) Destroy(m_battleLean);
+            if (m_centerLook)
+            {
+                Destroy(m_centerLook);
+                m_centerLook = null;
+            }
             if (m_arrivalLook)
             {
                 if (CameraManager.Instance) CameraManager.Instance.ResetCameraOrientation();

@@ -234,6 +234,54 @@ public class CameraManager : MonoBehaviour
         zoom.ChangeFOV010(duration, maxFOV);
     }
 
+    private CameraLookTargetChanger GetLookTargetChanger(bool fallbackToBattleCamera = true)
+    {
+        CinemachineCamera currentCamera = m_currentCamera.GetCamera();
+
+        if (currentCamera != null)
+        {
+            CameraLookTargetChanger currentChanger = currentCamera.GetComponent<CameraLookTargetChanger>();
+
+            if (currentChanger != null)
+            {
+                return currentChanger;
+            }
+        }
+
+        if (!fallbackToBattleCamera)
+        {
+            return null;
+        }
+
+        CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
+
+        if (battleCamera == null)
+        {
+            return null;
+        }
+
+        return battleCamera.GetComponent<CameraLookTargetChanger>();
+    }
+
+    public bool IsCurrentCameraLookingAtTarget()
+    {
+        CinemachineCamera currentCamera = m_currentCamera.GetCamera();
+
+        if (currentCamera == null)
+        {
+            return false;
+        }
+
+        CameraLookTargetChanger lookTargetChanger = currentCamera.GetComponent<CameraLookTargetChanger>();
+
+        if (lookTargetChanger != null)
+        {
+            return lookTargetChanger.HasLookTarget();
+        }
+
+        return currentCamera.LookAt != null;
+    }
+
     public bool IsBattleCameraLookingAtTarget()
     {
         CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
@@ -255,32 +303,19 @@ public class CameraManager : MonoBehaviour
 
     public void ResetCameraOrientation() 
     {
-        CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
-
-        if (battleCamera == null)
-        {
-            return;
-        }
-
-        CameraLookTargetChanger lookTargetChanger = battleCamera.GetComponent<CameraLookTargetChanger>();
+        CameraLookTargetChanger lookTargetChanger = GetLookTargetChanger();
 
         if (lookTargetChanger == null)
         {
             return;
         }
 
-       lookTargetChanger.ResetOrientation();
+        lookTargetChanger.ResetOrientation();
     }
 
     public void RegisterLookTarget(GameObject lookTarget)
     {
-        CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
-
-        if (battleCamera == null)
-        {
-            return;
-        }
-        CameraLookTargetChanger lookTargetChanger = battleCamera.GetComponent<CameraLookTargetChanger>();
+        CameraLookTargetChanger lookTargetChanger = GetLookTargetChanger();
 
         if (lookTargetChanger == null) 
         {
@@ -292,14 +327,7 @@ public class CameraManager : MonoBehaviour
 
     public void SetLookTarget(float duration)
     {
-        CinemachineCamera battleCamera = GetCameraByName("BattleCamera").GetCamera();
-
-        if (battleCamera == null)
-        {
-            return;
-        }
-
-        CameraLookTargetChanger lookTargetChanger = battleCamera.GetComponent<CameraLookTargetChanger>();
+        CameraLookTargetChanger lookTargetChanger = GetLookTargetChanger();
 
         if (lookTargetChanger == null) 
         {

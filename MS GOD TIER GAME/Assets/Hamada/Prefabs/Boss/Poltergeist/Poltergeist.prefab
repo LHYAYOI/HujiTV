@@ -986,7 +986,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &8192609681194877708
 Transform:
   m_ObjectHideFlags: 0
@@ -1058,6 +1058,9 @@ MonoBehaviour:
   m_leadTimeMultiplier: 1
   m_extraLeadTime: 0
   m_targetOffset: {x: 0, y: 0, z: 0}
+  m_bodyPartScaleMultiplier: 0.7
+  m_anchorCenterPull: 0.3
+  m_anchorSpreadAxisScale: {x: 1, y: 1, z: 1}
   m_onDeadEvent:
     m_PersistentCalls:
       m_Calls: []
@@ -1676,7 +1679,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8683819796061095964, guid: 75ccb6ea14a54564db3dcd6f377ab7c2, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 75ccb6ea14a54564db3dcd6f377ab7c2, type: 3}
       propertyPath: m_LocalPosition.x

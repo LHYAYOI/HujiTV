@@ -222,22 +222,22 @@ namespace YasudaHaruto
             source.y = Mathf.Max(source.y, view.transform.position.y + 2.8f);
             return source;
         }
-        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, float portraitLight, bool introduction, bool approachingEdge, bool snap)
+        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, float portraitLight, bool introduction, bool approachingEdge, bool snap, float eyeHeight = 1.45f)
         {
             Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
             fogMaterial.SetVector("_PortraitPosition", portraitPosition);
             fogMaterial.SetFloat("_Glow", portraitLight);
-            shaftFog.transform.position = new Vector3(focus.x, rider.position.y + 1.45f, focus.z);
+            shaftFog.transform.position = new Vector3(focus.x, rider.position.y + eyeHeight, focus.z);
             if (introduction && !approachingEdge && !snap) introClock += Time.deltaTime;
             float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.2f, 2.1f, introClock));
             float lean = introduction ? glance * Mathf.Lerp(.55f, 1f, introTracking) : 0f;
             introLean = snap ? lean : Mathf.MoveTowards(introLean, lean, Time.deltaTime);
             // 深く見下ろすときだけ視点を吹き抜け側へ寄せ、手前の段越しに額縁を追う。
-            float depth = rider.position.y + 1.45f - focus.y;
+            float depth = rider.position.y + eyeHeight - focus.y;
             float targetLowerLean = introduction ? 0f : 1.35f * lookWeight *
                 Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 7f, depth));
             lowerLean = snap ? targetLowerLean : Mathf.MoveTowards(lowerLean, targetLowerLean, 1.5f * Time.deltaTime);
-            Vector3 position = rider.position + Vector3.up * 1.45f + rider.forward * .75f + inward * (.85f + Mathf.Max(.7f * introLean, lowerLean));
+            Vector3 position = rider.position + Vector3.up * eyeHeight + rider.forward * .75f + inward * (.85f + Mathf.Max(.7f * introLean, lowerLean));
             float shake = Mathf.Clamp01((shakeUntil - Time.time) / ShakeSeconds);
             view.transform.position = position + shake * (rider.right * (.18f * Mathf.Sin(Time.time * 43f)) + Vector3.up * (.12f * Mathf.Sin(Time.time * 32f)));
             Vector3 toCenter = Vector3.ProjectOnPlane(focus - view.transform.position, Vector3.up);

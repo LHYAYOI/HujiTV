@@ -84,6 +84,9 @@ public class BodyPartMover : MonoBehaviour
     [SerializeField] float m_rippleFrameCornerRadius = 0.05f;
     [SerializeField] Vector2 m_rippleFrameManualHalfSize = Vector2.zero;
 
+    Vector3 m_baseAnchorPosition;
+    Vector3 m_baseLocalScale;
+    bool m_hasCachedBaseTransform;
     Vector3 m_startAnchorPosition;
     Quaternion m_startLocalRotation;
     Vector3 m_localSpinPivot;
@@ -139,12 +142,43 @@ public class BodyPartMover : MonoBehaviour
 
     private void Awake()
     {
-        if (m_anchor != null)
+        EnsureBaseTransformCached();
+        m_startLocalRotation = transform.localRotation;
+    }
+
+    private void EnsureBaseTransformCached()
+    {
+        if (m_hasCachedBaseTransform)
         {
-            m_startAnchorPosition = m_anchor.transform.localPosition;
+            return;
         }
 
-        m_startLocalRotation = transform.localRotation;
+        m_hasCachedBaseTransform = true;
+        m_baseLocalScale = transform.localScale;
+        if (m_anchor != null)
+        {
+            m_baseAnchorPosition = m_anchor.transform.localPosition;
+            m_startAnchorPosition = m_baseAnchorPosition;
+        }
+    }
+
+    // 初期アンカー位置・スケールを基準に、中心への寄り具合とパーツ倍率をリアルタイム適用する
+    public void ApplyLayoutScale(Vector3 anchorSpreadScale, float partScaleMultiplier)
+    {
+        EnsureBaseTransformCached();
+
+        float clampedScale = Mathf.Max(0.05f, partScaleMultiplier);
+        transform.localScale = m_baseLocalScale * clampedScale;
+
+        if (m_anchor == null)
+        {
+            return;
+        }
+
+        Vector3 currentOffsetFromStart = m_anchor.localPosition - m_startAnchorPosition;
+        Vector3 scaledStart = Vector3.Scale(m_baseAnchorPosition, anchorSpreadScale);
+        m_startAnchorPosition = scaledStart;
+        m_anchor.localPosition = scaledStart + currentOffsetFromStart;
     }
 
     void Start()

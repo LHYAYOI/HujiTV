@@ -35,11 +35,23 @@ public class CameraLookTargetChanger : MonoBehaviour
 
     public void ResetOrientation() 
     {
-        m_cinemachineCamera.LookAt = null;
+        if (m_transitionCoroutine != null)
+        {
+            StopCoroutine(m_transitionCoroutine);
+            m_transitionCoroutine = null;
+        }
+
+        if (m_cinemachineCamera != null)
+        {
+            m_cinemachineCamera.LookAt = null;
+            if (m_resetLookPoint != null)
+            {
+                m_cinemachineCamera.transform.rotation = m_resetLookPoint.transform.rotation;
+            }
+        }
 
         m_currentLookTarget = null;
-
-        m_cinemachineCamera.transform.rotation = m_resetLookPoint.transform.rotation;
+        m_lookTarget = null;
     }
 
     public void RegisterLookTarget(GameObject target) 
@@ -100,6 +112,7 @@ public class CameraLookTargetChanger : MonoBehaviour
         if (duration <= 0) 
         {
             m_anchor.transform.position = m_lookTarget.transform.position;
+            m_cinemachineCamera.LookAt = m_lookTarget.transform;
             return;
         }
 

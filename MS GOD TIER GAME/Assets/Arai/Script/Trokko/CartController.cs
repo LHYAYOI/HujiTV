@@ -146,8 +146,9 @@ public class CartController : MonoBehaviour
         
         bool followBattleCameraYaw =
             CameraManager.Instance != null &&
-            CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera" &&
-            CameraManager.Instance.IsBattleCameraLookingAtTarget() &&
+            (CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera" ||
+             CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BossBattleCamera") &&
+            CameraManager.Instance.IsCurrentCameraLookingAtTarget() &&
             Camera.main != null;
 
         if (followBattleCameraYaw)
