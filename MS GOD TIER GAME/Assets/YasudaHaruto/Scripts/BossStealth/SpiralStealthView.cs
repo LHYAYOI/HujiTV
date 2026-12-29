@@ -13,6 +13,8 @@ namespace YasudaHaruto
         private Color color;
         private float fogStart, fogEnd, shakeUntil;
         private bool initialized;
+        private bool fogApplied;
+        private bool battleFogOnly;
         private float gazeSlope;
         private float introLean, lowerLean;
         private float introClock, introTracking;
@@ -22,36 +24,91 @@ namespace YasudaHaruto
 
         public void Begin(Shader shaftFogShader)
         {
+            battleFogOnly = false;
+            EnsureRiderCamera();
+            EnsureShaftFog(shaftFogShader);
+            initialized = true;
+            ApplyStairFog(true);
+        }
+
+        /// <summary>肖像画戦のカメラだけ止め、上下の黒いフォグはボス戦でもそのまま維持（未生成なら生成）する。</summary>
+        public void BeginBattleFog(Shader shaftFogShader)
+        {
+            battleFogOnly = true;
+            EnsureShaftFog(shaftFogShader);
+            initialized = true;
+            if (!enabled) enabled = true;
+            ApplyStairFog(false);
+            if (fogMaterial) fogMaterial.SetFloat("_Glow", 0f);
+        }
+
+        public void UpdateBattleFog(Vector3 shaftCenter, float eyeWorldY)
+        {
+            if (!shaftFog) return;
+            if (fogMaterial) fogMaterial.SetFloat("_Glow", 0f);
+            shaftFog.transform.position = new Vector3(shaftCenter.x, eyeWorldY, shaftCenter.z);
+        }
+
+        public void EndBattleFog()
+        {
+            if (enabled) enabled = false;
+            else RestoreStairFog();
+        }
+
+        private void EnsureRiderCamera()
+        {
+            if (view) return;
             view = new GameObject("Staircase rider camera").AddComponent<CinemachineCamera>();
             view.transform.SetParent(transform, true);
             view.Priority = 1000;
             var lens = view.Lens;
             lens.FieldOfView = 65f;
             view.Lens = lens;
-            CreateShaftFog(shaftFogShader);
-            initialized = true;
-            ApplyStairFog();
+        }
+
+        private void EnsureShaftFog(Shader shaftFogShader)
+        {
+            if (!shaftFog && shaftFogShader) CreateShaftFog(shaftFogShader);
         }
 
         private void OnEnable()
         {
-            if (initialized) ApplyStairFog();
+            if (initialized) ApplyStairFog(!battleFogOnly && view != null);
         }
 
-        private void ApplyStairFog()
+        private void ApplyStairFog(bool enableRiderCamera)
         {
-            view.enabled = true;
-            shaftFog.gameObject.SetActive(true);
-            fog = RenderSettings.fog;
-            mode = RenderSettings.fogMode;
-            color = RenderSettings.fogColor;
-            fogStart = RenderSettings.fogStartDistance;
-            fogEnd = RenderSettings.fogEndDistance;
+            if (view) view.enabled = enableRiderCamera;
+            if (shaftFog) shaftFog.gameObject.SetActive(true);
+            if (!fogApplied)
+            {
+                fog = RenderSettings.fog;
+                mode = RenderSettings.fogMode;
+                color = RenderSettings.fogColor;
+                fogStart = RenderSettings.fogStartDistance;
+                fogEnd = RenderSettings.fogEndDistance;
+                fogApplied = true;
+            }
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = new Color(.008f, .008f, .012f);
             RenderSettings.fogStartDistance = 5f;
             RenderSettings.fogEndDistance = 21f;
+        }
+
+        private void RestoreStairFog()
+        {
+            if (view) view.enabled = false;
+            if (shaftFog) shaftFog.gameObject.SetActive(false);
+            if (fogApplied)
+            {
+                RenderSettings.fog = fog;
+                RenderSettings.fogMode = mode;
+                RenderSettings.fogColor = color;
+                RenderSettings.fogStartDistance = fogStart;
+                RenderSettings.fogEndDistance = fogEnd;
+                fogApplied = false;
+            }
         }
 
         private void CreateShaftFog(Shader shader)
@@ -262,13 +319,7 @@ namespace YasudaHaruto
         private void OnDisable()
         {
             if (!initialized) return;
-            view.enabled = false;
-            shaftFog.gameObject.SetActive(false);
-            RenderSettings.fog = fog;
-            RenderSettings.fogMode = mode;
-            RenderSettings.fogColor = color;
-            RenderSettings.fogStartDistance = fogStart;
-            RenderSettings.fogEndDistance = fogEnd;
+            RestoreStairFog();
         }
 
         private void OnDestroy()

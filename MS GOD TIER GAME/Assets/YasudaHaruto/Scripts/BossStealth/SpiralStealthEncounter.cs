@@ -60,7 +60,7 @@ namespace YasudaHaruto
         private SpiralStairRoute m_route;
         private StateMachine m_bossStates;
         private CinemachineCameraOffset m_battleLean;
-        private bool m_battle, m_bossSpawned, m_landing;
+        private bool m_battle, m_bossSpawned, m_landing, m_forwardReturned;
         private float m_arrivalSpeed;
         private float m_defeatedAt;
         private GameObject m_arrivalLook;
@@ -82,6 +82,8 @@ namespace YasudaHaruto
             if (server) server.CastMagicReceived -= OnCast;
             server = null;
             if (IsRunning && view) PauseStairEffects();
+            else if (m_battle && view) view.EndBattleFog();
+            if (cart) cart.SetSuppressBattleCameraYawFollow(false);
             if (m_centerLook) { Destroy(m_centerLook); m_centerLook = null; }
         }
 
@@ -247,11 +249,12 @@ namespace YasudaHaruto
             m_landingEnd = ResolveLandingEnd();
             m_onLandingApproach = startOffset < m_landingEnd - .01f;
             cart.SetSpline(descent, startOffset, false, true);
+            cart.SetSuppressBattleCameraYawFollow(true);
             previousPosition = cart.transform.position;
             IsRunning = true;
             portrait.gameObject.SetActive(true);
             m_patrol.Begin(portrait, warning.clip, previousPosition + Vector3.up * m_riderEyeHeight);
-            view = gameObject.AddComponent<SpiralStealthView>();
+            if (!view) view = gameObject.AddComponent<SpiralStealthView>();
             view.Begin(shaftFogShader);
             m_lighting = gameObject.AddComponent<SpiralStealthLighting>();
             m_lighting.Begin(damageScreen, lantern);
@@ -285,6 +288,9 @@ namespace YasudaHaruto
             IsRunning = false;
             m_battle = true;
             m_bossSpawned = false;
+            m_landing = false;
+            m_forwardReturned = false;
+            cart.SetSuppressBattleCameraYawFollow(true);
             cart.SetSpeed(rideSpeed);
             if (lantern) lantern.enabled = false;
             if (m_lighting) m_lighting.enabled = false;
@@ -292,7 +298,11 @@ namespace YasudaHaruto
             if (!RoutineRunner.instance) RoutineRunner.instance = gameObject.AddComponent<RoutineRunner>();
             var boss = secondPhase;
             m_bossStates = boss.GetComponent<StateMachine>();
-            if (view) view.enabled = false;
+
+            // 肖像画戦の上下の黒いフォグをボス戦でもそのまま維持（直接ボス戦に入った場合も生成）
+            if (!view) view = gameObject.AddComponent<SpiralStealthView>();
+            view.BeginBattleFog(shaftFogShader);
+            view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight);
 
             // ステージ中心（ボスが出現する位置）を注視するアンカーを用意
             if (!m_centerLook) m_centerLook = new GameObject("Boss Stage Center Look");
@@ -345,16 +355,20 @@ namespace YasudaHaruto
 
         private void AdvanceBattle()
         {
+            if (view && portrait)
+            {
+                view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight);
+            }
             if (m_battleLean)
                 m_battleLean.Offset = Vector3.MoveTowards(m_battleLean.Offset, m_landing ? Vector3.zero :
                     new Vector3(0f, .12f, .65f), Time.deltaTime);
-            if (!m_arrivalLook) UpdateCenterLookPosition();
+            if (!m_forwardReturned) UpdateCenterLookPosition();
             if (!m_bossSpawned)
             {
                 m_route.SetMiddleEnd(cart.SplineOffset + 8f);
                 return;
             }
-            if (!m_arrivalLook) PositionBattleBoss();
+            if (!m_forwardReturned) PositionBattleBoss();
             if (!m_landing)
             {
                 if (!(m_bossStates.GetCurrentState() is Death))
@@ -365,28 +379,39 @@ namespace YasudaHaruto
                 EncounterDefeatRecord.Record(ENCOUNTER_SPECIES.POLTERGEIST);
                 m_landing = true;
                 m_defeatedAt = Time.time;
+                // 螺旋階段の追加生成を終了し、現在の周回の直後に下の部分（under）を接続する
                 m_route.SetMiddleEnd(cart.SplineOffset + 1f);
-                m_arrivalSpeed = Mathf.Max(rideSpeed, (descent.CalculateLength() - cart.SplineOffset) / 6f);
+                m_arrivalSpeed = rideSpeed;
             }
 
-            if (!m_arrivalLook && Time.time - m_defeatedAt >= 3f && CameraManager.Instance)
+            // ボスの撃破演出が終わったらカメラを前方（進行方向）へ滑らかに戻し、下層へ向かう
+            if (!m_forwardReturned)
             {
-                m_arrivalLook = new GameObject("Look down the last stairs");
-                m_arrivalLook.transform.SetParent(cart.transform, false);
-                m_arrivalLook.transform.localPosition = new Vector3(0f, .8f, 6f);
-                CameraManager.Instance.RegisterLookTarget(m_arrivalLook);
-                CameraManager.Instance.SetLookTarget(1f);
-                if (m_centerLook)
+                bool deathFinished = !(m_bossStates.GetCurrentState() is Death deathState) || deathState.IsFinished;
+                if (deathFinished || Time.time - m_defeatedAt >= 6f)
                 {
-                    Destroy(m_centerLook);
-                    m_centerLook = null;
+                    m_forwardReturned = true;
+                    if (secondPhase) secondPhase.gameObject.SetActive(false);
+                    if (CameraManager.Instance)
+                    {
+                        // ResetCameraOrientation() を先に呼ぶと一瞬スナップするため、まず FPSCamera へ滑らかにブレンドする
+                        CameraManager.Instance.SwitchCamera("FPSCamera");
+                    }
+                    if (m_centerLook)
+                    {
+                        Destroy(m_centerLook);
+                        m_centerLook = null;
+                    }
+                    m_arrivalSpeed = Mathf.Clamp((descent.CalculateLength() - cart.SplineOffset) / 6f, rideSpeed, 8f);
                 }
             }
+
             float end = descent.CalculateLength();
             float remaining = end - cart.SplineOffset;
             if (remaining > .015f)
             {
-                float speed = Mathf.MoveTowards(cart.Speed, m_arrivalSpeed, Time.deltaTime * 2f);
+                float targetSpeed = m_forwardReturned ? m_arrivalSpeed : rideSpeed;
+                float speed = Mathf.MoveTowards(cart.Speed, targetSpeed, Time.deltaTime * 2f);
                 cart.SetSpeed(Mathf.Min(speed, Mathf.Sqrt(5f * remaining), remaining / Mathf.Max(.001f, Time.deltaTime)));
                 return;
             }
@@ -402,7 +427,10 @@ namespace YasudaHaruto
             {
                 if (CameraManager.Instance) CameraManager.Instance.ResetCameraOrientation();
                 Destroy(m_arrivalLook);
+                m_arrivalLook = null;
             }
+            if (view) view.EndBattleFog();
+            cart.SetSuppressBattleCameraYawFollow(false);
             m_battle = false;
             IsCleared = true;
             onCleared.Invoke();
