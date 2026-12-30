@@ -206,6 +206,21 @@ public class PoltergeistController : EnemyBase
         }
     }
 
+    public void ResetAnimationTrigger(string triggerName)
+    {
+        foreach (BodyPartMover part in m_wholeBody)
+        {
+            if (part != null)
+            {
+                Animator animator = part.GetAnimator();
+                if (animator != null)
+                {
+                    animator.ResetTrigger(triggerName);
+                }
+            }
+        }
+    }
+
     public void SetBodyMeshFlag(bool flag) 
     {
         foreach (BodyPartMover part in m_wholeBody)

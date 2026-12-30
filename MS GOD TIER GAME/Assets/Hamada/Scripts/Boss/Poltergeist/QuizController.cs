@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class QuizController : MonoBehaviour
 {
-    [SerializeField] QuizData m_quizData;
+    QuizData m_quizData;
     [SerializeField] Material m_defaultMaterial;
     [SerializeField] PoltergeistController m_poltergeistController;
     [SerializeField] TargetableObject m_selectCollider;
