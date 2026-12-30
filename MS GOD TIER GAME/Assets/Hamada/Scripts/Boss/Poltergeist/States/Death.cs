@@ -30,10 +30,12 @@ public class Death : StateBase
 
     PoltergeistController m_controller;
     Coroutine m_deathRoutine;
+    public bool IsFinished { get; private set; }
 
     public override void Awake()
     {
         m_deathRoutine = null;
+        IsFinished = false;
     }
 
     public override void Start()
@@ -58,6 +60,7 @@ public class Death : StateBase
         }
 
         StopDeathRoutine();
+        IsFinished = false;
 
         m_controller.SelectStateCollidersActivateFlag(false);
         m_controller.StunStateCollidersActivateFlag(false);
@@ -116,6 +119,7 @@ public class Death : StateBase
         //4. 各額縁が一個ずつ下へ落下する
         yield return m_controller.FallBodyPartsOneByOneRoutine(m_fallInterval, m_fallGravity, m_fallInitialVelocityY, m_fallSpinSpeed, m_fallDistance, m_randomizeFallOrder);
 
+        IsFinished = true;
         m_deathRoutine = null;
     }
 }

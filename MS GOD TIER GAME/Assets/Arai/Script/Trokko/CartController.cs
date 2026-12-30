@@ -34,6 +34,7 @@ public class CartController : MonoBehaviour
     private float m_splineAnchor = 0.0f; // 進んだ距離 - アンカーポイント
     
     private bool m_loopFlag = false;
+    private bool m_suppressBattleCameraYawFollow = false;
 
 
 
@@ -145,10 +146,10 @@ public class CartController : MonoBehaviour
         Vector3 euler = splineRot.eulerAngles;
         
         bool followBattleCameraYaw =
+            !m_suppressBattleCameraYawFollow &&
             CameraManager.Instance != null &&
-            (CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera" ||
-             CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BossBattleCamera") &&
-            CameraManager.Instance.IsCurrentCameraLookingAtTarget() &&
+            CameraManager.Instance.GetCurrentCamera().GetCameraName() == "BattleCamera" &&
+            CameraManager.Instance.IsBattleCameraLookingAtTarget() &&
             Camera.main != null;
 
         if (followBattleCameraYaw)
@@ -273,6 +274,11 @@ public class CartController : MonoBehaviour
     public void SetSpeed(float speed)
     {
         m_speed = speed;
+    }
+
+    public void SetSuppressBattleCameraYawFollow(bool suppress)
+    {
+        m_suppressBattleCameraYawFollow = suppress;
     }
 
     public void ResetSpeed()
