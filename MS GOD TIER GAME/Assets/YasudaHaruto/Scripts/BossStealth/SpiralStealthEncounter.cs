@@ -39,6 +39,24 @@ namespace YasudaHaruto
         [SerializeField] private string m_bossCameraName = "BossBattleCamera";
         [SerializeField, Min(0f), Tooltip("前方を向くカメラに切り替わってからボスを有効化して登場させるまでの待機時間（秒）")]
         private float m_bossAppearDelay = 2f;
+        [Header("ボス戦フォグパーティクル")]
+        [SerializeField, Tooltip("ボス戦中に下側の黒フォグへ追従再生するパーティクル Prefab（上向きに自動配置）")]
+        private ParticleSystem m_bossFogParticlePrefab;
+        [SerializeField, Tooltip("下側の黒フォグ用パーティクルの高さオフセット（目線基準）")]
+        private float m_bossFogParticleBottomY = -3.5f;
+        [Header("ボス戦ライティング（開始時に暗くし、終了時に元の螺旋階段の明るさへ戻す）")]
+        [SerializeField, Tooltip("オンにするとボス戦中だけ背景の環境光・太陽ライトを落とし、終了時に元へ戻す")]
+        private bool m_enableBossLightingDim = true;
+        [SerializeField, ColorUsage(false, true), Tooltip("ボス戦中の環境光（RenderSettings.ambientLight）")]
+        private Color m_bossAmbientColor = new Color(0.14f, 0.12f, 0.21f, 1f);
+        [SerializeField, Tooltip("ボス戦中の太陽ライト（Directional Light）の色")]
+        private Color m_bossSunColor = new Color(0.40f, 0.48f, 0.78f, 1f);
+        [SerializeField, Min(0f), Tooltip("ボス戦中の太陽ライトの強さ")]
+        private float m_bossSunIntensity = 0.22f;
+        [SerializeField, Min(0f), Tooltip("暗転・復帰にかけるフェード時間（秒）")]
+        private float m_bossLightingFadeSeconds = 1.5f;
+        [SerializeField, Tooltip("螺旋階段の基準 LightMood（未指定ならシーンから自動検索）")]
+        private LightMood m_spiralLightMood;
         [SerializeField] private UnityEvent onCleared = new UnityEvent();
         [SerializeField] private ScreenEffectManager damageScreen;
         [Header("デバッグ")]
@@ -70,6 +88,14 @@ namespace YasudaHaruto
         private bool m_holdForPass;
         private float m_landingEnd;
         private bool m_onLandingApproach;
+        private bool m_bossLightingActive;
+        private float m_bossLightingWeight;
+        private float m_bossLightingTarget;
+        private Color m_preBossAmbient;
+        private Light m_bossSunLight;
+        private LightPulse m_bossSunPulse;
+        private Color m_preBossSunColor;
+        private float m_preBossSunIntensity;
 
         private void Start()
         {
@@ -83,6 +109,7 @@ namespace YasudaHaruto
             server = null;
             if (IsRunning && view) PauseStairEffects();
             else if (m_battle && view) view.EndBattleFog();
+            RestoreBossLightingImmediately();
             if (cart) cart.SetSuppressBattleCameraYawFollow(false);
             if (m_centerLook) { Destroy(m_centerLook); m_centerLook = null; }
         }
@@ -98,6 +125,7 @@ namespace YasudaHaruto
 
         private void LateUpdate()
         {
+            UpdateBossLightingDim();
             if (IsCleared) return;
             if (m_battle)
             {
@@ -301,8 +329,9 @@ namespace YasudaHaruto
 
             // 肖像画戦の上下の黒いフォグをボス戦でもそのまま維持（直接ボス戦に入った場合も生成）
             if (!view) view = gameObject.AddComponent<SpiralStealthView>();
-            view.BeginBattleFog(shaftFogShader);
-            view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight);
+            view.BeginBattleFog(shaftFogShader, m_bossFogParticlePrefab, m_bossFogParticleBottomY);
+            view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight, m_bossFogParticleBottomY);
+            BeginBossLightingDim();
 
             // ステージ中心（ボスが出現する位置）を注視するアンカーを用意
             if (!m_centerLook) m_centerLook = new GameObject("Boss Stage Center Look");
@@ -357,7 +386,7 @@ namespace YasudaHaruto
         {
             if (view && portrait)
             {
-                view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight);
+                view.UpdateBattleFog(portrait.ShaftCenter, cart.transform.position.y + m_riderEyeHeight, m_bossFogParticleBottomY);
             }
             if (m_battleLean)
                 m_battleLean.Offset = Vector3.MoveTowards(m_battleLean.Offset, m_landing ? Vector3.zero :
@@ -391,6 +420,8 @@ namespace YasudaHaruto
                 if (deathFinished || Time.time - m_defeatedAt >= 6f)
                 {
                     m_forwardReturned = true;
+                    EndBossLightingDim();
+                    if (view) view.StopBattleFogParticles();
                     if (secondPhase) secondPhase.gameObject.SetActive(false);
                     if (CameraManager.Instance)
                     {
@@ -430,6 +461,7 @@ namespace YasudaHaruto
                 m_arrivalLook = null;
             }
             if (view) view.EndBattleFog();
+            EndBossLightingDim();
             cart.SetSuppressBattleCameraYawFollow(false);
             m_battle = false;
             IsCleared = true;
@@ -438,6 +470,114 @@ namespace YasudaHaruto
                 gameObject.AddComponent<GuideReturnRide>().BeginTerminalReturn(cart);
             else if (bedroomReturnRail)
                 gameObject.AddComponent<GuideReturnRide>().Begin(cart, bedroomReturnRail.GetComponent<SplineController2>().Spline);
+        }
+
+        private void BeginBossLightingDim()
+        {
+            if (!m_enableBossLightingDim) return;
+
+            if (m_spiralLightMood == null)
+            {
+                var follower = FindFirstObjectByType<SpiralStairVolumeFollower>(FindObjectsInactive.Include);
+                if (follower != null) m_spiralLightMood = follower.GetComponent<LightMood>();
+            }
+
+            if (!m_bossLightingActive)
+            {
+                m_preBossAmbient = RenderSettings.ambientLight;
+                m_bossSunLight = m_spiralLightMood != null ? m_spiralLightMood.Sun : LightMood.FindSun();
+                m_bossSunPulse = m_bossSunLight != null ? m_bossSunLight.GetComponent<LightPulse>() : null;
+
+                // チャプターセレクト等で螺旋階段ムードのフェード途中にボス戦へ入った場合でも、
+                // 肖像画戦と同じ螺旋階段基準の太陽値を「落とす前の値」として保持する
+                if (m_spiralLightMood != null)
+                {
+                    m_preBossSunColor = m_spiralLightMood.SunColor;
+                    m_preBossSunIntensity = m_spiralLightMood.SunIntensity;
+                }
+                else if (m_bossSunLight != null)
+                {
+                    bool pulseOn = m_bossSunPulse != null && m_bossSunPulse.isActiveAndEnabled;
+                    m_preBossSunColor = pulseOn ? m_bossSunPulse.BaseColor : m_bossSunLight.color;
+                    m_preBossSunIntensity = pulseOn ? m_bossSunPulse.BaseIntensity : m_bossSunLight.intensity;
+                }
+                m_bossLightingWeight = 0f;
+            }
+
+            m_bossLightingTarget = 1f;
+            m_bossLightingActive = true;
+            if (m_bossLightingFadeSeconds <= 0f)
+            {
+                m_bossLightingWeight = 1f;
+                ApplyBossLightingBlend(1f);
+            }
+        }
+
+        private void EndBossLightingDim()
+        {
+            if (!m_bossLightingActive) return;
+            m_bossLightingTarget = 0f;
+            if (m_bossLightingFadeSeconds <= 0f)
+            {
+                m_bossLightingWeight = 0f;
+                ApplyBossLightingBlend(0f);
+                m_bossLightingActive = false;
+            }
+        }
+
+        private void UpdateBossLightingDim()
+        {
+            if (!m_bossLightingActive) return;
+
+            // 復帰中に別エリアの LightMood（寝室など）へ切り替わった場合は新しいムードを優先する
+            if (m_bossLightingTarget <= 0f)
+            {
+                var director = FindFirstObjectByType<LightMoodDirector>();
+                if (director != null && director.Current != null && director.Current != m_spiralLightMood)
+                {
+                    m_bossLightingActive = false;
+                    return;
+                }
+            }
+
+            float step = m_bossLightingFadeSeconds > 0f ? Time.deltaTime / m_bossLightingFadeSeconds : 1f;
+            m_bossLightingWeight = Mathf.MoveTowards(m_bossLightingWeight, m_bossLightingTarget, step);
+            float eased = Mathf.SmoothStep(0f, 1f, m_bossLightingWeight);
+            ApplyBossLightingBlend(eased);
+
+            if (m_bossLightingTarget <= 0f && m_bossLightingWeight <= 0f)
+            {
+                m_bossLightingActive = false;
+            }
+        }
+
+        private void ApplyBossLightingBlend(float t)
+        {
+            RenderSettings.ambientLight = Color.Lerp(m_preBossAmbient, m_bossAmbientColor, t);
+            if (m_bossSunLight != null)
+            {
+                Color sunColor = Color.Lerp(m_preBossSunColor, m_bossSunColor, t);
+                float sunIntensity = Mathf.Lerp(m_preBossSunIntensity, m_bossSunIntensity, t);
+                if (m_bossSunPulse != null && m_bossSunPulse.isActiveAndEnabled)
+                {
+                    m_bossSunPulse.BaseColor = sunColor;
+                    m_bossSunPulse.BaseIntensity = sunIntensity;
+                }
+                else
+                {
+                    m_bossSunLight.color = sunColor;
+                    m_bossSunLight.intensity = sunIntensity;
+                }
+            }
+        }
+
+        private void RestoreBossLightingImmediately()
+        {
+            if (!m_bossLightingActive) return;
+            ApplyBossLightingBlend(0f);
+            m_bossLightingWeight = 0f;
+            m_bossLightingTarget = 0f;
+            m_bossLightingActive = false;
         }
 
         private void OnCast(PLAYER_SLOT slot, byte id, MAGIC_CAST_DIRECTION directionReceived)

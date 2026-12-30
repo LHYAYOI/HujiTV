@@ -86657,82 +86657,6 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
---- !u!1001 &2934193020
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_target
-      value: 
-      objectReference: {fileID: 540407834}
-    - target: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_bodyPartScaleMultiplier
-      value: 0.6
-      objectReference: {fileID: 0}
-    - target: {fileID: 7281368189609603662, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_Name
-      value: Poltergeist
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 2.3859448
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 7.0118275
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 0.99508333
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: -0.099041834
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: -11.368
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8192609681194877708, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
---- !u!114 &2934193021 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 5111344689825988219, guid: db8bad21bcab6424199443f73a7a18f8, type: 3}
-  m_PrefabInstance: {fileID: 2934193020}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 29e17b63d2ba9114995869bbee9ca835, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: '::'
 --- !u!1 &2934193101 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1895140199602019583, guid: 0e4b469007e3b784da93dc4aca2728a5, type: 3}
@@ -92899,6 +92823,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1811449452573163193, guid: 7cc828edb4d6a004b971610c42a3f0c0, type: 3}
+      propertyPath: m_target
+      value: 
+      objectReference: {fileID: 540407834}
     - target: {fileID: 2473299368387254587, guid: 7cc828edb4d6a004b971610c42a3f0c0, type: 3}
       propertyPath: m_cart
       value: 
@@ -92919,10 +92847,6 @@ PrefabInstance:
       propertyPath: approach
       value: 
       objectReference: {fileID: 1119496382}
-    - target: {fileID: 8843610832968581338, guid: 7cc828edb4d6a004b971610c42a3f0c0, type: 3}
-      propertyPath: secondPhase
-      value: 
-      objectReference: {fileID: 2934193021}
     - target: {fileID: 8843610832968581338, guid: 7cc828edb4d6a004b971610c42a3f0c0, type: 3}
       propertyPath: bedroomReturnRail
       value: 
@@ -94080,7 +94004,6 @@ SceneRoots:
   - {fileID: 7461231882224891855}
   - {fileID: 543519378}
   - {fileID: 701801001}
-  - {fileID: 2934193020}
   - {fileID: 2099321327}
   - {fileID: 706797900}
   - {fileID: 1690328781}
