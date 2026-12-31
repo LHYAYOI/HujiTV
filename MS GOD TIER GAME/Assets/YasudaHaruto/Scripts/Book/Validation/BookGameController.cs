@@ -138,6 +138,7 @@ namespace YasudaHaruto.BookValidation
         private Coroutine m_tabNavigation;
         private bool m_turningToTab;
         private int m_tabTarget;
+        internal PageData MenuSelection { get; set; }
         internal bool TurningToTab => m_turningToTab;
         private Func<bool> m_canEdit;
         private int m_maxPageCount;

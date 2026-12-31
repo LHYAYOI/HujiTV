@@ -5,7 +5,7 @@ namespace YasudaHaruto.Editor
 {
     internal static class SoftEdgePulsePreview
     {
-        private const string Menu = "Tools/Yasuda/Preview/Soft Edge Pulse";
+        private const string Menu = "Tools/YasudaHaruto/Preview/Soft Edge Pulse";
 
         [MenuItem(Menu, true)]
         private static bool CanPlay() => Application.isPlaying && Camera.main;

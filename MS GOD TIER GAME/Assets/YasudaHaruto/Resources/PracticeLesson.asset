@@ -16,6 +16,23 @@ MonoBehaviour:
   Ghost: {fileID: 11400000, guid: 2d8e5ed72153e764aa10394559ef62d3, type: 2}
   Smell: {fileID: 11400000, guid: 992c0a84a267b6145ac444db66fc687e, type: 2}
   Open: {fileID: 11400000, guid: 027087e6411f8ce4d8264ba15e946d3d, type: 2}
+  RightHand: "右利き"
+  LeftHand: "左利き"
+  Choose: "\u30eb\u30fc\u30f3\u3092\u66f8\u304f\u624b\u3092\u3048\u3089\u307c\u3046"
+  Cover: "\u8868\u7d19\u3092\u5de6\u306b\u3081\u304f\u3063\u3066\u3001\u672c\u3092\u958b\u3053\u3046"
+  Jump: "\u30e1\u30cb\u30e5\u30fc\u3067\u300c\u30dc\u30fc\u30eb\u3092\u6295\u3052\u308b\u300d\u3092\u9078\u307c\u3046"
+  Shoot: "\u597d\u304d\u306a\u30b8\u30e5\u30e2\u30f3\u3092\u81ea\u5206\u306e\u7684\u306b\u5f53\u3066\u3088\u3046"
+  Read: "\u30aa\u30d0\u30b1\u5927\u5168\u3067\u9752\u3044\u5b50\u306e\u5f31\u70b9\u3092\u8abf\u3079\u3088\u3046"
+  Return: "\u5f31\u70b9\u306e\u30b8\u30e5\u30e2\u30f3\u3092\u5f53\u3066\u3088\u3046"
+  StorySeconds: 15
+  StoryLines:
+  - "\u304a\u6bcd\u3055\u3093\u3068\u3051\u3093\u304b\u3092\u3057\u305f\u7537\u306e\u5b50\u3002"
+  - "\u3060\u3044\u3058\u306a\u82b1\u3073\u3093\u3092\u5272\u3063\u3066\u3057\u307e\u3063\u3066\u2026\u2026"
+  - "\u6ce3\u3044\u3066\u3001"
+  - "\u6ce3\u3044\u3066\u3001\u6ce3\u3044\u3066\u2026\u2026"
+  - "\u305d\u3057\u3066\u3001\u7720\u308a\u307e\u3057\u305f\u3002"
+  - "\u305d\u3057\u3066\u2026\u2026"
+  - "\u76ee\u3092\u899a\u307e\u3059\u3068\u2026\u2026"
   Welcome: "\u3088\u3046\u3053\u305D\uFF01\u3000\u3075\u305F\u308A\u3067\u9B54\u6CD5\u3092\u7DF4\u7FD2\u3057\u3088\u3046"
   First: "\u30DC\u30FC\u30EB\u306E\u30EB\u30FC\u30F3\u3092\u306A\u305E\u3063\u3066\u3001\u81EA\u5206\u306E\u7684\u306B\u5F53\u3066\u3088\u3046\uFF01"
   Again: "\u9752\u3044\u304A\u5316\u3051\u3060\uFF01\u3000\u3082\u3046\u4E00\u5EA6\u30DC\u30FC\u30EB\u3092\u5F53\u3066\u3066\u307F\u3088\u3046"
@@ -23,6 +40,32 @@ MonoBehaviour:
   Solve: "\u30B8\u30E5\u30E2\u30F3\u5927\u5168\u306B\u623B\u3063\u3066\u3001\u9752\u3044\u304A\u5316\u3051\u306E\u82E6\u624B\u306A\u9B54\u6CD5\u3092\u5F53\u3066\u3088\u3046"
   Door: "\u6700\u5F8C\u306F\u300C\u958B\u3051\u308B\u300D\u3092\u771F\u3093\u4E2D\u306E\u6249\u306B\u5F53\u3066\u3088\u3046\uFF01"
   Exit: "\u304A\u307F\u3054\u3068\uFF01\u3000\u3044\u3063\u3066\u3089\u3063\u3057\u3083\u3044\uFF01"
+  Seats:
+    LeftPrefix: "P1　"
+    RightPrefix: "P2　"
+    OpenBook: "本を開こう"
+    LeftTarget: "左の的"
+    RightTarget: "右の的"
+    OpenGuide: "左上の栞をタップ"
+    Door: "上へ　開ける"
+    Done: "できた！"
+  Feedback:
+    AimLeft: "左の矢印を使おう"
+    AimRight: "右の矢印を使おう"
+    AimUp: "上の矢印を使おう"
+    WrongSpell: "別の魔法を試そう"
+    Resisted: "効かない…！"
+  Tablet:
+    Trace: "ルーンの線を端からなぞろう"
+    CastLeft: "完成したルーンを左の矢印まで動かして離そう"
+    CastRight: "完成したルーンを右の矢印まで動かして離そう"
+    CastUp: "完成したルーンを上の矢印まで動かして離そう"
+    OpenGuide: "左上の紫の栞からオバケ大全を開こう"
+    ReadHint: "青いお化けのヒントを読もう"
+    BackToSpells: "左上のオレンジの栞からジュモン大全に戻ろう"
+    FindSmell: "ページをめくって「におい」を探そう"
+    FindOpen: "「開ける」のページにめくろう"
+    Done: "できた！"
   IntroSeconds: 2.8
   ReadSeconds: 3
   FlightSeconds: 0.45

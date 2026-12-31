@@ -56,7 +56,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
             catch (Exception error) { Directory.CreateDirectory("Temp/RollerCoasterStoryboard"); File.WriteAllText("Temp/RollerCoasterStoryboard/result.txt", error.ToString()); Debug.LogException(error); if (Application.isBatchMode) EditorApplication.Exit(1); }
         }
 
-        [MenuItem("Tools/Roller Coaster/Build Image Course 1-11")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Build Image Course 1-11")]
         public static void Build()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -333,7 +333,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
         }
 
 
-        [MenuItem("Tools/Roller Coaster/Rebuild Image Course Duct Enclosure")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Rebuild Image Course Duct Enclosure")]
         internal static void RebuildDuctEnclosure()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -396,7 +396,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
             AssetDatabase.SaveAssets();
         }
 
-        [MenuItem("Tools/Roller Coaster/Apply Camera And Crossing Refinement")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Apply Camera And Crossing Refinement")]
         internal static void ApplyPresentationRefinement()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)

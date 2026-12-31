@@ -134,7 +134,7 @@ public partial class RuneEditorWindow : EditorWindow
     private const float TEST_SAMPLE_INTERVAL = 0.005f;
 
 
-    [MenuItem("Tools/Rune Editor")]
+    [MenuItem("Tools/YasudaHaruto/Rune Editor")]
     public static void Open()
     {
         GetWindow<RuneEditorWindow>("Rune Editor");

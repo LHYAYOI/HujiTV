@@ -23,6 +23,49 @@ namespace YasudaHaruto.Tutorial
             server.CastSelectionChanged += Select;
         }
 
+#if UNITY_EDITOR
+        // Editorでは初めて粒子を描画する際にマテリアル初期化が集中する。
+        // タイトル準備中に練習用ボールの見た目と発射光だけを小さな別画面で描画する。
+        // 発射処理・衝突判定・通信は起動しない。
+        public void PreloadBallVisuals(PracticeLesson lesson)
+        {
+            var ball = lesson?.Ball?.Action?.MagicData;
+            if (!ball || Spells == null) return;
+            var prefab = System.Array.Find(Spells, spell => spell && spell.GetMagicData() == ball);
+            if (!prefab) return;
+
+            const int previewLayer = 31;
+            var root = new GameObject("Practice particle warmup");
+            root.transform.position = Vector3.down * 2000f;
+            var camera = root.AddComponent<Camera>();
+            var texture = new RenderTexture(32, 32, 16);
+            camera.targetTexture = texture;
+            camera.cullingMask = 1 << previewLayer;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.farClipPlane = 10f;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+
+            // 破棄予約を先に行い、直後にチャプターを変更しても残さない。
+            Destroy(root, .12f);
+            Destroy(texture, .15f);
+            var visual = prefab.transform.Find("Visual");
+            if (visual) Prepare(visual.gameObject);
+            Prepare(prefab.GetKiranEffect());
+
+            void Prepare(GameObject source)
+            {
+                if (!source) return;
+                var copy = Instantiate(source, root.transform, false);
+                copy.transform.localPosition = Vector3.forward * 3f;
+                foreach (var child in copy.GetComponentsInChildren<Transform>(true))
+                    child.gameObject.layer = previewLayer;
+                foreach (var particle in copy.GetComponentsInChildren<ParticleSystem>())
+                    particle.Play(false);
+            }
+        }
+#endif
+
         private void OnDisable()
         {
             if (!m_server) return;
@@ -34,7 +77,7 @@ namespace YasudaHaruto.Tutorial
         public void Show(PRACTICE_STEP step)
         {
             m_selected = 0;
-            bool shooting = step == PRACTICE_STEP.BALL || step == PRACTICE_STEP.RESIST ||
+            bool shooting = m_room.Shooting || step == PRACTICE_STEP.BALL || step == PRACTICE_STEP.RESIST ||
                 step == PRACTICE_STEP.WEAKNESS;
             Prepare(LeftRing, Left, shooting && (m_room.Players & 1) != 0);
             Prepare(RightRing, Right, shooting && (m_room.Players & 2) != 0);
@@ -76,6 +119,9 @@ namespace YasudaHaruto.Tutorial
         public MagicBulletController Launch(PLAYER_SLOT seat, byte magic, MAGIC_CAST_DIRECTION direction,
             Transform muzzle, TargetableObject target, bool hit)
         {
+            // 洞窟では即時魔法も方向の練習に使う。専用弾がない場合だけ練習用のボールを飛ばす。
+            if (m_room.Story && !System.Array.Exists(Spells, p => p && p.GetMagicData().MagicId == magic))
+                magic = m_room.Lesson.Ball.Action.MagicData.MagicId;
             foreach (var prefab in Spells)
             {
                 if (!prefab || prefab.GetMagicData().MagicId != magic) continue;

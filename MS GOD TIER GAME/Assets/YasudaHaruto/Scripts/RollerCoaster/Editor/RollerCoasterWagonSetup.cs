@@ -13,7 +13,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
     {
         internal const string Source = "Assets/map/wagon/wagon.fbx";
 
-        [MenuItem("Tools/Roller Coaster/Add Wagon Ride Foreground")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Add Wagon Ride Foreground")]
         internal static void Apply()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)

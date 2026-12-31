@@ -300,7 +300,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
         }
 
 
-        [MenuItem("Tools/Roller Coaster/Create Course In RollerCoaster Scene")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Create Course In RollerCoaster Scene")]
         internal static void CreateInScene()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)

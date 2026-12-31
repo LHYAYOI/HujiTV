@@ -9,6 +9,7 @@ namespace YasudaHaruto.BookValidation
     internal sealed class BookPageTabs : MonoBehaviour
     {
         private Button m_catalogTab;
+        private BookPageMenu m_menu;
         private Material m_tabLight;
         private bool m_lightingTabs;
         private static readonly int s_lightAmount = Shader.PropertyToID("_LightAmount");
@@ -30,7 +31,7 @@ namespace YasudaHaruto.BookValidation
         private RectTransform m_strip;
         private RectTransform m_coverClip;
 
-        public void Initialize(BookGameController book, BookGameDragInput input)
+        public void Initialize(BookGameController book, BookGameDragInput input, Font menuFont = null)
         {
             m_book = book;
             m_input = input;
@@ -57,6 +58,13 @@ namespace YasudaHaruto.BookValidation
             m_catalogTab.image.rectTransform.anchorMin = m_catalogTab.image.rectTransform.anchorMax = Vector2.zero;
             m_catalogTab.image.rectTransform.pivot = new Vector2(0f, 0f);
             m_catalogTab.onClick.AddListener(m_book.SwitchCatalog);
+            // 大全切り替えはどちらの表示でも同じ位置・動きにする。
+            if (menuFont)
+            {
+                m_menu = canvas.AddComponent<BookPageMenu>();
+                m_menu.Initialize(book, menuFont);
+            }
+
             var shader = Resources.Load<Shader>("BookTabs/TabLight");
             if (shader) m_tabLight = new Material(shader);
         }
@@ -71,7 +79,10 @@ namespace YasudaHaruto.BookValidation
                 m_book.BookView.DisplayImage.isActiveAndEnabled && bookRect.Value.width > 0f;
             m_strip.gameObject.SetActive(visible);
             if (!visible)
+            {
+                if (m_menu) m_menu.CloseAndHide();
                 return;
+            }
 
             if (!ReferenceEquals(pages, m_pages))
                 Rebuild(pages);
@@ -147,6 +158,12 @@ namespace YasudaHaruto.BookValidation
                 (inserted - m_catalogTab.image.rectTransform.anchoredPosition.y) / Mathf.Max(1f, catalogWidth));
             m_catalogClip.SetHiddenFraction(catalogHidden);
             m_catalogTab.image.raycastPadding = new Vector4(0f, catalogHidden * catalogWidth, 0f, 0f);
+
+            if (m_menu)
+            {
+                m_menu.Refresh(rect);
+                return;
+            }
 
             for (int i = 0; i < m_tabs.Count; i++)
             {
@@ -230,6 +247,12 @@ namespace YasudaHaruto.BookValidation
             m_bodyClips.Clear();
             m_pages = pages;
             m_catalogTab.image.sprite = LoadArt(pages[0].Data.PageType == PAGE_TYPE.MAGIC ? "Obake" : "Jumon");
+            if (m_menu)
+            {
+                m_menu.Rebuild(pages);
+                return;
+            }
+
             for (int i = 0; i < pages.Count; i++)
             {
                 PageData page = pages[i].Data;
@@ -250,49 +273,7 @@ namespace YasudaHaruto.BookValidation
                 button.onClick.AddListener(() => m_book.NavigateToTab(spread));
                 m_tabs.Add(button);
 
-                var rune = page.Interaction?.RuneData;
-                Graphic icon;
-                string art = page.PageId switch
-                {
-                    1 => "Close", 2 => "Drop", 3 => "Fire", 4 => "SetBarrier",
-                    5 => "ThrowBall", 6 => "ThrowMakura",
-                    7 => "AI_Light", 8 => "AI_Open", 9 => "Coron-22",
-                    10 => "AI_Water", 11 => "AI_Dark", 12 => "AI_Take", 13 => "AI_Tooth",
-                    _ => null
-                };
-                if (art != null)
-                {
-                    var image = new GameObject("Spell Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                    image.sprite = LoadArt(art);
-                    image.preserveAspect = true;
-                    icon = image;
-                }
-                else if (page.PageType == PAGE_TYPE.MAGIC && rune != null)
-                {
-                    var line = new GameObject("Rune", typeof(RectTransform), typeof(RuneLineGraphic)).GetComponent<RuneLineGraphic>();
-                    line.SetStrokes(rune.TraceData.Strokes);
-                    line.color = new Color32(89, 53, 43, 255);
-                    line.LineWidth = 3f;
-                    icon = line;
-                }
-                else
-                {
-                    var image = new GameObject("Page Illustration", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
-                    var illustrations = page.LeftVisualData.Images;
-                    var sprite = page.TabIllustration ? page.TabIllustration : illustrations != null && illustrations.Count > 0 ? illustrations[0]?.Sprite : null;
-                    if (sprite != null)
-                    {
-                        // The guide illustrations occupy the center of the printed page art.
-                        var source = sprite.rect;
-                        var texture = sprite.texture;
-                        image.texture = texture;
-                        image.uvRect = new Rect((source.x + source.width * 0.15f) / texture.width,
-                            (source.y + source.height * 0.26f) / texture.height,
-                            source.width * 0.70f / texture.width, source.height * 0.47f / texture.height);
-                    }
-                    image.enabled = sprite != null;
-                    icon = image;
-                }
+                Graphic icon = CreateIcon(page);
                 icon.transform.SetParent(tab.transform, false);
                 icon.raycastTarget = false;
                 icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(.5f, 0f);
@@ -300,6 +281,55 @@ namespace YasudaHaruto.BookValidation
                 m_bodyClips.Add(tab.AddComponent<BookTabPaperClip>());
             }
         }
+        // 栞と一覧で同じページに同じ絵を使う。アイコンのない呪文はルーンを描く。
+        internal static Graphic CreateIcon(PageData page)
+        {
+            var rune = page.Interaction?.RuneData;
+            Graphic icon;
+            string art = page.PageId switch
+            {
+                1 => "Close", 2 => "Drop", 3 => "Fire", 4 => "SetBarrier",
+                5 => "ThrowBall", 6 => "ThrowMakura",
+                7 => "AI_Light", 8 => "AI_Open", 9 => "Coron-22",
+                10 => "AI_Water", 11 => "AI_Dark", 12 => "AI_Take", 13 => "AI_Tooth",
+                _ => null
+            };
+            if (art != null)
+            {
+                var image = new GameObject("Spell Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                image.sprite = LoadArt(art);
+                image.preserveAspect = true;
+                icon = image;
+            }
+            else if (page.PageType == PAGE_TYPE.MAGIC && rune != null)
+            {
+                var line = new GameObject("Rune", typeof(RectTransform), typeof(RuneLineGraphic)).GetComponent<RuneLineGraphic>();
+                line.SetStrokes(rune.TraceData.Strokes);
+                line.color = new Color32(89, 53, 43, 255);
+                line.LineWidth = 3f;
+                icon = line;
+            }
+            else
+            {
+                var image = new GameObject("Page Illustration", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+                var illustrations = page.LeftVisualData?.Images;
+                var sprite = page.TabIllustration ? page.TabIllustration : illustrations != null && illustrations.Count > 0 ? illustrations[0]?.Sprite : null;
+                if (sprite != null)
+                {
+                    // The guide illustrations occupy the center of the printed page art.
+                    var source = sprite.rect;
+                    var texture = sprite.texture;
+                    image.texture = texture;
+                    image.uvRect = new Rect((source.x + source.width * 0.15f) / texture.width,
+                        (source.y + source.height * 0.26f) / texture.height,
+                        source.width * 0.70f / texture.width, source.height * 0.47f / texture.height);
+                }
+                image.enabled = sprite != null;
+                icon = image;
+            }
+            return icon;
+        }
+
         private static Sprite LoadArt(string name) => Resources.Load<Sprite>("BookTabs/Icon_" + name);
     }
 

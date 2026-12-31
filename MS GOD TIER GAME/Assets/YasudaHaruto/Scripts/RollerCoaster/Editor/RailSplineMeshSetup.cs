@@ -14,7 +14,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
         internal const string ModelPath = "Assets/map/bunki/duct_lane.fbx";
 
 
-        [MenuItem("Tools/Roller Coaster/Create Rail Sample")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Create Rail Sample")]
         public static void CreateSample()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)

@@ -13,7 +13,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
     internal static class RollerCoasterBreakthroughSetup
     {
         private const string Folder = "Assets/YasudaHaruto/Data/RollerCoaster/Breakthrough";
-        [MenuItem("Tools/Roller Coaster/Apply Breakthrough Finale")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Apply Breakthrough Finale")]
         internal static void Apply()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -104,7 +104,7 @@ namespace YasudaHaruto.RollerCoaster.Editor
         }
 
 
-        [MenuItem("Tools/Roller Coaster/Refine Smooth Camera And Full Boards")]
+        [MenuItem("Tools/YasudaHaruto/Roller Coaster/Refine Smooth Camera And Full Boards")]
         internal static void RefineCameraAndBoards()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)

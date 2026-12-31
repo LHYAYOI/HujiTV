@@ -38,6 +38,14 @@ namespace YasudaHaruto.BookValidation
         [SerializeField] private RectTransform m_bookmarkArea;
 
 
+        private BOOK_PAGE_SIDE m_side = BOOK_PAGE_SIDE.LEFT;
+
+        internal void PlaceRune(bool right, Transform page)
+        {
+            m_side = right ? BOOK_PAGE_SIDE.RIGHT : BOOK_PAGE_SIDE.LEFT;
+            m_runeArea.SetParent(page, false);
+        }
+
         // 画面座標から本のページのエリアを検出する
         public bool TryDetect(Vector2 screenPosition, out BOOK_AREA_TYPE area, out Vector2 normalizedPosition, bool includeRune = true)
         {
@@ -56,13 +64,13 @@ namespace YasudaHaruto.BookValidation
             //    return true;
             //}
 
+            if (includeRune && side == m_side && TryHitArea(ray, m_runeArea, out normalizedPosition))
+            {
+                area = BOOK_AREA_TYPE.RUNE;
+                return true;
+            }
             if (side == BOOK_PAGE_SIDE.LEFT)
-            {// 左ページのエリアを検出
-                if (includeRune && TryHitArea(ray, m_runeArea, out normalizedPosition))
-                {
-                    area = BOOK_AREA_TYPE.RUNE;
-                    return true;
-                }
+            {
 
                 if (TryHitArea(ray, m_previousPageArea, out normalizedPosition))
                 {// 前のページエリアが優先される
@@ -125,14 +133,14 @@ namespace YasudaHaruto.BookValidation
         public bool TryGetRuneScreenRect(out Rect rect)
         {
             rect = default;
-            return m_mapper != null && m_mapper.TryGetScreenRect(m_runeArea, out rect);
+            return m_mapper != null && m_mapper.TryGetScreenRect(m_runeArea, m_side, out rect);
         }
 
 
         public bool TryGetGraphicScreenRect(RectTransform graphic, out Rect rect)
         {
             rect = default;
-            return m_mapper != null && m_mapper.TryGetScreenRect(graphic, out rect);
+            return m_mapper != null && m_mapper.TryGetScreenRect(graphic, m_side, out rect);
         }
 
 
@@ -157,8 +165,8 @@ namespace YasudaHaruto.BookValidation
                 return false;
             }
 
-            if (side != BOOK_PAGE_SIDE.LEFT)
-            {// 左ページ以外の場合は無効
+            if (side != m_side)
+            {// 書き始めと同じ側でのみ筆跡を追う
                 return false;
             }
 

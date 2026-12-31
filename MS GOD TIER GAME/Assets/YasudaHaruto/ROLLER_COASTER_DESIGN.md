@@ -10,7 +10,7 @@
 - RollerCoaster SceneのTrial Cart配下へRide Wagon Foregroundを追加し、wagon.fbxをPrefab接続で使用。親のlocalPosition=(0,0.46,0.95)、scale=1.15。元モデルのmain.mat／warning.matを割り当て、画面下の左右の縁と前面が見えるように配置。FBX／原本Material／Import設定は変更していない。
 - TrialRideのm_foregroundVisualに専用rootを指定。自車Rendererをlayer2へ隠す処理から、このroot配下だけを除外する。表示部には既存のUIレイヤー5を使用し、走行用LightのcullingMaskから5を除外、専用の弱いPoint Light（0.08、range2.5、影なし）を追加。ProjectSettingsのレイヤー設定は変更しない。車体自身の影は無効、Colliderは付けない。
 - カメラに完全固定せずCart側へ取り付けたため、カメラの揺れ・ガタンという復帰衝撃・ブレーキ振動・着地の沈みと車体の縁の相対運動が見える。通常の自車本体は非表示のまま。速度やレール・囲い・遭遇タイミングを変えない。
-- 専用Editor補助RollerCoasterWagonSetupを追加。Tools > Roller Coaster > Add Wagon Ride Foregroundで再配置可能。位置・大きさはSceneのRide Wagon Foreground、表示参照はTrial Ride > Foreground Visualで調整する。固定検証コマンドwagon／wagon-inspectも追加。
+- 専用Editor補助RollerCoasterWagonSetupを追加。Tools > YasudaHaruto > Roller Coaster > Add Wagon Ride Foregroundで再配置可能。位置・大きさはSceneのRide Wagon Foreground、表示参照はTrial Ride > Foreground Visualで調整する。固定検証コマンドwagon／wagon-inspectも追加。
 - 別出力C#／Unity内コンパイル成功（既存World未使用警告のみ）。最終Playで画面下にwagonが見え、カメラのマスクで隠れないことを確認。全11区間完走、5台の可視・通過、両天井開放、カーブ出口の衝撃、着地停止／視点復帰／発進、Pause/Resume、ゴール停止、Restart、実行時Errorなし。視点と相手車両の最短距離0.449m。
 - 記録：Temp/RollerCoasterStoryboard/result.txt、tuning-0.png／tuning-3.png／landing-recovered.png等。wagon-inspect.txt／wagon-preview.pngは素材調査用。既存の本／PageView・他のコース変更と担当外は保持。Commit／Push等なし。体感や最終的な表示量のユーザー確認は未実施。
 
@@ -47,7 +47,7 @@
 - ユーザー指定：円筒形ダクト素材を主に使い、構造上隙間が生まれる箇所を四角形で補う。以前の画像①〜⑪版はSource Ductのテクスチャ／材質を使っていたが、通路断面そのものは四角だった。この点を訂正し、形状も元モデルに合わせた。
 - 原本Assets/map/duct/duct.fbxのduct_straightから開口断面（位置／UV）を抽出し、周方向32分割で通常通路・カーブへ掃引する生成へ変更。原本FBX／Material／Import設定は変更しない。幅6m／高さ6mを維持し、モデル断面を正規化して通路寸法へ合わせる。直線モデルを曲線にそのまま重ねて並べず、断面を使った連続メッシュとして生成する。
 - 分岐・並走・横断の広い空間と上下を接続する落下シャフトは四角い構造で保持。通常パイプの端4mで円筒から四角へ補間し、開口を同じ位置へつなぐ。可動天井の周囲も四角へ滑らかに変化させ、既存の張り出しと収納を維持する。
-- Tools > Roller Coaster > Rebuild Image Course Duct Enclosureを追加。現在のSpline・レール・速度・車両モデル・イベントの調整を保持して囲いと天井だけを再生成できる。画像コース全体の生成メニューでも円筒断面を使用する。StoryboardのConfigureCeilingsはEditor専用。
+- Tools > YasudaHaruto > Roller Coaster > Rebuild Image Course Duct Enclosureを追加。現在のSpline・レール・速度・車両モデル・イベントの調整を保持して囲いと天井だけを再生成できる。画像コース全体の生成メニューでも円筒断面を使用する。StoryboardのConfigureCeilingsはEditor専用。
 - 今回は起動中のRollerCoaster Sceneで囲いのみ再生成して保存。ユーザーの既存変更（本／PageView、現在の車両など）を保持。⑨⑩のCrossing Lead=2.1も維持した。他担当・共有設定は変更せず、Commit／Push等なし。
 - 確認：別出力C#コンパイル成功（既存World未使用警告のみ）。Unityで円筒断面への斜めray検査、4,001点のSpline frame、990地点の壁／床の閉鎖、⑧の切れ目への視線を確認。最終Playで全11区間完走、5台の可視・通過、両天井開放、着地停止／視点復帰／再発進、Pause/Resume、ゴール停止、Restart、実行時Errorなし。視点と相手車両の箱の最短距離0.925m。
 - 記録：Temp/RollerCoasterStoryboard/result.txt、section-02.png（円筒通路）、section-04.png（四角い分岐）、ceiling-7-approach.pngなど。旧囲いの未参照生成Meshは全プロジェクトの資産依存関係を保護して整理する。ユーザーの体感の最終確認は未実施。
@@ -84,7 +84,7 @@
 - ④・⑤の対向車、⑥の左側並走から別通路へ抜ける車両、⑦・⑧の上がる天井、⑧の見せ線路の切れ目と連続する右ルート、⑨・⑩の右→左の横断車両、⑪の火花・振動と速度維持／加速落下を接続。新しい車両は仮モデル。全イベントは自車の進行に同期し、停止中に先へ進まずRestartで戻る。
 - 速度はTrial Rideの `RollerCoasterStoryboard > Speeds` の曲線で管理。入口3、急降下36、カーブ31、後半22〜29、落下は29から重力相当で加速、着地後2.4、ゴールで停止。旧RollerCoasterSpeedProfileは無効化して保持する。旧プロファイルの数値を変えても新コースへは適用しない。
 - 各演出の位置とワゴンはStoryboardのMarkers／Actors、天井はCeilingsで参照。Meetingは走行Splineの評価値、Spanは演出の前後の距離相当m。並走時は最大18度だけ左を見る。天井は15〜17m手前から上がり始め、7m手前で開く。
-- コース全体を作り直すメニューは `Tools > Roller Coaster > Build Image Course 1-11`。EditorのRollerCoasterStoryboardBuilderに俯瞰の座標と高さ、区間速度、分岐／通路の生成をまとめた。Course Inspectorにも新コース専用の再生成・設定選択ボタンを表示する。旧2遭遇は無効のまま保持し、その更新ボタンは使わない。
+- コース全体を作り直すメニューは `Tools > YasudaHaruto > Roller Coaster > Build Image Course 1-11`。EditorのRollerCoasterStoryboardBuilderに俯瞰の座標と高さ、区間速度、分岐／通路の生成をまとめた。Course Inspectorにも新コース専用の再生成・設定選択ボタンを表示する。旧2遭遇は無効のまま保持し、その更新ボタンは使わない。
 - 生成物はRollerCoaster Course/Image Course 1-11とData/RollerCoaster/Storyboardへ保存。既存の線路Mesh生成、車体、Cinemachine／Hamadaの揺れ、最新のダクトMaterialと照明を再利用。旧遭遇・旧囲いは非アクティブで保持。旧Sceneを含む復元用バックアップはBackups~/RollerCoaster-before-redesign-20261121-004654。
 - 本番ステージとの接続や最終的な速度・演出の体感調整は未実施。形と仕組みの試走用構成であり、旧コースの検証は旧レイアウト専用。新コースの検証はRollerCoasterStoryboardValidationを使用する。
 

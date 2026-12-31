@@ -54,8 +54,28 @@ namespace YasudaHaruto.BookValidation
         private RuneCastOverlay m_castOverlay;
 
 
+        // 本を開いている間だけ先読みした素材を保持する。発射時の生成や入力開始は待たせない。
+        private ResourceRequest[] m_castPreloads;
+
+        private void PreloadCastAssets()
+        {
+            if (m_castPreloads != null)
+                return;
+
+            // 現在の矢印アニメの連番のみ先読み。差し替え時も表示対象は RuneCastOverlay の LoadAll で決まる。
+            const int firstFrame = 24;
+            const int lastFrame = 50;
+            m_castPreloads = new ResourceRequest[2 + lastFrame - firstFrame + 1];
+            m_castPreloads[0] = Resources.LoadAsync<RuneBulletPreviewCatalog>("RuneSpell/BulletPreviews");
+            m_castPreloads[1] = Resources.LoadAsync<Shader>("RuneSpell/RuneCastComposite");
+            for (int i = firstFrame; i <= lastFrame; i++)
+                m_castPreloads[2 + i - firstFrame] = Resources.LoadAsync<Sprite>($"RuneSpell/DirectionFrames/Yazirushi_{i:000}");
+        }
+
+
         public void ConfigureSpellPresentation(RunePageView view)
         {
+            PreloadCastAssets();
             m_spellView = view;
             view.ConfigureSpellCast(GetBookScreenRect, () => m_castOrigin, m_spellSettings,
                 () => m_castSwipeDetector != null ? m_castSwipeDetector.GuideSideAngle : 45f,
@@ -128,6 +148,9 @@ namespace YasudaHaruto.BookValidation
         }
 
 
+        internal BookPageAreaDetector AreaDetector => m_areaDetector;
+        internal bool LessonBlocksRune { get; set; }
+
         public void SetRuneInputAvailable(bool available)
         {
             m_runeController?.SetInputAvailable(available);
@@ -155,7 +178,7 @@ namespace YasudaHaruto.BookValidation
                 return;
             }
 
-            if (!m_areaDetector.TryDetect(eventData.position, out BOOK_AREA_TYPE area, out Vector2 runePosition, m_runeController.IsTracing))
+            if (!m_areaDetector.TryDetect(eventData.position, out BOOK_AREA_TYPE area, out Vector2 runePosition, m_runeController.IsTracing && !LessonBlocksRune))
             {// エリア検出に失敗した場合は無効
                 return;
             }

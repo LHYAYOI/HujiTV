@@ -1,5 +1,131 @@
 # Project Status
 
+### 2026-12-28　チュートリアルの乗車・本画面再確認
+
+- 通常速度の画面あり Play Mode で、金縁が的に重なること、初期の案内絵が出ないこと、絵本から寝室に進むことを確認。
+- PC 上の P1 右利き・P2 左利きで発射を操作し、両者の発射受信を確認。実機は未使用。無音の 3 画面動画は Logs/StoryLookReview/StoryLookReviewTrio.mp4。
+
+### 2026-12-28　チュートリアルの案内と的の縁
+
+- TutorialStoryArt の利き手・本開き・メニューの挿絵表示を削除。文字案内と絵本導入の挿絵は維持。
+- 金縁を的の面に近づけ、PNG の透明な内周の中心に合わせた。斜めから見た際の位置ずれを抑える。画像の内周位置を確認。Play Mode での見え方は未確認。
+
+### 2026-12-28　チュートリアルの挿絵と夜空
+
+- TutorialStoryArt が暗闇の練習に星空、利き手・開く・メニューの案内絵、的の金縁を追加。CaveStory のベッド、花瓶、アーチを絵本風の挿絵で表示。穴と当たり判定、進行処理は維持。
+- Resources/TutorialArt の PNG は今回 AI 生成した画像を切り出したもの。Story_AI はベッド・花瓶・アーチ・部屋、Lesson_AI は手・開いた本・メニュー・金縁。Room は未使用。
+- 検証コピーの通常速度・画面あり・無音 Play Mode で P1 右利き、P2 左利きを PC から操作。両席のボールとにおいの受信、絵本から寝室到達を確認。3画面動画は Logs/StoryLook/StoryLookTrio.mp4。実機は未確認。
+
+### 2026-12-28　絵本導入の垂直レール
+
+- YasudaGameScene 専用の CavePractice.prefab で SP_Practice_Ride のノット7～10を下りカーブ、垂直区間、引き起こしに変更。3段のベッドと出口アーチを合わせ、CaveRail.asset を既存ジェネレーターで再生成。今後も走路を変える際は表示用メッシュの更新と穴の中心の確認が必要。
+- PracticeRide はレールと同じスプライン上方向で車体・視点を回転。CaveStory は絵本15秒時に垂直区間を約3.13→3.93m/sで通す。字幕は穴の縁に隠れない距離へ寄せ、近クリップ面は絵本終了時に復元。
+- 検証コピーの画面あり・通常速度・無音の Play Mode で絵本導入から開始。乗車視点でレール、各段の顔と字幕、姿勢の復帰と寝室到達を確認。動画はローカル Logs/BedRail/BedRailRide.mp4。今回は本の接続と実機は未検証。
+
+### 2026-12-28　練習の初回発射の負荷を軽減
+
+- BookGameDragInput で弾プレビュー・合成シェーダー・方向矢印を非同期先読み。Editor ではタイトル準備時に PracticeEffects が練習用ボールの Visual と発射光を小さな RenderTexture に事前描画。通常の発射・命中・通信は変更なし。
+- 検証コピーの通常速度・画面あり・無音、動画収録なし。PC 上で P1 右、P2 左の本に自動入力。初弾を含む計測開始40〜46秒の最大 Update 間隔は乗車 201→189ms、P1 277→86ms、P2 292→84ms。2人のボール再発射、におい、寝室到達まで確認。乗車単独の Profiler では粒子の初回マテリアル初期化を伴う約130msのフレームが再現しなくなった。3画面時に残る約189msの単発の遅れは未特定。実機とビルド、再録画時の負荷は未検証。計測ログはローカル Logs/CastPerf。
+
+### 2026-12-28　暗闇の練習と落下演出の3画面録画
+
+- PC上の検証用Unity 3本を通常速度・画面あり・無音で接続。P1右利き、P2左利きで本に自動入力し、表紙・目次・ボール・オバケ大全・においを通過。乗車側で両魔法とも P1 LEFT と P2 RIGHT を受信。3段の落下で字幕が顔を避け、寝室で開き直した両方の本に利き手設定が維持されることを確認。実機タッチは未確認。ローカル動画は Logs/BedTrio/BedTrio.mp4。
+
+### 2026-12-28　落下中の字幕位置と乗車動画
+
+- CaveStory の Fall Caption X で落下中の字幕の横位置を指定。初期値は左端から画面幅の21%。見下ろす前に移動し、3段目の通過後に中央へ戻る。
+- YasudaGameScene 検証コピーの通常速度・無音の画面あり Play Mode で、両席を Ride Chapters と同じ操作・命中テストで進行。3段で顔と字幕が重ならず、寝室へ進むことを確認。本と端末の接続は今回の確認対象外。動画はローカルの Logs/BedMovie/BedFallRide.mp4。
+
+### 2026-12-28　暗闇の練習とベッドの落下
+
+- YasudaGameScene 専用 CavePractice の結晶・岩・天井・水面を非表示にした。レールと教材の既存の距離・接近フェードを残し、絵本の床は局所的に暗くした。全体の RenderSettings は変更していない。
+- Story descent に3段のベッドを事前配置。CaveStory で花瓶から真下へ視線を移し、各ベッドの穴を順に通ってから暗闇で寝室のアーチへ復帰。穴は CaveSurface の描画上の切り抜き。操作方法は PRACTICE_TEXT.md を参照。
+- 無音の検証用コピーで通常速度 Play Mode を使用。両席は Ride Chapters と同じ操作・命中テストで進行。専用素材の適用とカメラ修正後は絵本導入から再確認し、3段の穴と寝室への復帰を確認。タブレットの再検証は未実施。寝ている子の顔が字幕の後ろを通る瞬間がある。確認画像はローカルの Logs/BedFall。
+
+### 2026-12-26　洞窟チュートリアルの3画面確認
+
+- YasudaGameScene と BookScene 2台を検証コピーの画面あり Play Mode でローカル接続。通常速度、無音。検証用のボタン・ポインター入力で P1 右利き、P2 左利きを選択し、表紙スワイプ、目次からボール、左右の的、オバケ大全、におい、絵本導入、寝室への遷移を通過。両魔法とも上画面で P1 LEFT と P2 RIGHT を受信。寝室で本を開き直した後もルーン位置は右・左を維持。
+- ローカルの録画は Logs/CaveFilm/CaveTutorial.mp4。実機タッチと手描きの操作性は未確認。ゲーム本体の変更なし。
+
+### 2026-12-26　結晶の洞窟と絵本導入
+
+- YasudaGameScene の PracticeRoom 参照を専用の [CavePractice](Prefabs/Practice/Cave/CavePractice.prefab) に差し替えた。旧共有 Prefab と他シーンは維持。手順・文言・配置は [チュートリアル設定](PRACTICE_TEXT.md)。作業前のローカル控えは Logs/CaveRide/Before.zip。
+- 通信値 40～47 を使用。CaveTablet が端末ごとの利き手選択、表紙、目次操作とゴースト閲覧を報告。右利きなら右、左利きなら左に呪文のルーンを配置し、本編に入っても同一セッションでは維持する。元のページアセットは変更しない。洞窟だけ全魔法で方向を選び、専用弾がない即時魔法にはボールを代用。
+- 乗車側は PracticeRoom が参加者の達成を集計し、PracticeRide がノット 1～5 で停止。新しい練習では「開ける」不要。CaveStory でアーチ通過、花瓶、遠ざかるベッドと睡眠記号、出口の書き割りを再生して寝室へ。アーチ・結晶・花瓶・ベッド・睡眠記号は仮素材。本文・秒数は PracticeLesson.asset。旧資料 PDF の練習欄は変更前のもの。
+- 通常速度・無音の検証コピーで上画面と２冊を localhost 接続。自動操作で P1 右利き、P2 左利き。利き手選択と開表紙は操作先を直接呼び、目次と大全ボタンのイベント、ルーン・矢印のポインター入力を再現。両席のボール（6）とにおい（9）の受信、弱点閲覧、両方の達成、寝室での左右維持を確認。Logs/CaveRide の QA.log・n0～n2.txt。最終調整後は利き手ボタン位置と左右の本、絵本導入チャプターから最後の文と寝室への切り替えを別々に再確認。実機・全魔法の個別試射・最終版の３画面再通しは未確認。
+
+### 2026-12-24　共有用の操作ガイド
+
+- [デバッグとステージ配置ガイド](YasudaGameScene_Guide.pdf)（全5ページ）。無音の検証コピーで Hierarchy の検索結果、Play Mode の Ride Chapters と Magic Fire Debug を撮影。乗車画像は過去の寝室検証から使用。全ページを描画し、検索用の文字を抽出して確認。今回は全章の試走や実機での発射は未実施。
+
+### 2026-12-24　上画面のデバッグ手順と配置一覧
+
+- [ステージ配置資料](STAGE_PREFAB_AUDIT.md) 冒頭に Magic Fire Debug、Ride Chapters の操作と Hierarchy 検索名を追加。両ウィンドウのコード、YasudaGameScene と配置先の Prefab を照合。資料のみの変更で Play Mode は未実施。
+
+### 2026-12-23　右上の目次のカーソル色を調整
+
+- BookPageMenu で現在の見開きは従来の黄色（#FFDC7C）に戻し、カーソルを合わせた行と押下中の行にはオレンジ（#ED882E）を重ねる。
+- 検証コピーの BookScene を Play Mode で再生し、両大全でのホバー、呪文一覧での行移動・退出・押下と「開ける」への移動を EventSystem の模擬入力で確認。画像は Logs/MenuTrial。タブレット実機は未確認。
+
+### 2026-12-23　BookScene 右上のページ一覧（試用）
+
+- 左上の大全切り替え栞を維持し、ページ別の栞を右上のメニューに変更。BookScene > BookGameBootstrap > Book Game Bootstrap の Show Page Tabs を有効のまま、Use Page Menu をオフにして再生すれば旧表示。元ファイルのローカル控えは Logs/MenuTrial/Before。Inspectorでの切り替えは再生開始時に反映。
+- BookPageTabs は従来の位置計算とアイコンを担当。BookPageMenu は現在のページ順で一覧を組み、選択時は既存の NavigateToTab で移動。表記変更は BookPageMenu.Title で行う。試用版では解放前も一覧にお化け名を表示する。
+- 無音・通常速度の画面あり検証コピーで BookScene を再生。右上・外側・×、13番目→4番目、一覧を開いたまま左上の切り替え、オバケ大全2番目→ジュモン大全4番目への復帰、「開ける」をなぞって中央発射操作とメニュー再表示、旧栞での4番目への移動を確認。画像とログは Logs/MenuTrial。タブレット実機、サーバーとの通信とチュートリアル通しは今回未確認。
+
+### 2026-12-23　寝室1戦目を15秒に延長・大全の色名を統一
+
+- YasudaGameScene の BedroomGhostConversation が参照する1戦目の BattleData（651405540）のみ10秒から15秒に変更。YasudaBookViewController で、元絵の色名とふりがなの上に「オレンジのヤツ」を表示。対象は MiniGhostHiddenNotes と PV_Obake_MiniGhost_R。将来 Obake_Minighost2.png 自体の文字を直す際は UpdateGhostHint とその呼び出し・表示用フィールドを外せる。
+- 無音、画面あり、通常速度のPC内3画面検証。照準対象が2体になってから両方の表紙を開き、ミニお化けのヒントを3秒表示し、呪文へ戻って自動入力。15秒の設定を確認。上画面でP1「におい」右を7.83秒、P2「水」左を8.54秒で受信。9.06秒で全滅通知と撃破記録。解放前の見出しは両席で確認。解放後の実画面・実機・人の所要時間は未確認。動画はローカル Logs/Guide15/Bedroom-15s.mp4（映像の取得間隔は最大約0.47秒）。
+
+### 2026-12-23　寝室1戦目で両席とも表紙から弱点を確認して発射
+
+- 通常速度・画面あり・無音の検証コピー3つで、プレイヤー2人とも照準対象が2体になるまで表紙で待機。両冊でオバケ大全のミニお化けのヒントを表示し、3秒間待ってジュモン大全へ戻り、ルーン・方向選択を自動入力した。実機や初見プレイヤーの所要時間は未測定。
+- 制限10秒。P1の「におい」右を8.13秒、P2の「水」左を9.04秒で受信。9.60秒で全滅イベントと撃破記録を確認。画面上でオレンジに見える敵は大全では「黄色いヤツ」。ゲーム本体変更なし。同期動画はローカル Logs/GuideRace/Bedroom-Guide.mp4。
+
+### 2026-12-23　寝室1戦目のPC内2人同時接続テスト
+
+- 画面あり・無音・通常速度の検証コピー3つ。YasudaGameScene に TransportClientTest 経由で BookScene を2冊接続。「話し声？」直前から開始し、両席で栞の移動処理を使って該当ページを先に開き、対象2体が射程に入ってからポインター入力を自動化。
+- P1の「におい」ID 9・右を2.48秒後、P2の「水」ID 10・左を3.24秒後に上画面で受信。青とオレンジにそれぞれ着弾。3.83秒後に m_onAllDefeated が発火し、COMPLETED・対象0体・MINI_GHOST撃破記録を確認。人の操作時間や実機の通信遅延は未計測。ゲーム本体の変更なし。画像とログはローカル Logs/DualRefs。
+
+### 2026-12-23　GUID修正後の画面ありPlay Mode確認
+
+- 検証コピーで通常速度・無音、PC上のポインター入力を自動化。BookValidation の12〜13ページ「閉める」を2画なぞり、中央方向の発射確定と入力待機への復帰を確認。起動時はページDBの一覧が優先される。
+- YasudaGameScene と TransportClientTest → BookScene をP1で接続。練習の左の的にボール（ID 6）を当てて次へ。チャプターで寝室1戦目に入り、別々の再生で「におい」（ID 9）を左へ撃つとオレンジが生存、右へ撃つと青の撃破演出と照準対象2→1を確認。
+- 通常の通信発射は PlayerController が同じDBを使用。シーン内の MagicManager.RequestCast も別途ID 3・9で実行し、CloseMagic・SmellMagic の通知を確認。対象の参照エラーなし。初回上画面に CancellationTokenSource の二重Disposeメッセージが1回あり、通常戦闘2回では再現せず。画像とログはローカル Logs/RefRide。実機とP2は未確認。
+
+### 2026-12-23　前回監査の未解決GUIDを35件から32件へ
+
+- 担当内の3件を修正。BookValidation.prefab の TestPage は旧データが CloseMagic を参照していたため PD_Jumon_Close に置換。TestRuneData も同ページの CloseRune に統一。共用 MagicManager.prefab は承認を受けて TestMagicDatabase を現行 MagicDatabase に変更。シーン個別の設定は維持。
+- 前回のUnity監査結果とGit履歴、現行の Assets・Packages・Library/PackageCache の.metaを照合。対象6拡張子で再走査し、残りは共通描画設定11、他担当19、復旧用2。詳細はローカルの Logs/YasudaAudit/GUID-report.md。既存の未解決参照が実際の描画・動作に及ぼす影響と Play Mode は未確認。
+
+### 2026-12-23　Editorメニュー統合と未使用データ整理
+
+- Tools → YasudaHaruto に16項目を集約。Rune Editor、Roller Coaster（8項目）、Preview → Soft Edge Pulse を移動。担当内の手順書も更新。
+- 旧ページドロッププレビュー、旧デモ2人通信テストと専用素材の計7点、再生成で残った線路8・外壁5・天井10点を対応する.metaとともに削除（約383 MiB）。旧デモのシーン、シーンから直接参照されない実行時用素材、現行の検証機能は維持。
+- Unity 6000.3.23f1 の検証コピーでコンパイル、メニュー16件の重複なし、残存828点のGUIDと保護対象604点の維持、新たな未解決GUIDなしを確認。Logs/MenuAfter.log、Logs/YasudaAudit/verify-result.txt、削除一覧は Logs/YasudaAudit/removed.txt。
+- 既存の未解決GUID候補35件は原因未調査。Play Modeと各作成ツールの実行は未確認。
+
+### 2026-12-23　チュートリアル表示文を Inspector に集約
+
+- Tools → YasudaHaruto → チュートリアルの表示文 で Resources/PracticeLesson.asset を選択。乗車画面の見出し7、席別8（P1・P2接頭辞を含む）、着弾反応5、本の案内10を日本語のInspectorで編集可能。[初期文と編集方法](PRACTICE_TEXT.md)。案内が空欄なら非表示。栞のフォント代替は維持。
+- PracticeCaption / PracticeRoom / PracticeTablet で同じアセットを参照。本の発射案内は左・右・上を独立して編集。各ビルドに設定を含むため、別端末にライブ同期はしない。
+- Unity 6000.3.23f1 の検証コピーでバッチテスト成功（Logs/PracticeText.log）。メニュー、専用Editorの選択、日本語ラベル、PrefabとResourcesの参照一致、初期値、案内分岐、SerializedObjectでの文言変更・空欄を確認。今回は画面ありPlay Modeと実機での表示確認は未実施。
+
+### 2026-12-23　停車式チュートリアルと本2冊の確認
+
+- Prefabs/Practice/PracticeRoom.prefab 内の SP_Practice_Ride を固定走路に変更。ノット0から発進し、1で赤白の的、2で右に26度注視しゴーストの的・大全・弱点、3で扉。ノット4で寝室へ切り替え、5までは断面を見せないための余長。Spirit rail の RailSplineMesh は map/bunki/duct_lane.fbx の rail_straight から PracticeRoute.asset をEditorで生成。スプライン形状変更時は線路も再生成する。ノット順を維持すること。
+- PracticeRide.Speed は区間の平均速度2.6m/s、GhostLookAngle は2か所目の注視補正。教材の配置は Escort 子を調整。各区間の移動開始時に暗がりで配置を切り替え、PracticeLighting で接近中に見せる。停止時まで新しい操作を要求しない。PracticeLane で成功した席の本を弾ませ、PracticeBookGuide で完成→中央下→矢印→発射を例示。見本は各席が完了するまでループし、端末の指の動きとは同期しない。
+- [表示文一覧](PRACTICE_TEXT.md) を追加。テキスト内容は従来どおり。Main/Main_GameScene.unity にも同じ練習室Prefabの参照がある。シーンファイルや共有スクリプトは変更なし。
+- 無音、通常速度、画面ありのUnity検証用コピー3つでYasudaGameSceneとTransportClientTestからのBookScene 2冊をPC内接続。ポインター入力を自動化し、両席のボール2回・大全切替・におい、P1の開けるで寝室へ。P2は扉のページを開いて待機。両方とも closed=True / ready=True まで確認。3画面の録画はローカル Logs/TwoBooksRide/L/Tutorial.mp4。実機の手触り、音、Main_GameSceneの再生は未確認。線路をEditorで上書きした直後に古い描画が残ったため保存データを開き直して再確認した。
+
+### 2026-12-23　走行式チュートリアル
+
+- YasudaGameScene の Prefabs/Practice/PracticeRoom.prefab を更新。Main/Main_GameScene.unity にも同じPrefabの参照あり。シーンファイル・他担当のコード・タブレット側の進行条件は変更なし。
+- PracticeRide は実際のワゴンを直線上で進め、Spirit rail の事前配置区間を継ぎ目で循環。本編の duct_lane.fbx の rail_straight と RideRailReveal.shader を使用。Speed は 1.35m/s、ApproachSeconds は 3.2秒、ApproachDistance は 7m。開始地点からの相対配置は Escort 配下で調整。Fireflies は無効。開扉時はその地点から SP_Practice_Exit を使って加速。
+- PracticeLane の Drift で左右の揺れ幅を調整。最初は赤白の的、次は同じ木目に青いゴーストの絵をピン留め。大全確認から弱点命中までは同じ的を保持。GuideBook の Animator は無効。PracticeBookGuide が紙面の左右を投影し、実データのルーンと方向別の発射例を表示。文案は保留し「栞」がフォント未収録の時だけ「しおり」で表示。
+- 2026-12-23　無音・画面あり・通常速度の検証コピーで YasudaGameScene のタイトルから出発。Editor用 TryShot / TryRead で両席の入力を代行。1回目は4秒ずらして両席命中、ボール無効→大全→におい→開ける→寝室移行まで確認。録画 Logs/TwoBooksRide/H/Ride.mp4。実機・タブレット通信の再検証、Main_GameScene の再生は未実施。
+
 ### 2026-12-22　練習用の的の視認性と寝室BGMの初回デコード
 
 - Prefabs/Practice/PracticeRoom.prefab の左右の的を調整。白い照準が回る帯に既存の濃い Ink を使用し、色付きの縁を広げ、中心とお化けの絵を縮小。照準、本編の共通素材、命中位置と判定は変更なし。

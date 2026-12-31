@@ -67,6 +67,7 @@ namespace YasudaHaruto
 
 #if UNITY_EDITOR
         public int PracticePlayers { get; set; } = 3;
+        public int PracticeStart { get; set; } = 1;
         public bool CanJump => !m_digest && (!m_loading || ActivePractice);
         private RideStop? m_afterPractice;
         private bool m_startPractice;

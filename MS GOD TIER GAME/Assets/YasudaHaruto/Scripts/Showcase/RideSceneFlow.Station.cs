@@ -69,8 +69,14 @@ namespace YasudaHaruto
             m_wakeUp = wakeUp;
             var server = BookNetworkServer.Instance;
             if (!m_atTitle) server?.OpenBookAtTitle();
-            if (server && Checkpoints(cart.gameObject.scene).Practice)
-                server.SetLessonState((byte)Tutorial.PRACTICE_STEP.READY, 0);
+            var practice = Checkpoints(cart.gameObject.scene).Practice;
+            if (server && practice)
+            {
+                server.SetLessonState((byte)practice.StartStep, 0);
+#if UNITY_EDITOR
+                if (practice.Effects) practice.Effects.PreloadBallVisuals(practice.Lesson);
+#endif
+            }
             if (AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlayBGMCrossFade(TITLE_BGM_ID, TITLE_BGM_FADE_IN_SECONDS);

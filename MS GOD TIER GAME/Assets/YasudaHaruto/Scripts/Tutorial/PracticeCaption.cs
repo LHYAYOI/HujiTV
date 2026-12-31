@@ -17,13 +17,15 @@ namespace YasudaHaruto.Tutorial
         private void Update()
         {
             if (!Room.View) return;
-            Present(Heading, Room.Lesson.Caption(Room.Step), ref m_heading);
+            bool traveling = Room.Ride.Moving && Room.Step != PRACTICE_STEP.READY;
+            Present(Heading, Room.Step == PRACTICE_STEP.STORY ? Room.Story.Line : traveling ? null : Room.Lesson.Caption(Room.Step), ref m_heading);
             Present(LeftText, Prompt(Room.Left, 1), ref m_left);
             Present(RightText, Prompt(Room.Right, 2), ref m_right);
         }
 
         private static void Present(StoryTextController story, string next, ref string current)
         {
+            if (string.IsNullOrWhiteSpace(next)) next = null;
             if (current == next) return;
             current = next;
             if (next == null)
@@ -31,73 +33,26 @@ namespace YasudaHaruto.Tutorial
                 story.Disappear();
                 return;
             }
-            story.GetComponentInChildren<TMPro.TMP_Text>().text = next;
+            var label = story.GetComponentInChildren<TMPro.TMP_Text>();
+            // 現行の乗車用フォントに「栞」が未収録でも、操作案内が欠けないようにする。
+            if (next.Length > 16 && !next.Contains("\n"))
+            {
+                int split = next.IndexOf('で') + 1;
+                if (split < 5 || split > 15) split = next.IndexOf('」') + 1;
+                if (split < 5 || split > 15) split = next.Length / 2;
+                next = next.Insert(split, "\n");
+            }
+            label.text = next.Contains("栞") && !label.font.HasCharacter('栞') ? next.Replace("栞", "しおり") : next;
             story.Appear();
         }
 
         private string Prompt(PracticeLane lane, int bit)
         {
-            if ((Room.Players & bit) == 0 || Room.Step == PRACTICE_STEP.EXIT) return null;
-            string prompt = Room.Step switch
-            {
-                PRACTICE_STEP.READY => "本を開こう",
-                PRACTICE_STEP.GUIDE => "左上の栞をタップ",
-                PRACTICE_STEP.DOOR => "上へ　開ける",
-                _ => bit == 1 ? "左の的" : "右の的"
-            };
-            if ((Room.Completed & bit) != 0) prompt = "できた！";
-            return $"P{bit}　{lane.Feedback ?? prompt}";
-        }
-
-        private void OnGUI()
-        {
-            if (!Room.View || Room.Step == PRACTICE_STEP.EXIT) return;
-            GUI.depth = -9950;
-            float unit = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
-            Seat(Room.Left, 1);
-            Seat(Room.Right, 2);
-
-            void Seat(PracticeLane lane, int bit)
-            {
-                if ((Room.Players & bit) == 0) return;
-                if ((Room.Completed & bit) == 0 && Room.Step != PRACTICE_STEP.GUIDE && Room.Step != PRACTICE_STEP.READY)
-                {
-                    var page = Room.Step == PRACTICE_STEP.DOOR ? Room.Lesson.Open :
-                        Room.Step == PRACTICE_STEP.WEAKNESS ? Room.Lesson.Smell : Room.Lesson.Ball;
-                    var projected = Room.View.WorldToViewportPoint(lane.Book.position);
-                    if (projected.z > 0)
-                        DrawTrace(page, new Vector2(projected.x * Screen.width,
-                            (1 - projected.y) * Screen.height - 140 * unit), unit, lane.Tint);
-                }
-            }
-        }
-
-        // 本と同じ正規化座標を使い、実際になぞる順路の一例を繰り返し示す。
-        private static void DrawTrace(PageData page, Vector2 center, float unit, Color ink)
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            var strokes = page.Interaction.RuneData.AuthoringData.Strokes;
-            float progress = Time.time % (strokes.Count + .6f);
-            var matrix = GUI.matrix;
-            var tint = GUI.color;
-            for (int i = 0; i < strokes.Count; i++)
-            {
-                var points = strokes[i].Points;
-                for (int n = 1; n < points.Count; n++)
-                {
-                    Vector2 a = Project(points[n - 1]), d = Project(points[n]) - a;
-                    GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
-                    var line = new Rect(a.x - 2 * unit, a.y - 3 * unit, d.magnitude + 4 * unit, 6 * unit);
-                    GUI.color = new Color(1, .93f, .75f, .42f);
-                    GUI.DrawTexture(line, Texture2D.whiteTexture);
-                    line.width *= Mathf.Clamp01((progress - i) * (points.Count - 1) - n + 1);
-                    GUI.color = ink;
-                    if (line.width > 0) GUI.DrawTexture(line, Texture2D.whiteTexture);
-                    GUI.matrix = matrix;
-                }
-            }
-            GUI.color = tint;
-            Vector2 Project(Vector2 p) => center + new Vector2(p.x - .5f, .5f - p.y) * (104 * unit);
+            if (Room.Ride.Moving || (Room.Players & bit) == 0 || Room.Step == PRACTICE_STEP.EXIT) return null;
+            if (Room.Story && !Room.Shooting)
+                return (Room.Completed & bit) == 0 ? null :
+                    (bit == 1 ? Room.Lesson.Seats.LeftPrefix : Room.Lesson.Seats.RightPrefix) + Room.Lesson.Seats.Done;
+            return Room.Lesson.SeatPrompt(Room.Step, bit == 1, (Room.Completed & bit) != 0, lane.Feedback);
         }
     }
 }

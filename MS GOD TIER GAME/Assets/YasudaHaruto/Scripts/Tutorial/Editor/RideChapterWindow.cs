@@ -10,6 +10,8 @@ namespace YasudaHaruto.Tutorial.Editor
         private Vector2 m_scroll;
         private static readonly string[] Seats = { "2人", "P1 のみ", "P2 のみ" };
 
+        private static readonly string[] Stops = { "利き手", "本を開く", "ページジャンプ", "自由な魔法", "弱点を調べる", "絵本導入" };
+
         [MenuItem("Tools/YasudaHaruto/Ride Chapters")]
         private static void Open() => GetWindow<RideChapterWindow>("チャプター移動");
 
@@ -33,6 +35,7 @@ namespace YasudaHaruto.Tutorial.Editor
                 {
                     int mode = EditorGUILayout.Popup("次の練習の参加者", flow.PracticePlayers % 3, Seats);
                     flow.PracticePlayers = mode == 0 ? 3 : mode;
+                    flow.PracticeStart = 1 + EditorGUILayout.Popup("練習の開始地点", flow.PracticeStart - 1, Stops);
                     if (GUILayout.Button("チュートリアル", GUILayout.Height(26)))
                         flow.JumpTo(RideStop.Title, true);
                     var room = flow.ActivePractice;
@@ -73,8 +76,9 @@ namespace YasudaHaruto.Tutorial.Editor
             int bit = (int)seat;
             if ((room.Players & bit) == 0 || (room.Completed & bit) != 0 ||
                 room.Step == PRACTICE_STEP.READY || room.Step == PRACTICE_STEP.EXIT) return;
-            bool guide = room.Step == PRACTICE_STEP.GUIDE;
-            if (!GUILayout.Button($"P{bit} " + (guide ? "閲覧テスト" : "命中テスト"))) return;
+            if (room.Ride.Moving || room.Step == PRACTICE_STEP.STORY || room.Step == PRACTICE_STEP.CAVE) return;
+            bool guide = room.Step == PRACTICE_STEP.GUIDE || (room.Story && !room.Shooting);
+            if (!GUILayout.Button($"P{bit} " + (guide ? "操作テスト" : "命中テスト"))) return;
             if (guide)
             {
                 room.TryRead(seat);
@@ -83,7 +87,7 @@ namespace YasudaHaruto.Tutorial.Editor
 
             bool door = room.Step == PRACTICE_STEP.DOOR;
             var page = door ? room.Lesson.Open :
-                room.Step == PRACTICE_STEP.WEAKNESS ? room.Lesson.Smell : room.Lesson.Ball;
+                (room.Step == PRACTICE_STEP.WEAKNESS || room.Step == PRACTICE_STEP.HIT) ? room.Lesson.Smell : room.Lesson.Ball;
             room.TryShot(seat, page.Action.MagicData.MagicId, door ? MAGIC_CAST_DIRECTION.CENTER :
                 bit == 1 ? MAGIC_CAST_DIRECTION.LEFT : MAGIC_CAST_DIRECTION.RIGHT);
         }

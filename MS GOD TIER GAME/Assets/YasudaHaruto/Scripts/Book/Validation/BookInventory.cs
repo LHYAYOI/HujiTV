@@ -86,8 +86,10 @@ namespace YasudaHaruto.BookValidation
             {
                 if (page == null || !HasVisuals(page.Data))
                     throw new ArgumentException("Invalid game spread.");
-                visuals.Add(page.Data.LeftVisualData);
-                visuals.Add(page.Data.RightVisualData);
+                // 利き手は端末ごと。画像を鏡写しにせず、呪文の見開きだけを入れ替える。
+                bool swap = m_factory.RuneOnRight && page.Data.PageType == PAGE_TYPE.MAGIC;
+                visuals.Add(swap ? page.Data.RightVisualData : page.Data.LeftVisualData);
+                visuals.Add(swap ? page.Data.LeftVisualData : page.Data.RightVisualData);
             }
             visuals.Add(m_lastFixedPage);
             return visuals;

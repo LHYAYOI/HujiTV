@@ -7,6 +7,13 @@ namespace YasudaHaruto.Tutorial
     public sealed class PracticeLane : MonoBehaviour
     {
         public Transform Book, Target, Muzzle;
+        public PracticeRide Ride;
+        public Transform[] Rings;
+        [Min(0)] public float Drift = .12f;
+        private Vector3 m_center;
+        private float m_success = -10, m_depart;
+        private Quaternion m_bookRest;
+        private PRACTICE_STEP m_step;
         public TargetableObject Miss;
         private MagicBulletController m_shot;
         public GameObject Ghost, Check;
@@ -20,6 +27,8 @@ namespace YasudaHaruto.Tutorial
         private void Awake()
         {
             m_rest = Book.localPosition;
+            m_bookRest = Book.localRotation;
+            m_center = Target.localPosition;
             m_size = Target.localScale;
             m_face = Target.localRotation;
         }
@@ -27,12 +36,40 @@ namespace YasudaHaruto.Tutorial
         private void Update()
         {
             float t = Time.time * 1.65f + m_rest.x;
-            Book.localPosition = m_rest + Vector3.up * (.065f * Mathf.Sin(t));
+            if (m_step == PRACTICE_STEP.EXIT) m_depart += Time.deltaTime;
+            float pulse = Mathf.Sin(Mathf.PI * Mathf.Clamp01((Time.time - m_success) / .68f));
+            Book.localRotation = m_bookRest * Quaternion.AngleAxis(10 * pulse * Mathf.Sign(m_rest.x), Vector3.up);
+            Book.localPosition = m_rest + Vector3.up * (.065f * Mathf.Sin(t) + .24f * pulse)
+                + Vector3.right * (Mathf.Sign(m_rest.x) * 4 * m_depart * m_depart);
+            PositionBoard();
             if (Time.time > m_delay) Feedback = null;
+        }
+
+        // 左右の看板に別々の位相を与え、当たり判定も照準も絵と一緒に動かす。
+        private void PositionBoard()
+        {
+            if (m_step >= PRACTICE_STEP.CAVE) return;
+            float phase = Time.time * 1.32f + m_center.x * 2;
+            float angle = phase + .32f * Mathf.Sin(.81f * phase);
+            float radius = Drift * (.85f + .15f * Mathf.Sin(1.74f * phase));
+            Target.localPosition = m_center + new Vector3(
+                Mathf.Cos(angle) * radius, Mathf.Sin(angle * 1.12f) * radius,
+                .07f * Mathf.Sin(phase * .64f));
         }
 
         public void Show(PRACTICE_STEP step)
         {
+            bool cave = step >= PRACTICE_STEP.CAVE;
+            m_step = step;
+            if (cave)
+            {
+                Book.gameObject.SetActive(step == PRACTICE_STEP.TARGET || step == PRACTICE_STEP.HIT);
+                Target.localPosition = m_center;
+            }
+            m_depart = 0;
+            m_success = -10;
+            PositionBoard();
+            foreach (var ring in Rings) ring.gameObject.SetActive(step < PRACTICE_STEP.RESIST || step == PRACTICE_STEP.TARGET);
             StopAllCoroutines();
             Flying = false;
             Feedback = null;
@@ -40,8 +77,14 @@ namespace YasudaHaruto.Tutorial
             Check.SetActive(false);
             Target.localScale = m_size;
             Target.localRotation = m_face;
-            Target.gameObject.SetActive(step < PRACTICE_STEP.DOOR);
-            Ghost.SetActive(step >= PRACTICE_STEP.RESIST);
+            Target.gameObject.SetActive(step < PRACTICE_STEP.DOOR || step == PRACTICE_STEP.TARGET || step == PRACTICE_STEP.READ || step == PRACTICE_STEP.HIT);
+            Ghost.SetActive(cave ? step != PRACTICE_STEP.TARGET : step >= PRACTICE_STEP.RESIST);
+        }
+
+        public void Celebrate()
+        {
+            Check.SetActive(true);
+            m_success = Time.time;
         }
 
         public void Notify(string text)

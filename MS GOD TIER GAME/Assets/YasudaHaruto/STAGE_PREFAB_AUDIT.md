@@ -1,5 +1,62 @@
 # YasudaGameScene のステージ配置とPrefab化候補
 
+## デバッグと配置の早見表（2026-12-24）
+
+Unity で [YasudaGameScene](Scenes/YasudaGameScene.unity) を開く。動作を試すときは Play Mode、配置を保存するときは再生を止めて Scene ビューで作業する。
+
+### 魔法を撃つ
+
+1. **Tools → YasudaHaruto → Magic Fire Debug** を開く。左列が Player 1、右列が Player 2。PC だけで両方を試すときは「Player 2 をデバッグ用に有効化」をオンにする。
+2. 敵や扉が狙える段階になったら、各列の「照準」スライダーを動かす。左端が 0、中央が 0.5、右端が 1。乗車画面のレティクルと「狙っている相手」を確認する。
+3. 使いたい魔法の行で、撃つプレイヤーの「発射」を押す。軌道は自動。次の敵を狙うときはもう一度スライダーを動かす。「明かりをつける」などの即時魔法は照準なしで「発動」を押せる。
+
+「照準なし」では弾を撃てない。演出が終わり、対象が狙えるまで待つ。魔法の登録を変更したら「再読込」を押す。ウィンドウを閉じるとデバッグ用の照準が消え、P2 の有効設定も元に戻る。実機の接続状態は変わらない。
+
+### チャプターを移動する
+
+**Tools → YasudaHaruto → Ride Chapters** を開き、行き先のボタンを押す。数字キーの操作は不要。ダイジェスト再生中やシーン切り替え中はボタンが無効になる。
+
+| 区間 | ボタン名と確認できる場面 |
+|---|---|
+| 出発 | 「タイトル」「チュートリアル」 |
+| 寝室 | 「寝室・冒頭」「寝室・話し声」（1戦目）「寝室・キャッチボール」（2戦目） |
+| 廊下 | 「廊下・入口」（額縁の稲光から）「廊下・群れ」「オバケマエストロ」 |
+| 分岐・壁 | 「ドア選択」「迫るカベ」「迫るカベ・後退後」 |
+| 帰還 | 「リザルト」 |
+
+練習は「次の練習の参加者」で「2人」「P1 のみ」「P2 のみ」を選んでから「練習の開始地点」を指定して「チュートリアル」を押す。停車中は未達成の席に「命中テスト」または「操作テスト」が出る。これは練習の進行確認用で、魔法発射ツールの P2 設定とは別。
+
+**2つのツールを一緒に使う例**　「寝室・話し声」に移動 → 2体の会話後、P1 で青、P2 でオレンジを狙う → P1 の「におい」と P2 の「水」をそれぞれ発射。壁の部屋への入り方から見るなら「ドア選択」で第2分岐を選ぶ。撃退後の照明だけを見るなら「迫るカベ・後退後」が早い。
+
+### Scene ビューで動かせるもの
+
+Hierarchy の検索欄に下表の名前を1つずつ入力する。非表示の部屋を編集用に有効化した場合は保存前に元へ戻す。YasudaGameScene だけの調整はシーンに保存し、共有 Prefab へ Apply All しない。
+
+| 区間 | 検索する名前 | 調整するもの |
+|---|---|---|
+| ターミナル | `ObservatoryPlatform` | ホーム内の `terminal` や装飾。帰還時は親が変わる |
+| 練習 | [CavePractice](Prefabs/Practice/Cave/CavePractice.prefab) | `P1`・`P2` の `GuideBook`（本）、`Target`（的）、`Muzzle`（発射位置）、`Crystal cavern`（洞窟）、`Story slope`（絵本導入）。旧 BedroomDoor は使用しない |
+| 練習走路 | `SP_Practice_Ride`、`Spirit rail` | 走行線と表示用レール。ノット順を保ち、形状変更時は表示メッシュも再生成する |
+| 寝室出口 | `Bedroom Door Anchors` | `BedRoom` 内。子の `Camera Focus` は停車中の注視点、`Fog Origin` は開扉時の霧の発生点 |
+| 廊下 | `HallWindowFlash` | `Hallway` 内。親が額縁への稲光、子の `Left Wall Fill` が左壁への補助光 |
+| 本編の線路 | `Ride Rails` | `Bedroom to Wall`、`Junction Door 1`、`Junction Door 3` は見た目用。移動経路は `StageSpline` 側で調整 |
+| 第3分岐 | `Spider Room Exit 40` | `StageSpline/Room4_Odoriba` 内。口・天井・レールをまとめて移動。蜘蛛の部屋との合流を確認 |
+
+**第2分岐の壁の部屋**　共通の親は `StageSpline/Room4_Odoriba/WallBranchRoom/Straight hallway`。
+
+| 検索する名前 | 編集対象 |
+|---|---|
+| `t:WallCandle` | WallCandle.prefab の各台は `Wall Candle 01` など計22台。台ごと動かすと炎とライトが追従。個別調整は `Wick flames` と `Point Light` |
+| `Wax Origin` | 左右22か所ずつ。例は `Wax Origin 01 Left Ceiling 1`。Ceiling は天井、Sill はくぼみ。ローカル Y で高さ、Z で壁に沿う位置、X で壁からの出具合を調整 |
+| `WallRoomLighting` | 天井裏板と照明の親。以下の部品を個別に調整する |
+| `Ceiling backing` | `01 入口`、`02 壁オバケ前`、`03 曲がり角`、`04 出口` の4枚。位置と X・Z の大きさを調整 |
+| `曲がり角からの光` | 曲がり角のスポットライト。子の `右通路の光` は霧越しの明かりを補う面 |
+| `出口の鍵と扉の照明` | 出口の手前を照らす点光源 |
+
+練習の文言は **Tools → YasudaHaruto → チュートリアルの表示文** から [PracticeLesson.asset](Resources/PracticeLesson.asset) を編集する。
+
+## 配置の詳細と移行時の記録
+
 2026-12-21 調査。対象は [YasudaGameScene](Scenes/YasudaGameScene.unity)。コースター出口、壁の部屋の燭台・天井裏板・照明、廊下の稲光、寝室出口の注視点と霧、壁のロウの目印は事前配置済み。パスは Assets/YasudaHaruto 基準。末尾の調査件数は移行前の記録。
 
 ## どこから手を付けるか

@@ -128,6 +128,7 @@ namespace YasudaHaruto.BookValidation
             if (camera == m_captureCamera)
                 m_captureSpread = spread;
             m_pageDecoration?.Invoke(spread, left, right, camera);
+            UpdateGhostHint(right);
 
             int count = pageCount ?? PageCount;
             int leftIndex = spread * 2;
@@ -143,6 +144,44 @@ namespace YasudaHaruto.BookValidation
             }
         }
 
+
+        private Image m_liveGhostHint;
+        private Image m_captureGhostHint;
+
+        // 右ページの旧色名とふりがなは原画に含まれるため、帯の中央だけを差し替える。
+        // めくり用の撮影と通常表示で別のUIを使い、他のページに残さない。
+        private void UpdateGhostHint(BookPageView page)
+        {
+            if (!page) return;
+            ref Image band = ref (page == m_rightPageView ? ref m_captureGhostHint : ref m_liveGhostHint);
+            string pageName = page.PageData ? page.PageData.PageName : null;
+            bool visible = pageName == "MiniGhostHiddenNotes" || pageName == "PV_Obake_MiniGhost_R";
+            if (band) band.gameObject.SetActive(visible);
+            if (!visible || band || !m_pageNumberFont) return;
+
+            // 見開きの片側は310×360。既存の紫の帯に合わせる。
+            var backing = new GameObject("Orange Ghost Hint", typeof(RectTransform), typeof(Image));
+            backing.layer = page.gameObject.layer;
+            backing.transform.SetParent(page.transform, false);
+            band = backing.GetComponent<Image>();
+            band.color = new Color32(186, 125, 197, 255);
+            band.raycastTarget = false;
+            band.rectTransform.sizeDelta = new Vector2(84f, 17.5f);
+            band.rectTransform.anchoredPosition = new Vector2(72f, 86.5f);
+
+            var title = new GameObject("Label", typeof(RectTransform), typeof(Text));
+            title.layer = backing.layer;
+            title.transform.SetParent(backing.transform, false);
+            var label = title.GetComponent<Text>();
+            label.raycastTarget = false;
+            label.font = m_pageNumberFont;
+            label.fontSize = 40;
+            label.rectTransform.localScale = Vector3.one * .25f;
+            label.rectTransform.sizeDelta = new Vector2(336f, 70f);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.alignByGeometry = true;
+            label.text = "オレンジのヤツ";
+        }
 
         private void SetPageNumber(ref Text label, BookPageView page, int index, int count, bool left)
         {
@@ -375,9 +414,18 @@ namespace YasudaHaruto.BookValidation
         private int m_pendingPage = -1;
         private bool m_pendingInstant;
 
+        internal bool RuneOnRight { get; private set; }
+
+        // 紙面の座標系を維持したまま、記入領域とその子の筆跡を同じ側に移す。
+        internal void PlaceRune(bool right, BookPageAreaDetector detector)
+        {
+            RuneOnRight = right;
+            detector.PlaceRune(right, (right ? m_rightPageView : m_leftPageView).transform);
+        }
+
         public Image GetCurrentRuneImage(int imageIndex)
         {
-            BookPageData page = GetPage(m_spreadIndex * 2);
+            BookPageData page = GetPage(m_spreadIndex * 2 + (RuneOnRight ? 1 : 0));
             if (page == null || m_leftPageView == null || page.Images.Count == 0)
                 return null;
             int index = imageIndex < 0 ? page.Images.Count - 1 : imageIndex;
@@ -387,7 +435,7 @@ namespace YasudaHaruto.BookValidation
             if (data == null || data.Sprite == null)
                 return null;
             Image result = null;
-            foreach (Image image in m_leftPageView.GetComponentsInChildren<Image>())
+            foreach (Image image in (RuneOnRight ? m_rightPageView : m_leftPageView).GetComponentsInChildren<Image>())
             {
                 if (image.sprite != data.Sprite)
                     continue;

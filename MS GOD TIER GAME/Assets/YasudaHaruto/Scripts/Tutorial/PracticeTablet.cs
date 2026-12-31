@@ -72,27 +72,16 @@ namespace YasudaHaruto.Tutorial
         private void OnGUI()
         {
             // 切断中は同じ位置に出る接続状態バナーを優先する。
-            if (!m_client || m_client.ConnectionState != BOOK_CONNECTION_STATE.CONNECTED ||
-                m_step == PRACTICE_STEP.READY || m_step == PRACTICE_STEP.EXIT) return;
-            var page = m_book.CurrentPage?.Data;
-            string text;
-            if (m_client.LessonActionDone)
-                text = m_step == PRACTICE_STEP.GUIDE ? "青いお化けのヒントを読もう" : "できた！";
-            else if (m_step == PRACTICE_STEP.GUIDE)
-                text = page == m_lesson.Ghost ? "青いお化けのヒントを読もう" : "左上の紫の栞からオバケ大全を開こう";
-            else if (page == m_lesson.Ghost) text = "左上のオレンジの栞からジュモン大全に戻ろう";
-            else if (m_step == PRACTICE_STEP.DOOR && page != m_lesson.Open) text = "「開ける」のページにめくろう";
-            else if (m_step == PRACTICE_STEP.WEAKNESS && page != m_lesson.Smell) text = "ページをめくって「におい」を探そう";
-            else if (m_rune.IsAwaitingCast)
-            {
-                string arrow = m_step == PRACTICE_STEP.DOOR ? "上" :
-                    m_client.PlayerSlot == PLAYER_SLOT.PLAYER1 ? "左" : "右";
-                text = $"完成したルーンを{arrow}の矢印まで動かして離そう";
-            }
-            else text = "ルーンの線を端からなぞろう";
+            if (!m_client || !m_lesson || m_client.ConnectionState != BOOK_CONNECTION_STATE.CONNECTED) return;
+            string text = m_lesson.BookPrompt(m_step, m_book.CurrentPage?.Data, m_client.LessonActionDone,
+                m_rune.IsAwaitingCast, m_client.PlayerSlot);
+            if (string.IsNullOrWhiteSpace(text)) return;
             GUI.depth = -8000;
             var style = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.MiddleCenter, fontSize = Mathf.Clamp(Screen.height / 34, 14, 38) };
-            GUI.Box(new Rect(Screen.width * .15f, Screen.height * .01f, Screen.width * .7f, Screen.height * .065f), text, style);
+            style.wordWrap = true;
+            float width = Screen.width * .7f;
+            float height = Mathf.Max(Screen.height * .065f, style.CalcHeight(new GUIContent(text), width));
+            GUI.Box(new Rect(Screen.width * .15f, Screen.height * .01f, width, height), text, style);
         }
 
         private void OnDestroy()

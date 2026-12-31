@@ -35,7 +35,7 @@ ClientとServerを両方更新して使用する。旧版には登録応答／�
 - ゲーム中に2台目を接続するとBookSceneへ進むこと。切断・再接続でも通信と魔法操作が復帰すること。
 - PCとAndroidは別プロセスで試す。同一Editorで実際の接続UIを起動すると、そのSceneロードがPCゲームSceneも置き換えるため、端末2台の遷移確認にはならない。
 
-専用自動検証はBookServerLobbyを開いた状態で `Tools > YasudaHaruto > Verify Server Lobby In Play Mode`。Play Modeへ入り、loopbackのClientと追加のTransport接続を用いて、0台／1台の開始条件、登録拒否、実ゲームSceneへのロード、同じServer・接続の維持、Driver1つ、魔法受信、途中参加、明示切断後の再参加を検証する。終了時にPlay Modeを停止する。結果はConsoleと `Temp/ServerLobbyValidation/results.txt`。自動検証の再参加は明示Disconnect→Connectであり、実ケーブル抜去や接続UIの画面遷移は上記の実機手順で確認する。
+専用自動検証は Tools メニューには表示されない。BookServerLobby を開いた状態で Editor コードから `ServerLobbyValidation.Run()` を呼び出す。Play Modeへ入り、loopbackのClientと追加のTransport接続を用いて、0台／1台の開始条件、登録拒否、実ゲームSceneへのロード、同じServer・接続の維持、Driver1つ、魔法受信、途中参加、明示切断後の再参加を検証する。終了時にPlay Modeを停止する。結果はConsoleと `Temp/ServerLobbyValidation/results.txt`。自動検証の再参加は明示Disconnect→Connectであり、実ケーブル抜去や接続UIの画面遷移は上記の実機手順で確認する。
 
 ## 今回の検証結果
 - Unity 6000.3.23f1のRoslynと既存Bee参照設定で、Runtime／Editor両方の別出力コンパイルに成功。Runtimeは既存の未使用メンバー警告3件。追加検証コードは初回のUnity.Collections using不足を修正してコンパイル成功。

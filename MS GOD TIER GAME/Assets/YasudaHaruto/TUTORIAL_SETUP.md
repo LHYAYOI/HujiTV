@@ -4,7 +4,7 @@
 
 PCで `Scenes/Yasuda_RideDemo.unity` をPlayする。今回の通信処理を含むタブレット版を2台で起動し、普段の接続画面から同じPCに1Pと2Pとして接続する。2台がそろうと乗車デモが始まる。デモだけを飛ばして確認する場合は `Scenes/Yasuda_BookTutorial.unity` を開く。
 
-PCだけで流れを見る場合は、編集モードのUnityで **Tools → Yasuda → Tutorial → Verify two-player ride** を選ぶ。2つの模擬端末が実際の通信経路に操作結果を送り、デモから本編まで再生する。完走するとConsoleに `LessonFlowValidation PASS` が出る。タッチ判定やルーンの描き心地は実機で確認する。
+旧デモの2人通信テストは廃止。現行の練習室は YasudaGameScene で **Tools → YasudaHaruto → Ride Chapters** から確認する。表示文は [チュートリアルの表示文](PRACTICE_TEXT.md) を参照。
 
 PCプレイヤーとして配布する場合は、専用のBuild ProfileのScene Listに `Yasuda_RideDemo`、`Yasuda_BookTutorial`、`Yasuda_GameScene` を登録し、デモを先頭にする。既存ロビーから開始する構成では、ロビーの `BookServerGameFlow` の Game Scene Path にデモのパスを指定する。タブレット側は普段の接続画面とBookSceneを使う。
 

@@ -23,6 +23,9 @@ namespace YasudaHaruto.BookValidation
         [Header("Input")]
         [SerializeField] private BookGameDragInput m_gameDragInput;
         [SerializeField] private bool m_showPageTabs;
+        [Tooltip("有効なら右上に一覧を表示。無効にすると従来の上辺の栞に戻ります。再生前に変更してください。")]
+        [SerializeField] private bool m_usePageMenu;
+        [SerializeField] private Font m_pageMenuFont;
 
 
         private RuneTraceController m_runeTraceController;
@@ -66,33 +69,39 @@ namespace YasudaHaruto.BookValidation
             bool practice = training && Tutorial.PracticeLesson.IsPractice(networkClient.LessonStep);
             var lesson = training && !practice ? Tutorial.RideLesson.Load() : null;
             var course = practice ? Tutorial.PracticeLesson.Load() : null;
-            var initialPages = course ? new[] { course.Ball } : m_pageDatabase.GetInitialPages();
-            if (m_showPageTabs && !training)
+            bool cave = practice && Tutorial.PracticeLesson.IsCave(networkClient.LessonStep);
+            var initialPages = course && !cave ? new[] { course.Ball } : m_pageDatabase.GetInitialPages();
+            if (m_showPageTabs && (!training || cave))
             {
                 m_resultCatalog = GuideResultCatalog.Load();
                 m_resultCatalog.PrepareHiddenPages(initialPages);
             }
-            PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService);
+            PageFactory pageFactory = new PageFactory(m_runeTraceController, inputController, networkService) { PracticeAiming = cave };
 
             if (m_gameController == null || !m_gameController.Initialize(pageFactory,
                 () => !m_gameDragInput.IsGestureActive && inputController.State == BOOK_INPUT_STATE.NORMAL &&
                     (m_runeTraceController.State == RUNE_TRACE_STATE.INACTIVE ||
                      m_runeTraceController.State == RUNE_TRACE_STATE.WAITING_STROKE), initialPages,
-                separateCatalogs: m_showPageTabs && !training))
+                separateCatalogs: m_showPageTabs && (!training || cave)))
             {
                 Debug.LogError("BookGameBootstrap : 初期化失敗", this);
                 return;
             }
 
             m_gameDragInput.Initialize(m_runeTraceController, inputController);
-            if (practice || (m_showPageTabs && !training))
-                gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput);
+            if (practice || (m_showPageTabs && (!training || cave)))
+                gameObject.AddComponent<BookPageTabs>().Initialize(m_gameController, m_gameDragInput,
+                    (cave || m_usePageMenu) ? m_pageMenuFont : null);
             Debug.Log("BookGameBootstrap : 初期化完了");
             m_networkClient = networkClient;
             gameObject.AddComponent<BookDrippingInk>().Bind(m_networkClient, m_gameDragInput);
             if (m_networkClient != null)
             {
-                if (course)
+                if (cave)
+                    gameObject.AddComponent<Tutorial.CaveTablet>().Bind(m_gameController, m_gameDragInput,
+                        m_runeTraceController, networkClient, course, pageFactory, initialPages, m_pageMenuFont,
+                        () => StartCoroutine(FinishPractice(pageFactory)));
+                else if (course)
                     gameObject.AddComponent<Tutorial.PracticeTablet>().Bind(m_gameController, pageFactory,
                         m_runeTraceController, networkClient, course, () => StartCoroutine(FinishPractice(pageFactory)));
                 else
@@ -137,6 +146,7 @@ namespace YasudaHaruto.BookValidation
         // 通常のゲームセッションは継続中。シーン、描画用カメラ、接続を残し、表紙の裏で中身を入れ替える。
         private System.Collections.IEnumerator FinishPractice(PageFactory factory)
         {
+            factory.PracticeAiming = false;
             var pages = m_pageDatabase.GetInitialPages();
             m_resultCatalog = GuideResultCatalog.Load();
             m_resultCatalog.PrepareHiddenPages(pages);
@@ -147,12 +157,13 @@ namespace YasudaHaruto.BookValidation
                 ReloadBookForNewSession();
                 yield break;
             }
-            while (m_networkClient && m_networkClient.LessonStep == (byte)Tutorial.PRACTICE_STEP.EXIT)
+            while (m_networkClient && (m_networkClient.LessonStep == (byte)Tutorial.PRACTICE_STEP.EXIT || m_networkClient.LessonStep == (byte)Tutorial.PRACTICE_STEP.STORY))
                 yield return null;
             if (m_isReloadingSession || !m_networkClient) yield break;
 
             // 後続のセッション変更には通常の本と同じ購読だけを残す。
-            Destroy(GetComponent<Tutorial.PracticeTablet>());
+            if (TryGetComponent<Tutorial.PracticeTablet>(out var legacy)) Destroy(legacy);
+            if (TryGetComponent<Tutorial.CaveTablet>(out var cave)) Destroy(cave);
             gameObject.AddComponent<Tutorial.LessonTablet>().Bind(m_gameController, m_gameDragInput,
                 m_runeTraceController, m_networkClient, null, ReloadBookForNewSession);
         }

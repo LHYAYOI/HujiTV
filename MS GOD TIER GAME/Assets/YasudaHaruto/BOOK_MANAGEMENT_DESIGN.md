@@ -48,7 +48,9 @@ hatake.BookFlipView、BookPageView、BookPageData、Material／Shader／cgincは
 
 ## 検証
 
-- Tools/YasudaHaruto/Verify Book Management In Current Scene：現在のSceneを保存・差し替えずPlay Modeで初期化、一覧整合、追加、上限選択、辞退、表示中個体の入れ替え、削除、撮影中断と復帰、開閉を確認。結果はTemp/BookRefactorValidation/runtime-result.txt。
+以下は旧検証項目の記録です。現在の Tools メニューには表示されません。
+
+- `BookManagementValidation.Run()` で現在のSceneを保存・差し替えずPlay Modeで初期化、一覧整合、追加、上限選択、辞退、表示中個体の入れ替え、削除、撮影中断と復帰、開閉を確認。結果はTemp/BookRefactorValidation/runtime-result.txt。
 - Verify Book Obstacles In Current Scene：お邪魔の付与、めくり中予約、4番枠制限、描画取消、クールダウン保持の回帰確認。
 - Verify Rune Feedback：ルーンの入力・完成・発動ガイド・画像クールダウンの回帰確認。
 
