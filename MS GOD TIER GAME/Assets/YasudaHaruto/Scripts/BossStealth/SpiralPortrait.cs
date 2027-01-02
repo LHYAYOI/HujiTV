@@ -1,11 +1,16 @@
+using System.Collections;
 using UnityEngine;
 
 namespace YasudaHaruto
 {
-    /// <summary>立てた額縁と静止した頭部を一緒に浮かせ、索敵中だけ左右の眼球を動かす。</summary>
+    /// <summary>
+    /// 螺旋階段の肖像画本体。
+    /// StateMachine（Wait / Ascend / Descend / LookAround / Attack）から制御され、
+    /// ポルターガイスト同様のイージング付き上昇・下降コルーチンと目線・ホバー演出を提供する。
+    /// </summary>
     public sealed class SpiralPortrait : EnemyBase
     {
-
+        [SerializeField] private StateMachine m_stateMachine;
         [SerializeField] private SkinnedMeshRenderer m_ojisan;
         [SerializeField] private Transform leftEye, rightEye;
         [SerializeField] private Material eyeGlint;
@@ -15,11 +20,25 @@ namespace YasudaHaruto
         private float m_hoverPeriod = 1.85f;
         [SerializeField, Range(0f, 1f), Tooltip("額縁が近づく合図の音量。距離による減衰はこの音量にかかります。")]
         private float m_approachVolume = 0.25f;
+
+        [Header("上昇・下降の位置オフセット（乗客の目線高さ基準）")]
+        [SerializeField] private Vector3 m_lowerFogOffset = new Vector3(0f, -9.5f, 0f);
+        [SerializeField] private Vector3 m_upperFogOffset = new Vector3(0f, 11.5f, 0f);
+        [SerializeField] private Vector3 m_centerOffset = Vector3.zero;
+        [SerializeField] private Vector3 m_introCenterOffset = new Vector3(0f, -2.5f, 0f);
+
+        [Header("移動時間デフォルト（秒）")]
+        [SerializeField, Min(0.1f)] private float m_moveToCenterDuration = 2.0f;
+        [SerializeField, Min(0.1f)] private float m_returnToFogDuration = 1.8f;
+
         private float m_travelHover;
         private Transform leftGlint, rightGlint;
         private Quaternion leftRest, rightRest;
         private int m_gazeLeft, m_gazeRight, m_eyesClosed;
         private Light m_portraitLight;
+        private const float DefaultPortraitLightRange = 5f;
+        private static readonly Color DefaultPortraitLightColor = new Color(1f, .79f, .55f);
+        private float m_portraitLightIntensityMultiplier = 1f;
         private MaterialPropertyBlock m_eyeTint;
         private Color m_restEyeColor;
         private static readonly int EyeColor = Shader.PropertyToID("_BaseColor");
@@ -31,9 +50,47 @@ namespace YasudaHaruto
         private AudioSource voice;
         private AudioLowPassFilter filter;
 
+        // StateMachine / Battle 連携状態
+        private PortraitBattleManager m_battleManager;
+        private Transform m_rider;
+        private float m_riderEyeHeight = 1.45f;
+        private bool m_managedPoseActive;
+        private Vector3 m_currentOffset;
+        private float m_currentScan;
+        private float m_currentEyeOpenness;
+        private float m_currentAlert;
+        private bool m_isTravelling;
+
+        public PortraitBattleManager BattleManager => m_battleManager;
+        public StateMachine StateMachine => m_stateMachine;
+        public Vector3 CurrentOffset => m_currentOffset;
+        public Vector3 LowerFogOffset => m_lowerFogOffset;
+        public Vector3 UpperFogOffset => m_upperFogOffset;
+        public Vector3 CenterOffset => m_centerOffset;
+        public Vector3 IntroCenterOffset => m_introCenterOffset;
+        public float MoveToCenterDuration => m_moveToCenterDuration;
+        public float ReturnToFogDuration => m_returnToFogDuration;
+        public float CurrentLightLevel { get; private set; }
+
+        /// <summary>現在（または直前に）上の黒フォグ側にいるか。false なら下の黒フォグ側。</summary>
+        public bool IsInUpperFog { get; set; }
+
+        /// <summary>Ascend / Descend ステート開始時に向かう目的地オフセット。</summary>
+        public Vector3 PendingMoveTarget { get; private set; }
+
+        /// <summary>Ascend / Descend ステート開始時の移動時間（秒）。</summary>
+        public float PendingMoveDuration { get; private set; }
+
+        /// <summary>現在の移動が「黒フォグへ帰る動き」か、「ステージ中心へ出る動き」か。</summary>
+        public bool IsReturningToFog { get; private set; }
+
         protected override void Awake()
         {
             base.Awake();
+            if (m_stateMachine == null)
+            {
+                m_stateMachine = GetComponent<StateMachine>();
+            }
             shaftLocalCenter = transform.localPosition;
             m_hasShaftCenter = true;
             if (m_ojisan)
@@ -70,12 +127,19 @@ namespace YasudaHaruto
             filter = gameObject.AddComponent<AudioLowPassFilter>();
         }
 
+        private void LateUpdate()
+        {
+            if (!m_managedPoseActive || m_rider == null) return;
+            ApplyManagedPose();
+        }
+
         public override void Initialize() { }
 
         public override void BattleStart() { }
 
         public override void BattleEnd()
         {
+            StopManagedBattle();
             CompleteBattleForManager();
         }
 
@@ -85,6 +149,163 @@ namespace YasudaHaruto
             {
                 m_activeEnemyManager.RemoveActiveEnemy(this);
             }
+        }
+
+        /// <summary>PortraitBattleManager からステートマシン駆動モードを開始する。</summary>
+        public void BeginManagedBattle(PortraitBattleManager manager, Transform rider, float riderEyeHeight)
+        {
+            EnsureStateMachine();
+            m_battleManager = manager;
+            m_rider = rider;
+            m_riderEyeHeight = riderEyeHeight;
+            m_managedPoseActive = true;
+            IsInUpperFog = false;
+            IsReturningToFog = false;
+            m_currentOffset = m_lowerFogOffset;
+            m_currentScan = 0f;
+            m_currentEyeOpenness = 0f;
+            m_currentAlert = 0f;
+            m_isTravelling = false;
+            ResetLightStyle();
+            UpdateLightFromOffset();
+            ApplyManagedPose();
+        }
+
+        public void StopManagedBattle()
+        {
+            m_managedPoseActive = false;
+            m_stateMachine?.StopCurrentState();
+            m_currentEyeOpenness = 0f;
+            m_currentAlert = 0f;
+            m_currentScan = 0f;
+            m_isTravelling = false;
+            CurrentLightLevel = 0f;
+            ResetLightStyle();
+            SetAppearance(0f, 0f, 0f);
+        }
+
+        /// <summary>肖像画のフォグ内ポイントライトの色・範囲倍率・光量倍率を設定する。</summary>
+        public void SetLightStyle(Color color, float rangeMultiplier, float intensityMultiplier = 1f)
+        {
+            m_portraitLightIntensityMultiplier = Mathf.Max(0f, intensityMultiplier);
+            if (m_portraitLight != null)
+            {
+                m_portraitLight.color = color;
+                m_portraitLight.range = DefaultPortraitLightRange * Mathf.Max(0.1f, rangeMultiplier);
+            }
+            SetAppearance(CurrentLightLevel, m_currentEyeOpenness, m_currentAlert);
+        }
+
+        public void ResetLightStyle()
+        {
+            SetLightStyle(DefaultPortraitLightColor, 1f, 1f);
+        }
+
+        public void ChangeState(string stateName)
+        {
+            EnsureStateMachine();
+            m_stateMachine?.ChangeState(stateName);
+        }
+
+        private void EnsureStateMachine()
+        {
+            if (m_stateMachine == null)
+            {
+                m_stateMachine = GetComponent<StateMachine>();
+                if (m_stateMachine == null)
+                {
+                    m_stateMachine = gameObject.AddComponent<StateMachine>();
+                }
+            }
+            if (!m_stateMachine.HasStates)
+            {
+                m_stateMachine.RegisterRuntimeStates(
+                    ScriptableObject.CreateInstance<SpiralPortrait_Wait>(),
+                    ScriptableObject.CreateInstance<SpiralPortrait_Ascend>(),
+                    ScriptableObject.CreateInstance<SpiralPortrait_Descend>(),
+                    ScriptableObject.CreateInstance<SpiralPortrait_LookAround>(),
+                    ScriptableObject.CreateInstance<SpiralPortrait_Attack>());
+            }
+        }
+
+        /// <summary>次の Ascend / Descend で向かう目的地・時間・帰還フラグをセットする。</summary>
+        public void SetPendingMove(Vector3 targetOffset, float duration, bool returningToFog)
+        {
+            PendingMoveTarget = targetOffset;
+            PendingMoveDuration = Mathf.Max(0.05f, duration);
+            IsReturningToFog = returningToFog;
+        }
+
+        public void PrepareMoveToCenter(bool isIntro = false)
+        {
+            SetPendingMove(isIntro ? m_introCenterOffset : m_centerOffset, m_moveToCenterDuration, false);
+        }
+
+        public void PrepareReturnToLowerFog()
+        {
+            SetPendingMove(m_lowerFogOffset, m_returnToFogDuration, true);
+        }
+
+        public void PrepareReturnToUpperFog()
+        {
+            SetPendingMove(m_upperFogOffset, m_returnToFogDuration, true);
+        }
+
+        public void SetGazeState(float eyeOpenness, float scan, float alert)
+        {
+            m_currentEyeOpenness = Mathf.Clamp01(eyeOpenness);
+            m_currentScan = scan;
+            m_currentAlert = Mathf.Clamp01(alert);
+            SetAppearance(CurrentLightLevel, m_currentEyeOpenness, m_currentAlert);
+        }
+
+        /// <summary>汎用上昇コルーチン：目的の場所（乗客目線基準オフセット）と時間を指定して滑らかに上昇する。</summary>
+        public IEnumerator AscendRoutine(Vector3 targetPosition, float duration)
+        {
+            yield return MoveToOffsetRoutine(targetPosition, duration);
+        }
+
+        /// <summary>汎用下降コルーチン：目的の場所（乗客目線基準オフセット）と時間を指定して滑らかに下降する。</summary>
+        public IEnumerator DescendRoutine(Vector3 targetPosition, float duration)
+        {
+            yield return MoveToOffsetRoutine(targetPosition, duration);
+        }
+
+        private IEnumerator MoveToOffsetRoutine(Vector3 targetOffset, float duration)
+        {
+            Vector3 startOffset = m_currentOffset;
+            float moveDuration = Mathf.Max(0.01f, duration);
+            float elapsed = 0f;
+            m_isTravelling = true;
+
+            while (elapsed < moveDuration)
+            {
+                elapsed += Time.deltaTime;
+                float rate = Mathf.Clamp01(Easing.EaseInOutCubic(Mathf.Clamp01(elapsed / moveDuration)));
+                m_currentOffset = Vector3.Lerp(startOffset, targetOffset, rate);
+                UpdateLightFromOffset();
+                yield return null;
+            }
+
+            m_currentOffset = targetOffset;
+            m_isTravelling = false;
+            UpdateLightFromOffset();
+        }
+
+        private void UpdateLightFromOffset()
+        {
+            float fogDepth = m_currentOffset.y >= 0f
+                ? Mathf.Max(1f, Mathf.Abs(m_upperFogOffset.y))
+                : Mathf.Max(1f, Mathf.Abs(m_lowerFogOffset.y));
+            float litDepth = 1.5f;
+            CurrentLightLevel = Mathf.InverseLerp(fogDepth, litDepth, Mathf.Abs(m_currentOffset.y));
+            SetAppearance(CurrentLightLevel, m_currentEyeOpenness, m_currentAlert);
+        }
+
+        private void ApplyManagedPose()
+        {
+            Vector3 riderPos = m_rider.position + Vector3.up * m_riderEyeHeight;
+            Pose(riderPos.y + m_currentOffset.y, riderPos, m_currentScan, m_isTravelling, new Vector3(m_currentOffset.x, 0f, m_currentOffset.z));
         }
 
         // 暗い眼窩でも目線が読めるように、小さな反射光を配置する。
@@ -103,11 +324,12 @@ namespace YasudaHaruto
         {
             if (clip) voice.PlayOneShot(clip, m_approachVolume);
         }
+
         public void StartRampage() => angryUntil = Time.time + RampageSeconds;
 
         public void SetAppearance(float lightLevel, float eyeOpenness, float alert = 0f)
         {
-            if (m_portraitLight) m_portraitLight.intensity = 5f * lightLevel;
+            if (m_portraitLight) m_portraitLight.intensity = 5f * lightLevel * m_portraitLightIntensityMultiplier;
             if (m_ojisan && m_eyesClosed >= 0)
             {
                 m_ojisan.SetBlendShapeWeight(m_eyesClosed, (1f - eyeOpenness) * 100f);
@@ -118,7 +340,12 @@ namespace YasudaHaruto
 
         public void Pose(float altitude, Vector3 rider, float scan, bool travelling = false)
         {
-            Vector3 center = ShaftCenter;
+            Pose(altitude, rider, scan, travelling, Vector3.zero);
+        }
+
+        public void Pose(float altitude, Vector3 rider, float scan, bool travelling, Vector3 horizontalOffset)
+        {
+            Vector3 center = ShaftCenter + horizontalOffset;
             center.y = altitude;
             Vector3 facing = Vector3.ProjectOnPlane(rider - center, Vector3.up);
             if (facing.sqrMagnitude > .01f) transform.rotation = Quaternion.LookRotation(facing);
@@ -138,16 +365,19 @@ namespace YasudaHaruto
         {
             if (m_ojisan)
             {
-                m_ojisan.SetBlendShapeWeight(m_gazeLeft, Mathf.Max(0f, -scan) * 100f);
-                m_ojisan.SetBlendShapeWeight(m_gazeRight, Mathf.Max(0f, scan) * 100f);
+                if (m_gazeLeft >= 0) m_ojisan.SetBlendShapeWeight(m_gazeLeft, Mathf.Max(0f, -scan) * 100f);
+                if (m_gazeRight >= 0) m_ojisan.SetBlendShapeWeight(m_gazeRight, Mathf.Max(0f, scan) * 100f);
                 return;
             }
-            if (!leftGlint || !rightGlint) return;
-            leftEye.rotation = Quaternion.AngleAxis(scan * 28f, transform.up) * leftEye.parent.rotation * leftRest;
-            rightEye.rotation = Quaternion.AngleAxis(scan * 28f, transform.up) * rightEye.parent.rotation * rightRest;
-            Vector3 highlightOffset = transform.forward * .19f + transform.right * (scan * .07f);
-            leftGlint.position = leftEye.position + highlightOffset;
-            rightGlint.position = rightEye.position + highlightOffset;
+            if (!leftEye || !rightEye) return;
+            Quaternion offset = Quaternion.Euler(0f, scan * 22f, 0f);
+            leftEye.localRotation = leftRest * offset;
+            rightEye.localRotation = rightRest * offset;
+            if (leftGlint && rightGlint)
+            {
+                leftGlint.localPosition = leftEye.localPosition + leftEye.localRotation * (Vector3.forward * .09f);
+                rightGlint.localPosition = rightEye.localPosition + rightEye.localRotation * (Vector3.forward * .09f);
+            }
         }
     }
 }

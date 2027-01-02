@@ -8,6 +8,10 @@ namespace YasudaHaruto
     internal sealed class SpiralStealthView : MonoBehaviour
     {
         private CinemachineCamera view;
+        private CinemachineCamera managedCamera;
+        private GameObject managedLookTarget;
+        private string managedCameraName;
+        private bool usingManagedCamera;
         private bool fog;
         private FogMode mode;
         private Color color;
@@ -22,15 +26,29 @@ namespace YasudaHaruto
         private MeshFilter shaftFog;
         private Material fogMaterial;
         private ParticleSystem bottomFogParticles;
+        private static readonly Color DefaultFogGlowColor = new Color(.93f, .65f, .32f, 1f);
 
-        public void Begin(Shader shaftFogShader)
+        public void Begin(Shader shaftFogShader, string portraitCameraName = null)
         {
             battleFogOnly = false;
-            EnsureRiderCamera();
+            managedCameraName = portraitCameraName;
+            if (!TryBindManagedCamera(portraitCameraName))
+            {
+                EnsureRiderCamera();
+            }
             EnsureShaftFog(shaftFogShader);
             SetBattleFogParticlesActive(false, true);
+            SetShaftFogGlowStyle(DefaultFogGlowColor, 1f);
             initialized = true;
             ApplyStairFog(true);
+        }
+
+        /// <summary>黒フォグ内の光の色と広がり倍率を設定する。</summary>
+        public void SetShaftFogGlowStyle(Color glowColor, float radiusScale)
+        {
+            if (!fogMaterial) return;
+            fogMaterial.SetColor("_GlowColor", glowColor);
+            fogMaterial.SetFloat("_GlowRadiusScale", Mathf.Max(0.1f, radiusScale));
         }
 
         /// <summary>肖像画戦のカメラだけ止め、上下の黒いフォグと下側のパーティクルをボス戦でも維持・再生する。</summary>
@@ -43,6 +61,7 @@ namespace YasudaHaruto
             if (!enabled) enabled = true;
             ApplyStairFog(false);
             SetBattleFogParticlesActive(true, false);
+            SetShaftFogGlowStyle(DefaultFogGlowColor, 1f);
             if (fogMaterial) fogMaterial.SetFloat("_Glow", 0f);
         }
 
@@ -66,6 +85,45 @@ namespace YasudaHaruto
             else RestoreStairFog();
         }
 
+        private bool TryBindManagedCamera(string cameraName)
+        {
+            usingManagedCamera = false;
+            managedCamera = null;
+            if (string.IsNullOrEmpty(cameraName) || CameraManager.Instance == null)
+            {
+                return false;
+            }
+
+            CinemachineCamera cam = CameraManager.Instance.GetCameraByName(cameraName).GetCamera();
+            if (cam == null)
+            {
+                return false;
+            }
+
+            managedCamera = cam;
+            usingManagedCamera = true;
+            if (managedLookTarget == null)
+            {
+                managedLookTarget = new GameObject("Portrait Camera Look Target");
+            }
+            return true;
+        }
+
+        private void ActivateManagedCamera()
+        {
+            if (!usingManagedCamera || CameraManager.Instance == null || string.IsNullOrEmpty(managedCameraName))
+            {
+                return;
+            }
+
+            CameraManager.Instance.SwitchCamera(managedCameraName);
+            if (managedLookTarget != null)
+            {
+                CameraManager.Instance.RegisterLookTarget(managedLookTarget);
+                CameraManager.Instance.SetLookTarget(0f);
+            }
+        }
+
         private void EnsureRiderCamera()
         {
             if (view) return;
@@ -84,12 +142,20 @@ namespace YasudaHaruto
 
         private void OnEnable()
         {
-            if (initialized) ApplyStairFog(!battleFogOnly && view != null);
+            if (initialized) ApplyStairFog(!battleFogOnly && (usingManagedCamera || view != null));
         }
 
         private void ApplyStairFog(bool enableRiderCamera)
         {
-            if (view) view.enabled = enableRiderCamera;
+            if (usingManagedCamera)
+            {
+                if (view) view.enabled = false;
+                if (enableRiderCamera) ActivateManagedCamera();
+            }
+            else if (view)
+            {
+                view.enabled = enableRiderCamera;
+            }
             if (shaftFog) shaftFog.gameObject.SetActive(true);
             if (!fogApplied)
             {
@@ -206,6 +272,10 @@ namespace YasudaHaruto
         public void Shake(GameObject dustPrefab)
         {
             shakeUntil = Time.time + ShakeSeconds;
+            if (usingManagedCamera && CameraManager.Instance != null)
+            {
+                CameraManager.Instance.ShakeCamera(ShakeSeconds, 1.2f);
+            }
             if (!dustPrefab) return;
             var dust = Instantiate(dustPrefab, DustSourcePosition(), Quaternion.identity);
             var silt = Resources.Load<Material>("RideSilt");
@@ -310,7 +380,7 @@ namespace YasudaHaruto
         {
             // 走行中も後続の粒子は頭上から入り、すでに落ちた粒子はその場に残る。
             float endTime = Time.time + DustEmissionSeconds;
-            while (Time.time < endTime && source && view && view.enabled)
+            while (Time.time < endTime && source && isActiveAndEnabled && (usingManagedCamera || (view && view.enabled)))
             {
                 source.position = DustSourcePosition();
                 yield return null;
@@ -320,18 +390,42 @@ namespace YasudaHaruto
         private Vector3 DustSourcePosition()
         {
             const float depth = 2.6f;
-            float halfHeight = depth * Mathf.Tan(view.Lens.FieldOfView * .5f * Mathf.Deg2Rad);
-            Vector3 topEdge = view.transform.position + view.transform.forward * depth + view.transform.up * halfHeight;
+            Transform camTransform = usingManagedCamera
+                ? (Camera.main != null ? Camera.main.transform : (managedCamera != null ? managedCamera.transform : transform))
+                : view.transform;
+            float fov = usingManagedCamera
+                ? (managedCamera != null ? managedCamera.Lens.FieldOfView : 65f)
+                : view.Lens.FieldOfView;
+            float halfHeight = depth * Mathf.Tan(fov * .5f * Mathf.Deg2Rad);
+            Vector3 topEdge = camTransform.position + camTransform.forward * depth + camTransform.up * halfHeight;
             Vector3 source = topEdge + Vector3.up * .85f;
-            source.y = Mathf.Max(source.y, view.transform.position.y + 2.8f);
+            source.y = Mathf.Max(source.y, camTransform.position.y + 2.8f);
             return source;
         }
         public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, float portraitLight, bool introduction, bool approachingEdge, bool snap, float eyeHeight = 1.45f)
         {
-            Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
             fogMaterial.SetVector("_PortraitPosition", portraitPosition);
             fogMaterial.SetFloat("_Glow", portraitLight);
             shaftFog.transform.position = new Vector3(focus.x, rider.position.y + eyeHeight, focus.z);
+
+            if (usingManagedCamera)
+            {
+                if (managedLookTarget != null)
+                {
+                    if (snap)
+                    {
+                        managedLookTarget.transform.position = focus;
+                    }
+                    else
+                    {
+                        float blend = 1f - Mathf.Exp(-6f * Time.deltaTime);
+                        managedLookTarget.transform.position = Vector3.Lerp(managedLookTarget.transform.position, focus, blend);
+                    }
+                }
+                return;
+            }
+
+            Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
             if (introduction && !approachingEdge && !snap) introClock += Time.deltaTime;
             float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.2f, 2.1f, introClock));
             float lean = introduction ? glance * Mathf.Lerp(.55f, 1f, introTracking) : 0f;
@@ -371,6 +465,7 @@ namespace YasudaHaruto
 
         private void OnDestroy()
         {
+            if (managedLookTarget) Destroy(managedLookTarget);
             if (shaftFog && shaftFog.sharedMesh) Destroy(shaftFog.sharedMesh);
             if (fogMaterial) Destroy(fogMaterial);
         }

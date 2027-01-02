@@ -70,12 +70,36 @@ public class ScreenEffectManager : MonoBehaviour
     [SerializeField] LightVignetteSettings m_lightVignette = new LightVignetteSettings();
     [SerializeField] LightFlashSettings m_lightFlash = new LightFlashSettings();
 
+    [Header("消灯（闇）魔法エフェクト設定")]
+    [SerializeField] LightVignetteSettings m_darkVignette = new LightVignetteSettings
+    {
+        coreColor = new Color(0.03f, 0.01f, 0.07f, 1.0f),
+        tintColor = new Color(0.32f, 0.14f, 0.52f, 1.0f),
+        opacity = 0.95f,
+        glowIntensity = 0.06f,
+        streakContrast = 1.15f,
+        innerRadius = 0.52f,
+        outerRadius = 1.10f,
+        topWeightBoost = 0.14f,
+        bottomTrim = 0.15f,
+        surgeExpand = 0.12f,
+        waveAmplitude = 0.24f,
+        waveDistortion = 0.95f,
+        streakDensity = 10f,
+        flowSpeed = 1.25f,
+        fadeInDuration = 0.18f,
+        holdDuration = 0.70f,
+        fadeOutDuration = 1.15f
+    };
+
     Coroutine m_Coroutine;
     Coroutine m_lightVignetteCoroutine;
     Coroutine m_lightFlashCoroutine;
 
     LightMagicVignettePass m_lightVignettePass;
     Material m_lightVignetteMaterial;
+    LightVignetteSettings m_activeVignetteSettings;
+    LightFlashSettings m_activeFlashSettings;
     float m_lightVignetteWeight;
     float m_lightVignetteSurge;
     float m_lightVignetteTime;
@@ -83,6 +107,7 @@ public class ScreenEffectManager : MonoBehaviour
 
     public LightVignetteSettings LightVignette => m_lightVignette;
     public LightFlashSettings LightFlash => m_lightFlash;
+    public LightVignetteSettings DarkVignette => m_darkVignette;
 
     private void Reset()
     {
@@ -175,7 +200,6 @@ public class ScreenEffectManager : MonoBehaviour
         m_Coroutine = StartCoroutine(ScreenDamageRoutine());
     }
 
-    [ContextMenu("テスト: 光魔法エフェクト再生（ビネット＋フラッシュ）")]
     public void DoLightMagicScreen()
     {
         DoLightMagicScreen(m_lightVignette.holdDuration, m_lightVignette.fadeOutDuration);
@@ -183,33 +207,60 @@ public class ScreenEffectManager : MonoBehaviour
 
     public void DoLightMagicScreen(float holdDuration, float fadeOutDuration)
     {
+        PlayVignetteEffect(m_lightVignette, m_lightFlash, holdDuration, fadeOutDuration);
+    }
+
+    public void DoDarkMagicScreen()
+    {
+        DoDarkMagicScreen(m_darkVignette.holdDuration, m_darkVignette.fadeOutDuration);
+    }
+
+    public void DoDarkMagicScreen(float holdDuration, float fadeOutDuration)
+    {
+        PlayVignetteEffect(m_darkVignette, null, holdDuration, fadeOutDuration);
+    }
+
+    private void PlayVignetteEffect(LightVignetteSettings vignetteSettings, LightFlashSettings flashSettings, float holdDuration, float fadeOutDuration)
+    {
+        m_activeVignetteSettings = vignetteSettings;
+        m_activeFlashSettings = flashSettings;
+
         if (m_lightVignetteCoroutine != null)
         {
             StopCoroutine(m_lightVignetteCoroutine);
         }
 
-        m_lightVignetteCoroutine = StartCoroutine(LightMagicVignetteRoutine(holdDuration, fadeOutDuration));
+        m_lightVignetteCoroutine = StartCoroutine(LightMagicVignetteRoutine(vignetteSettings, holdDuration, fadeOutDuration));
 
-        if (m_lightFlash.enabled)
+        if (flashSettings != null && flashSettings.enabled)
         {
-            DoLightFlashScreen();
+            DoFlashScreen(flashSettings, flashSettings.fadeOutDuration);
+        }
+        else
+        {
+            if (m_lightFlashCoroutine != null)
+            {
+                StopCoroutine(m_lightFlashCoroutine);
+                m_lightFlashCoroutine = null;
+            }
+            m_lightFlashWeight = 0f;
         }
     }
 
-    [ContextMenu("テスト: 光フラッシュ単体再生")]
-    public void DoLightFlashScreen()
+    public void DoLightFlashScreen(float fadeOutDuration)
     {
-        DoLightFlashScreen(m_lightFlash.fadeOutDuration);
+        m_activeFlashSettings = m_lightFlash;
+        DoFlashScreen(m_lightFlash, fadeOutDuration);
     }
 
-    public void DoLightFlashScreen(float fadeOutDuration)
+    private void DoFlashScreen(LightFlashSettings flashSettings, float fadeOutDuration)
     {
         if (m_lightFlashCoroutine != null)
         {
             StopCoroutine(m_lightFlashCoroutine);
         }
 
-        m_lightFlashCoroutine = StartCoroutine(LightFlashRoutine(fadeOutDuration));
+        m_lightFlashCoroutine = StartCoroutine(LightFlashRoutine(flashSettings, fadeOutDuration));
     }
 
     public void StopLightMagicScreen()
@@ -257,9 +308,9 @@ public class ScreenEffectManager : MonoBehaviour
         m_edgeFx.Grunge.weight = 0;
     }
 
-    IEnumerator LightMagicVignetteRoutine(float holdDuration, float fadeOutDuration)
+    IEnumerator LightMagicVignetteRoutine(LightVignetteSettings settings, float holdDuration, float fadeOutDuration)
     {
-        LightVignetteSettings s = m_lightVignette;
+        LightVignetteSettings s = settings ?? m_lightVignette;
         float startWeight = m_lightVignetteWeight;
         float fadeInDuration = Mathf.Max(0f, s.fadeInDuration);
         holdDuration = Mathf.Max(0f, holdDuration);
@@ -324,9 +375,9 @@ public class ScreenEffectManager : MonoBehaviour
         m_lightVignetteCoroutine = null;
     }
 
-    IEnumerator LightFlashRoutine(float fadeOutDuration)
+    IEnumerator LightFlashRoutine(LightFlashSettings settings, float fadeOutDuration)
     {
-        LightFlashSettings s = m_lightFlash;
+        LightFlashSettings s = settings ?? m_lightFlash;
         float startWeight = m_lightFlashWeight;
         float fadeInDuration = Mathf.Max(0f, s.fadeInDuration);
         float holdDuration = Mathf.Max(0f, s.holdDuration);
@@ -477,7 +528,7 @@ public class ScreenEffectManager : MonoBehaviour
 
         if (drawVignette)
         {
-            LightVignetteSettings s = m_lightVignette;
+            LightVignetteSettings s = m_activeVignetteSettings ?? m_lightVignette;
             m_lightVignetteMaterial.SetVector(s_vignetteParamsId, new Vector4(m_lightVignetteWeight, m_lightVignetteTime, cam.aspect, 1f));
             m_lightVignetteMaterial.SetVector(s_vignetteShapeId, new Vector4(s.innerRadius, s.outerRadius, s.topWeightBoost, s.bottomTrim));
             m_lightVignetteMaterial.SetVector(s_vignetteWaveId, new Vector4(s.waveAmplitude, s.waveDistortion, s.streakDensity, s.flowSpeed));
@@ -488,7 +539,7 @@ public class ScreenEffectManager : MonoBehaviour
 
         if (drawFlash)
         {
-            LightFlashSettings f = m_lightFlash;
+            LightFlashSettings f = m_activeFlashSettings ?? m_lightFlash;
             m_lightVignetteMaterial.SetVector(s_flashParamsId, new Vector4(m_lightFlashWeight, f.maxOpacity, f.additiveBoost, 0f));
             m_lightVignetteMaterial.SetColor(s_flashColorId, linear ? f.color.linear : f.color);
         }

@@ -194,6 +194,17 @@ public class StateMachine : MonoBehaviour
 
     public StateBase GetCurrentState() { return m_currentState; }
 
+    /// <summary>現在実行中のステートを ExitState() で終了して停止状態にする。</summary>
+    public void StopCurrentState()
+    {
+        if (m_currentState != null)
+        {
+            m_currentState.ExitState();
+            m_previousState = m_currentState;
+            m_currentState = null;
+        }
+    }
+
     public bool IsCurrentState(string stateName) 
     {
         if (m_currentState == null)
@@ -231,5 +242,25 @@ public class StateMachine : MonoBehaviour
             }
         }
         return null;
+    }
+
+    public bool HasStates => m_stateList != null && m_stateList.Count > 0;
+
+    /// <summary>Inspector未設定時のフォールバック用：ランタイムでステート群を登録・初期化する。</summary>
+    public void RegisterRuntimeStates(params StateBase[] states)
+    {
+        if (m_stateList == null)
+        {
+            m_stateList = new List<StateBase>();
+        }
+        foreach (StateBase state in states)
+        {
+            if (state == null) continue;
+            m_stateList.Add(state);
+            state.SetStateMachine(this);
+            state.SetStateOwner(gameObject);
+            state.Awake();
+            state.Start();
+        }
     }
 }

@@ -161,7 +161,11 @@ public sealed class BossBattleManager : MonoBehaviour
         SpiralPortrait portrait,
         float rideSpeed,
         float riderEyeHeight,
-        Action onDefeatedAndReturned)
+        Action onDefeatedAndReturned,
+        bool alreadyDimmedFromPortrait = false,
+        Color preDimAmbient = default,
+        Color preDimSunColor = default,
+        float preDimSunIntensity = 0f)
     {
         if (!Application.isPlaying || IsBattleActive || m_boss == null) return;
 
@@ -193,7 +197,15 @@ public sealed class BossBattleManager : MonoBehaviour
         {
             m_view.UpdateBattleFog(m_portrait.ShaftCenter, m_cart.transform.position.y + m_riderEyeHeight, m_bossFogParticleBottomY);
         }
-        BeginBossLightingDim();
+
+        if (alreadyDimmedFromPortrait)
+        {
+            ContinueDimmedLightingFromPortrait(preDimAmbient, preDimSunColor, preDimSunIntensity);
+        }
+        else
+        {
+            BeginBossLightingDim();
+        }
 
         if (!m_centerLook) m_centerLook = new GameObject("Boss Stage Center Look");
         UpdateCenterLookPosition();
@@ -450,6 +462,28 @@ public sealed class BossBattleManager : MonoBehaviour
             Destroy(m_centerLook);
             m_centerLook = null;
         }
+    }
+
+    /// <summary>肖像画戦の最終ラウンドで既に暗転している場合、暗さを維持したまま元の明るさだけ引き継ぐ。</summary>
+    private void ContinueDimmedLightingFromPortrait(Color preDimAmbient, Color preDimSunColor, float preDimSunIntensity)
+    {
+        if (m_spiralLightMood == null)
+        {
+            var follower = FindFirstObjectByType<SpiralStairVolumeFollower>(FindObjectsInactive.Include);
+            if (follower != null) m_spiralLightMood = follower.GetComponent<LightMood>();
+        }
+
+        m_bossSunLight = m_spiralLightMood != null ? m_spiralLightMood.Sun : LightMood.FindSun();
+        m_bossSunPulse = m_bossSunLight != null ? m_bossSunLight.GetComponent<LightPulse>() : null;
+
+        m_preBossAmbient = preDimAmbient;
+        m_preBossSunColor = preDimSunColor;
+        m_preBossSunIntensity = preDimSunIntensity;
+
+        m_bossLightingWeight = 1f;
+        m_bossLightingTarget = 1f;
+        m_bossLightingActive = true;
+        ApplyBossLightingBlend(1f);
     }
 
     private void BeginBossLightingDim()

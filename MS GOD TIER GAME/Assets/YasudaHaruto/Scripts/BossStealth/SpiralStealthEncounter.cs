@@ -191,8 +191,8 @@ namespace YasudaHaruto
                 go.transform.SetParent(transform, false);
                 m_portraitBattleManager = go.AddComponent<PortraitBattleManager>();
                 m_portraitBattleManager.ConfigureFromLegacy(
-                    portrait, lantern, lightSpell, extinguishSpell,
-                    m_darkSeconds, m_safeLeadSeconds, warning, fallingDust,
+                    portrait, lantern,
+                    warning, fallingDust,
                     travelDistance, inkSeconds, damageScreen);
             }
 
@@ -249,7 +249,7 @@ namespace YasudaHaruto
             if (!view) view = gameObject.AddComponent<SpiralStealthView>();
 
             m_portraitBattleManager.Begin(
-                cart, descent, view, shaftFogShader,
+                cart, descent, m_route, view, shaftFogShader,
                 rideSpeed, m_riderEyeHeight, startOffset, landingEnd,
                 OnPortraitBattleFinished);
         }
@@ -273,10 +273,17 @@ namespace YasudaHaruto
                 ? m_portraitBattleManager.Portrait
                 : portrait;
 
+            Color preDimAmbient = default;
+            Color preDimSunColor = default;
+            float preDimSunIntensity = 0f;
+            bool alreadyDimmed = m_portraitBattleManager != null
+                && m_portraitBattleManager.TryConsumeLightingHandoff(out preDimAmbient, out preDimSunColor, out preDimSunIntensity);
+
             m_bossBattleManager.Begin(
                 cart, descent, m_route, view, shaftFogShader,
                 activePortrait, rideSpeed, m_riderEyeHeight,
-                null);
+                null,
+                alreadyDimmed, preDimAmbient, preDimSunColor, preDimSunIntensity);
         }
 
         private void AdvanceBattle()
