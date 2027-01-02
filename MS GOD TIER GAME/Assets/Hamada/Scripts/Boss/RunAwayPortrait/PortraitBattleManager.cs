@@ -34,6 +34,19 @@ public sealed class PortraitBattleManager : MonoBehaviour
     private float m_lowerFogLookOffsetY = -5.0f;
     [SerializeField, Tooltip("上フォグ注視時のカメラ目標高さオフセット（乗客目線基準）")]
     private float m_upperFogLookOffsetY = 5.5f;
+
+    [Header("カメラ乗り出し（前かがみ）設定")]
+    [SerializeField, Tooltip("進行方向（前）への基本乗り出し距離（m）")]
+    private float m_cameraBaseForwardLean = 0.75f;
+    [SerializeField, Tooltip("吹き抜け側（内側）への基本乗り出し距離（m）")]
+    private float m_cameraBaseInwardLean = 0.85f;
+    [SerializeField, Tooltip("登場演出中に吹き抜け側へ追加で乗り出す距離（m）")]
+    private float m_cameraIntroExtraLean = 0.7f;
+    [SerializeField, Tooltip("下フォグを見下ろすときに吹き抜け側へ追加で乗り出す距離（m）")]
+    private float m_cameraLookDownExtraLean = 1.35f;
+    [SerializeField, Min(0.1f), Tooltip("乗り出し・戻りの移動速度（m/秒）")]
+    private float m_cameraLeanSpeed = 2.0f;
+
     [SerializeField] private AudioSource m_warning;
     [SerializeField] private GameObject m_fallingDust;
     [SerializeField, Min(1f), Tooltip("下降用に確保する階段の最低距離（m）")]
@@ -582,32 +595,46 @@ public sealed class PortraitBattleManager : MonoBehaviour
         if (m_view == null || m_cart == null || m_portrait == null) return;
 
         float eyeY = m_cart.transform.position.y + m_riderEyeHeight;
-        Vector3 focus = m_portrait.ShaftCenter;
+        Vector3 shaftCenter = m_portrait.ShaftCenter;
+        Vector3 portraitPos = m_portrait.transform.position;
+
+        // 肖像画の Y 座標（目線基準）に応じて注視位置を連続トランジションする：
+        // ・上下フォグ注視オフセットの外側（黒フォグ内）ではフォグ注視位置で待機（LookTarget 追従を外す）
+        // ・オフセット内側〜中心へ近づくほど滑らかに肖像画本体の位置へロック（中心で追従度 1）
+        float lowerY = Mathf.Min(m_lowerFogLookOffsetY, m_upperFogLookOffsetY);
+        float upperY = Mathf.Max(m_lowerFogLookOffsetY, m_upperFogLookOffsetY);
+        float portraitOffsetY = portraitPos.y - eyeY;
+        float clampedOffsetY = Mathf.Clamp(portraitOffsetY, lowerY, upperY);
+        float rawTrack = portraitOffsetY < 0f
+            ? Mathf.InverseLerp(lowerY, 0f, portraitOffsetY)
+            : Mathf.InverseLerp(upperY, 0f, portraitOffsetY);
+        float portraitTrackWeight = Mathf.SmoothStep(0f, 1f, rawTrack);
+
+        Vector3 fogAnchor = new Vector3(shaftCenter.x, eyeY + clampedOffsetY, shaftCenter.z);
+        Vector3 portraitTarget = new Vector3(portraitPos.x, eyeY + clampedOffsetY, portraitPos.z);
+        Vector3 focus = Vector3.Lerp(fogAnchor, portraitTarget, portraitTrackWeight);
 
         bool isWaiting = m_portrait.StateMachine != null && m_portrait.StateMachine.IsCurrentState("Wait");
-        Vector3 glowWorldPos = m_portrait.transform.position;
+        Vector3 glowWorldPos = portraitPos;
         float glowIntensity = m_portrait.CurrentLightLevel;
 
         if (m_introLookingDown)
         {
             // 登場①：下フォグを見る
-            focus.y = eyeY + m_lowerFogLookOffsetY;
+            focus = new Vector3(shaftCenter.x, eyeY + lowerY, shaftCenter.z);
         }
         else if (isWaiting)
         {
-            // 戦闘①：肖像画が移動していった側のフォグへ向ける＋チックタック同期で黒フォグ内ライトを点滅
-            focus.y = eyeY + (m_portrait.IsInUpperFog ? m_upperFogLookOffsetY : m_lowerFogLookOffsetY);
+            // 戦闘①：肖像画が待機しているフォグ側でチックタック同期点滅
             glowWorldPos = new Vector3(
-                m_portrait.ShaftCenter.x,
+                shaftCenter.x,
                 eyeY + (m_portrait.IsInUpperFog ? 6.0f : -4.0f),
-                m_portrait.ShaftCenter.z);
+                shaftCenter.z);
             glowIntensity = Mathf.Lerp(m_blinkMinGlow, 1f, m_fogBlinkPulse * m_fogBlinkPulse);
             m_view.SetShaftFogGlowStyle(m_countdownFogLightColor, m_countdownLightRangeScale);
         }
         else
         {
-            // Ascend / Descend / LookAround / Attack 中は肖像画を追う
-            focus.y = m_portrait.transform.position.y;
             if (m_postCountdownPurpleActive)
             {
                 m_purpleGlowBlend = Mathf.MoveTowards(m_purpleGlowBlend, 1f, Time.deltaTime * 4f);
@@ -634,10 +661,16 @@ public sealed class PortraitBattleManager : MonoBehaviour
             glowWorldPos,
             lookWeight: 1f,
             portraitLight: glowIntensity,
-            introduction: false,
+            introduction: IsIntroduction,
             approachingEdge: m_onLandingApproach,
             snap: snap,
-            eyeHeight: m_riderEyeHeight);
+            eyeHeight: m_riderEyeHeight,
+            baseForwardLean: m_cameraBaseForwardLean,
+            baseInwardLean: m_cameraBaseInwardLean,
+            introExtraInwardLean: m_cameraIntroExtraLean,
+            lookDownExtraInwardLean: m_cameraLookDownExtraLean,
+            leanSpeed: m_cameraLeanSpeed,
+            shaftCenterOverride: shaftCenter);
     }
 
     private ActiveEnemyManager ResolveActiveEnemyManager()

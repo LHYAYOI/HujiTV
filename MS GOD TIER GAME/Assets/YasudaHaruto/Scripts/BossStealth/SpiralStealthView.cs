@@ -9,6 +9,10 @@ namespace YasudaHaruto
     {
         private CinemachineCamera view;
         private CinemachineCamera managedCamera;
+        private Vector3 managedCameraBaseLocalPos;
+        private bool hasManagedCameraBaseLocalPos;
+        private float currentManagedForwardLean;
+        private float currentManagedInwardLean;
         private GameObject managedLookTarget;
         private string managedCameraName;
         private bool usingManagedCamera;
@@ -55,6 +59,7 @@ namespace YasudaHaruto
         public void BeginBattleFog(Shader shaftFogShader, ParticleSystem fogParticlePrefab = null, float bottomOffsetY = -3.5f)
         {
             battleFogOnly = true;
+            ResetManagedCameraLocalPosition();
             EnsureShaftFog(shaftFogShader);
             EnsureBattleFogParticles(fogParticlePrefab, bottomOffsetY);
             initialized = true;
@@ -102,11 +107,28 @@ namespace YasudaHaruto
 
             managedCamera = cam;
             usingManagedCamera = true;
+            if (!hasManagedCameraBaseLocalPos)
+            {
+                managedCameraBaseLocalPos = managedCamera.transform.localPosition;
+                hasManagedCameraBaseLocalPos = true;
+            }
+            currentManagedForwardLean = 0f;
+            currentManagedInwardLean = 0f;
             if (managedLookTarget == null)
             {
                 managedLookTarget = new GameObject("Portrait Camera Look Target");
             }
             return true;
+        }
+
+        private void ResetManagedCameraLocalPosition()
+        {
+            if (managedCamera != null && hasManagedCameraBaseLocalPos)
+            {
+                managedCamera.transform.localPosition = managedCameraBaseLocalPos;
+            }
+            currentManagedForwardLean = 0f;
+            currentManagedInwardLean = 0f;
         }
 
         private void ActivateManagedCamera()
@@ -176,6 +198,7 @@ namespace YasudaHaruto
         private void RestoreStairFog()
         {
             if (view) view.enabled = false;
+            ResetManagedCameraLocalPosition();
             SetBattleFogParticlesActive(false, true);
             if (shaftFog) shaftFog.gameObject.SetActive(false);
             if (fogApplied)
@@ -402,11 +425,29 @@ namespace YasudaHaruto
             source.y = Mathf.Max(source.y, camTransform.position.y + 2.8f);
             return source;
         }
-        public void Aim(Transform rider, Vector3 focus, Vector3 portraitPosition, float lookWeight, float portraitLight, bool introduction, bool approachingEdge, bool snap, float eyeHeight = 1.45f)
+        public void Aim(
+            Transform rider,
+            Vector3 focus,
+            Vector3 portraitPosition,
+            float lookWeight,
+            float portraitLight,
+            bool introduction,
+            bool approachingEdge,
+            bool snap,
+            float eyeHeight = 1.45f,
+            float baseForwardLean = 0.75f,
+            float baseInwardLean = 0.85f,
+            float introExtraInwardLean = 0.7f,
+            float lookDownExtraInwardLean = 1.35f,
+            float leanSpeed = 2.0f,
+            Vector3? shaftCenterOverride = null)
         {
             fogMaterial.SetVector("_PortraitPosition", portraitPosition);
             fogMaterial.SetFloat("_Glow", portraitLight);
-            shaftFog.transform.position = new Vector3(focus.x, rider.position.y + eyeHeight, focus.z);
+            Vector3 fogCenter = shaftCenterOverride ?? focus;
+            shaftFog.transform.position = new Vector3(fogCenter.x, rider.position.y + eyeHeight, fogCenter.z);
+
+            Vector3 inward = Vector3.ProjectOnPlane(fogCenter - rider.position, Vector3.up).normalized;
 
             if (usingManagedCamera)
             {
@@ -418,14 +459,41 @@ namespace YasudaHaruto
                     }
                     else
                     {
-                        float blend = 1f - Mathf.Exp(-6f * Time.deltaTime);
+                        float blend = 1f - Mathf.Exp(-8f * Time.deltaTime);
                         managedLookTarget.transform.position = Vector3.Lerp(managedLookTarget.transform.position, focus, blend);
                     }
                 }
+
+                if (managedCamera != null && hasManagedCameraBaseLocalPos)
+                {
+                    float managedDepth = rider.position.y + eyeHeight - focus.y;
+                    float downRatio = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 7f, managedDepth));
+                    float targetForward = baseForwardLean;
+                    float targetInward = baseInwardLean + Mathf.Max(introduction ? introExtraInwardLean : 0f, lookDownExtraInwardLean * downRatio);
+
+                    if (snap)
+                    {
+                        currentManagedForwardLean = targetForward;
+                        currentManagedInwardLean = targetInward;
+                    }
+                    else
+                    {
+                        float step = Mathf.Max(0.1f, leanSpeed) * Time.deltaTime;
+                        currentManagedForwardLean = Mathf.MoveTowards(currentManagedForwardLean, targetForward, step);
+                        currentManagedInwardLean = Mathf.MoveTowards(currentManagedInwardLean, targetInward, step);
+                    }
+
+                    Transform parent = managedCamera.transform.parent;
+                    Vector3 baseWorld = parent != null
+                        ? parent.TransformPoint(managedCameraBaseLocalPos)
+                        : managedCameraBaseLocalPos;
+                    Vector3 targetWorld = baseWorld
+                        + rider.forward * currentManagedForwardLean
+                        + inward * currentManagedInwardLean;
+                    managedCamera.transform.position = targetWorld;
+                }
                 return;
             }
-
-            Vector3 inward = Vector3.ProjectOnPlane(focus - rider.position, Vector3.up).normalized;
             if (introduction && !approachingEdge && !snap) introClock += Time.deltaTime;
             float glance = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.2f, 2.1f, introClock));
             float lean = introduction ? glance * Mathf.Lerp(.55f, 1f, introTracking) : 0f;
