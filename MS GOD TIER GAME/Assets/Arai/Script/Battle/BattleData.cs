@@ -14,4 +14,16 @@ public class BattleData : MonoBehaviour
     public List<int> SpawnIds => m_spawnIds;
 
     public bool HasTimeLimit => m_hasTimeLimit;
+
+    /// <summary>コード生成フォールバック用のランタイム初期化。</summary>
+    public void ConfigureRuntime(bool hasTimeLimit, float battleTime = 0f, int expectedEnemyCount = 1)
+    {
+        m_hasTimeLimit = hasTimeLimit;
+        m_battleTime = battleTime;
+        m_spawnIds = new List<int>(Mathf.Max(0, expectedEnemyCount));
+        for (int i = 0; i < expectedEnemyCount; i++)
+        {
+            m_spawnIds.Add(0);
+        }
+    }
 }

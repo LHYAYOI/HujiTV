@@ -3,7 +3,7 @@ using UnityEngine;
 namespace YasudaHaruto
 {
     /// <summary>立てた額縁と静止した頭部を一緒に浮かせ、索敵中だけ左右の眼球を動かす。</summary>
-    public sealed class SpiralPortrait : MonoBehaviour
+    public sealed class SpiralPortrait : EnemyBase
     {
 
         [SerializeField] private SkinnedMeshRenderer m_ojisan;
@@ -31,8 +31,9 @@ namespace YasudaHaruto
         private AudioSource voice;
         private AudioLowPassFilter filter;
 
-        private void Awake()
+        protected override void Awake()
         {
+            base.Awake();
             shaftLocalCenter = transform.localPosition;
             m_hasShaftCenter = true;
             if (m_ojisan)
@@ -67,6 +68,23 @@ namespace YasudaHaruto
             voice.maxDistance = 21f;
             voice.dopplerLevel = 0f;
             filter = gameObject.AddComponent<AudioLowPassFilter>();
+        }
+
+        public override void Initialize() { }
+
+        public override void BattleStart() { }
+
+        public override void BattleEnd()
+        {
+            CompleteBattleForManager();
+        }
+
+        public void CompleteBattleForManager()
+        {
+            if (m_activeEnemyManager != null)
+            {
+                m_activeEnemyManager.RemoveActiveEnemy(this);
+            }
         }
 
         // 暗い眼窩でも目線が読めるように、小さな反射光を配置する。

@@ -55,23 +55,45 @@ public class PoltergeistController : EnemyBase
     Vector3 m_estimatedTargetVelocity;
     bool m_hasTargetPositionSample;
 
+    public bool WasDefeated { get; private set; }
+
     // スポナーからの呼び出し用初期化関数
     public override void Initialize() 
     {
+        WasDefeated = false;
     }
 
     // バトル開始時の処理を行う関数
     public override void BattleStart() 
     {
+        WasDefeated = false;
+        ChangeState("Encounter");
     }
 
     // バトル終了時の処理を行う関数
     public override void BattleEnd() 
     {
+        SelectStateCollidersActivateFlag(false);
+        StunStateCollidersActivateFlag(false);
+        if (m_activeEnemyManager != null)
+        {
+            m_activeEnemyManager.RemoveActiveEnemy(this);
+        }
     }
 
-    private void Awake()
+    /// <summary>撃破完了を BattleManager / ActiveEnemyManager へ通知する。</summary>
+    public void NotifyBattleDefeated()
     {
+        WasDefeated = true;
+        if (m_activeEnemyManager != null)
+        {
+            m_activeEnemyManager.RemoveActiveEnemy(this);
+        }
+    }
+
+    protected override void Awake()
+    {
+        base.Awake();
         EnsureWholeBody();
         ApplyBodyLayoutIfNeeded(true);
     }

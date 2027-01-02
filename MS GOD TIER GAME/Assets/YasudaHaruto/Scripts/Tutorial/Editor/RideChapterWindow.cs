@@ -58,6 +58,7 @@ namespace YasudaHaruto.Tutorial.Editor
                 Jump("迫るカベ", RideStop.Wall);
                 Jump("迫るカベ・後退後", RideStop.WallReturned);
                 Jump("クモの部屋", RideStop.Spider);
+                Jump("肖像画戦", RideStop.Portrait);
                 Jump("ボス戦直前", RideStop.Boss);
                 Jump("リザルト", RideStop.Result);
             }

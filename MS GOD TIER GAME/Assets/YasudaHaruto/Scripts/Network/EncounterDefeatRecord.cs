@@ -45,6 +45,12 @@ namespace YasudaHaruto
                 return;
             }
 
+            if (participants.Count == 1 && participants[0] is PoltergeistController poltergeist && poltergeist.WasDefeated)
+            {
+                Record(ENCOUNTER_SPECIES.POLTERGEIST);
+                return;
+            }
+
             if (participants.Count == 0)
                 return;
             foreach (var enemy in participants)

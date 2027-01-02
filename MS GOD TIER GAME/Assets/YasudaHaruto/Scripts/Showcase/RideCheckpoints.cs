@@ -145,6 +145,10 @@ namespace YasudaHaruto
                     if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
                     m_doors.PlaceAtSpiderRoom(m_cart);
                     break;
+                case RideStop.Portrait:
+                    if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
+                    PlaceAtPortrait();
+                    break;
                 case RideStop.Boss:
                     if (m_maestroCompletionFog) m_maestroCompletionFog.SetDensity(null, 1f);
                     PlaceAtPreBoss();
@@ -161,13 +165,25 @@ namespace YasudaHaruto
             }
         }
 
+        private void PlaceAtPortrait()
+        {
+            var spiral = ActivateSpiralEncounter("肖像画戦");
+            if (spiral) spiral.JumpToPortrait();
+        }
+
         private void PlaceAtPreBoss()
+        {
+            var spiral = ActivateSpiralEncounter("ボス戦");
+            if (spiral) spiral.JumpToPreBoss();
+        }
+
+        private SpiralStealthEncounter ActivateSpiralEncounter(string label)
         {
             var spiral = FindFirstObjectByType<SpiralStealthEncounter>(FindObjectsInactive.Include);
             if (!spiral)
             {
-                Debug.LogError("ボス戦用の螺旋階段（SpiralStealthEncounter）が見つかりません。", this);
-                return;
+                Debug.LogError($"{label}用の螺旋階段（SpiralStealthEncounter）が見つかりません。", this);
+                return null;
             }
 
             for (Transform current = spiral.transform; current != null; current = current.parent)
@@ -178,7 +194,7 @@ namespace YasudaHaruto
                 }
             }
 
-            spiral.JumpToPreBoss();
+            return spiral;
         }
 
         private void Place(SplineContainer rail, float offset)
